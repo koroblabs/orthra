@@ -175,8 +175,8 @@ sweep (`sweep.rs`). Everything else about a language is still its tree-sitter ho
 
 `orthra check --engine lex` and `orthra perf --engine lex` read with it;
 `orthra spans [--engine lex] <file>` prints a file's spans, to diff the engines. Rust, PHP, HTML,
-Kotlin, JavaScript, TypeScript, TSX, C, C++, Java and C# have rules, and each is held to its sample
-(`lexical_host/tests.rs`):
+Kotlin, JavaScript, TypeScript, TSX, C, C++, Java, C#, JSON, TOML and YAML have rules, and each is
+held to its sample (`lexical_host/tests.rs`):
 
 - **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
   two engines report the same, line for line. 259 of orthra's 287 Rust files give the same spans to
@@ -191,8 +191,7 @@ Kotlin, JavaScript, TypeScript, TSX, C, C++, Java and C# have rules, and each is
   lines on the VM went from 16.8 to 3.6–3.7 ms on composer, 13.8 to 3.1–3.2 on ripgrep, 11.2 to 3.05
   on phrost and 5.9 to 2.25 on helix; a keystroke's p95, reading the document whole, from 0.91 to
   0.58 ms, 1.56 to 1.05, 1.07 to 0.58 and 1.19 to 0.73, below tree-sitter's reparse of what changed;
-  RSS 1.5 to 1.8 MB less. A restart point before an edit would cut a keystroke in a large file
-  further.
+  RSS 1.5 to 1.8 MB less.
 - **Languages inside languages** (built 2026-11-29): a language's rules may name regions another
   language reads, `[[embed]]` from an open through a head to a close found first whatever the region
   holds, as `</script>` closes a page's script, and `outside` with a language for what is outside
@@ -258,14 +257,25 @@ Kotlin, JavaScript, TypeScript, TSX, C, C++, Java and C# have rules, and each is
   `item -> item.name()`; C# a property, `string Name { get; set; }`, `int? count`,
   `foreach (var item in items)`, a declaration's type parameters, `Collect<K>(`, and a `using`
   statement's name. Their samples read alike; no Java or C# beyond them is on this machine.
-- **Rules written, not yet held** (2026-11-29): 36 more languages have a `lex.toml` and a sample,
+- **Keys** (built 2026-11-29, `[keys]`, `scan/data.rs`): a data format's key is a word or a quoted
+  string a mark follows, `name:` or `name =`, where a key may begin: a line's start, after a
+  sequence item's `- `, after `{`, `[` or `,` in a flow. Each part of a dotted key is declared,
+  `a.b.c = 1`, and of a table's header, `[tool.poetry]`; a YAML key may hold spaces, up to a mark a
+  space follows. A YAML value written bare is a string to its line's end or a comment, and on over
+  the lines indented past its key; a block's lines, `|` and `>`, are one; `true`, `null` and numbers
+  are none. The value of a key the rules name, a CI step's `run:` or npm's `scripts`, is code, held
+  to known typos. On the files of the zero corpus and of the projects beside orthra, 189 of 189 YAML
+  files, 487 of 487 JSON files and 304 of 304 TOML files give tree-sitter's spans to the byte, and
+  the findings are the same, line for line. A bare value reads the lines after it to know where it
+  ends, so a point records how far its scan had looked, and a kept scan resumes only from a point
+  whose scan had not looked at the edits.
+- **Rules written, not yet held** (2026-11-29): 33 more languages have a `lex.toml` and a sample,
   written by one agent per family. Some wait only on their rules taking up the string forms the
   engine now reads: a string whole with its quotes, as most queries capture one, or uncut, a value,
   a doubled close, an interpolation that closes with `)`. The rest wait on what the lexer cannot say
-  yet: a name declared after its type, `int count`; a plain name assigned at a statement's start,
-  `total = 0`; a newline that ends an item, as Go's and Python's do; a key, `name = 1`; a name
-  holding `-`; a doc string. Each is a feature of the engine, after which a language's rules are
-  checked against its real files and turned on.
+  yet: a plain name assigned at a statement's start, `total = 0`; a newline that ends an item, as
+  Go's and Python's do; a name holding `-`; a doc string. Each is a feature of the engine, after
+  which a language's rules are checked against its real files and turned on.
 
 When the lexer reads every language as well as tree-sitter, measured this way, tree-sitter and its
 grammars leave orthra.

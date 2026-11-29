@@ -135,6 +135,57 @@ int measure(const struct canvas *surface, void (*visit)(int depth)) {
 }
 "#;
 
+const YAML: &str = r##"
+[[comment]]
+open = "#"
+[[string]]
+open = '"'
+escape = '\'
+whole = true
+[[string]]
+open = "'"
+whole = true
+doubled = true
+[keys]
+marks = [":"]
+spaced = true
+free = true
+plain = true
+blocks = ["|", ">"]
+items = "-"
+values = ["run"]
+literals = ["true", "false", "null"]
+"##;
+
+const WORKFLOW: &str = r##"# A workflow the author wrote.
+name: Continuous integration
+on: [push, pull_request]
+my key: some value here  # a trailing comment
+env:
+  RUST_LOG: debug
+  quoted: "Hello\nworld"
+jobs:
+  build:
+    steps:
+      - name: Check the code
+        run: cargo test --all
+          --release
+      - run: |
+          echo "first line"
+          # still the block's
+        shell: bash
+    args:
+      # mandatory
+      -Dsonar.projectKey=x
+    folded: >
+      A folded paragraph
+      over two lines.
+list:
+  - first item
+  - { into: "#username", text: admin }
+  - optional: true
+"##;
+
 fn sorted(mut tokens: Vec<Token>) -> Vec<Token> {
     tokens.sort_by_key(|token| (token.range.start(), token.range.end(), token.kind as u8));
     tokens
@@ -174,6 +225,14 @@ fn a_kept_scan_of_a_script_is_a_fresh_one_after_every_edit() {
     for seed in 1..=12 {
         sweep(SCRIPT, PAGE, seed, 1);
         sweep(SCRIPT, PAGE, seed + 100, 3);
+    }
+}
+
+#[test]
+fn a_kept_scan_of_yaml_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep(YAML, WORKFLOW, seed, 1);
+        sweep(YAML, WORKFLOW, seed + 100, 3);
     }
 }
 

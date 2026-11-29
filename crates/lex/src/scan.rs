@@ -5,6 +5,7 @@
 use memchr::memmem;
 use orthra_text::{TextRange, TextSize};
 
+mod data;
 mod kept;
 mod markup;
 mod script;
@@ -45,6 +46,15 @@ pub(crate) struct Scanner<'r, 't> {
     suspended: Vec<Suspended>,
     /// For an incremental scan: the points it keeps, and the old scan it may meet again.
     track: Option<kept::Track<'r>>,
+    /// For a data format: a key may begin at the next token, and where the line it is on began.
+    key_at: bool,
+    line_at: usize,
+    /// For a data format: the brackets of the flows open, innermost last, `[` or `{`.
+    flows: Vec<u8>,
+    /// How far the scan has looked, past where it is: a bare value reads the lines after it to
+    /// see whether they go on with it, and a point there cannot be resumed from after an edit to
+    /// them.
+    reach: std::cell::Cell<usize>,
     out: &'t mut Vec<Token>,
 }
 
@@ -100,6 +110,10 @@ impl<'r, 't> Scanner<'r, 't> {
             value_ended: false,
             suspended: Vec::new(),
             track: None,
+            key_at: true,
+            line_at: 0,
+            flows: Vec::new(),
+            reach: std::cell::Cell::new(0),
             out,
         }
     }
@@ -142,6 +156,12 @@ impl<'r, 't> Scanner<'r, 't> {
                 while self.bytes.get(self.at).is_some_and(u8::is_ascii_whitespace) {
                     self.at += 1;
                 }
+                if self.rules.keys.is_some()
+                    && let Some(last) = memchr::memrchr(b'\n', &self.bytes[from..self.at])
+                {
+                    self.key_at = true;
+                    self.line_at = from + last + 1;
+                }
                 let lines = self.declarer.reads_lines() || self.track.is_some();
                 if lines && memchr::memchr(b'\n', &self.bytes[from..self.at]).is_some() {
                     if self.declarer.reads_lines() {
@@ -153,6 +173,15 @@ impl<'r, 't> Scanner<'r, 't> {
                     }
                 }
                 continue;
+            }
+            // A data format's key, where one may begin.
+            if std::mem::take(&mut self.key_at) {
+                let rules = self.rules;
+                if let Some(keys) = &rules.keys
+                    && self.key(keys)
+                {
+                    continue;
+                }
             }
             // Most bytes start nothing a rule reads, and are passed without asking one.
             let starts = self.rules.first[usize::from(byte)];
@@ -572,6 +601,10 @@ impl<'r, 't> Scanner<'r, 't> {
         match c {
             '(' | '[' | '{' => {
                 self.value_ended = false;
+                self.key_at = c != '(' && self.rules.keys.is_some();
+                if self.rules.keys.is_some() {
+                    self.flows.push(c as u8);
+                }
                 // Right after a name, as a call's `(` is: `swap(*a, *b)`, not `int (*handler)`.
                 let tight = start > 0 && self.rules.names(self.bytes[start - 1]);
                 self.declarer.open(c, self.depth, tight, self.out);
@@ -587,6 +620,7 @@ impl<'r, 't> Scanner<'r, 't> {
             }
             ')' | ']' | '}' => {
                 self.depth = self.depth.saturating_sub(1);
+                self.flows.pop();
                 if self
                     .suspended
                     .last()
@@ -613,6 +647,7 @@ impl<'r, 't> Scanner<'r, 't> {
                 }
             }
             ',' | ';' | '#' | '\\' => {
+                self.key_at = c == ',' && self.rules.keys.is_some();
                 if c == ';'
                     && self
                         .test

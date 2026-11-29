@@ -4,8 +4,8 @@ use rustc_hash::FxHashMap;
 use toml::{Table, Value};
 
 use super::{
-    CharRule, CommentRule, Declare, Embed, HeredocRule, Interpolation, List, Mark, Markup, Outside,
-    Rules, Scope, SkipRule, Starts, StringRule, Typed, When, Word,
+    CharRule, CommentRule, Declare, Embed, HeredocRule, Interpolation, Keys, List, Mark, Markup,
+    Outside, Rules, Scope, SkipRule, Starts, StringRule, Typed, When, Word,
 };
 
 impl Rules {
@@ -238,6 +238,35 @@ impl Rules {
                 word,
                 args: char_of(embed.get("args"), "embed.args")?,
                 skip: flag(embed.get("skip"), "embed.skip")?,
+            });
+        }
+        if let Some(keys) = table.get("keys") {
+            let mut headers = Vec::new();
+            if let Some(list) = keys.get("headers") {
+                let Value::Array(pairs) = list else {
+                    return Err("`keys.headers` is not a list of pairs".to_owned());
+                };
+                for pair in pairs {
+                    match pair.as_array().map(|pair| pair.as_slice()) {
+                        Some([Value::String(open), Value::String(close)]) => {
+                            headers.push((open.as_str().into(), close.as_str().into()));
+                        }
+                        _ => return Err("`keys.headers` lists something not a pair".to_owned()),
+                    }
+                }
+            }
+            rules.keys = Some(Keys {
+                marks: strings(keys.get("marks"), "keys.marks")?,
+                spaced: flag(keys.get("spaced"), "keys.spaced")?,
+                free: flag(keys.get("free"), "keys.free")?,
+                dotted: char_of(keys.get("dotted"), "keys.dotted")?,
+                headers,
+                plain: flag(keys.get("plain"), "keys.plain")?,
+                blocks: strings(keys.get("blocks"), "keys.blocks")?,
+                items: text_of(keys.get("items"), "keys.items")?,
+                values: strings(keys.get("values"), "keys.values")?,
+                values_open: strings(keys.get("values_open"), "keys.values_open")?,
+                literals: strings(keys.get("literals"), "keys.literals")?,
             });
         }
         if let Some(markup) = table.get("markup") {

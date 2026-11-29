@@ -1,11 +1,28 @@
-# Where prose is in YAML, for the lexer (`orthra-lex`): comments and quoted strings. Plain and
-# block scalars, and the keys, have no delimiters the rules can read.
-
+# YAML, read by the lexer (`orthra-lex`): what `spell.scm` captures, as rules.
 [[comment]]
 open = "#"
 
+# A quoted string is one span with its quotes; a single-quoted one doubles its quote.
 [[string]]
 open = '"'
 escape = '\'
+whole = true
 [[string]]
 open = "'"
+whole = true
+doubled = true
+
+# A key is declared, whatever it holds, `name: value`, `my key: value`; a value written bare is a
+# string to its line's end or a comment, a block's lines, `|` and `>`, are one, and a sequence's
+# item holds either. A CI step's command is a value, held to known typos.
+[keys]
+marks = [":"]
+spaced = true
+free = true
+plain = true
+blocks = ["|", ">"]
+items = "-"
+values = ["run", "script", "before_script", "after_script", "command", "entrypoint", "args", "cmd"]
+literals = [
+  "true", "false", "True", "False", "TRUE", "FALSE", "null", "Null", "NULL", "~",
+]

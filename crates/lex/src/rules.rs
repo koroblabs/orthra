@@ -39,6 +39,20 @@
 //!
 //! A markup language's `[[comment]]` rules open comments in its text too: Twig's `{# #}`.
 //!
+//! [keys]                                 # a data format's keys, declared, and its values
+//! marks = [":"]                          # what follows a key: `name: value`, `name = "value"`
+//! spaced = true                          # the mark is followed by a space or a line's end
+//! free = true                            # a bare key is any text up to its mark: `my key: x`
+//! dotted = "."                           # a key's parts: `a.b.c = 1`
+//! headers = [["[[", "]]"], ["[", "]"]]   # a line of keys in these: `[package]`
+//! plain = true                           # a value written bare is a string, to its line's end
+//! blocks = ["|", ">"]                    # a block's lines, indented past its key's
+//! items = "-"                            # a sequence's item, `- value`, holds a key or a value
+//! values = ["run", "script"]             # keys whose value is a value, held to known typos
+//! values_open = ["{"]                    # only a value that opens with one of these: npm's
+//!                                        # `"scripts": {`, and not a list of scripts
+//! literals = ["true", "null"]            # bare values that are no text, and neither is a number
+//!
 //! [markup]                               # a markup language: text between tags is prose
 //! entity = "&"                           # `&amp;` cuts the text; it is no part of a word
 //! attributes = ["alt", "title"]          # whose quoted value is text a reader reads
@@ -208,6 +222,7 @@ pub struct Rules {
     pub(crate) tests: Vec<Box<str>>,
     pub(crate) embeds: Vec<Embed>,
     pub(crate) markup: Option<Markup>,
+    pub(crate) keys: Option<Keys>,
     /// What may start at each first byte ([`Starts`]): a byte that starts nothing, a letter or a
     /// space, is passed without asking any rule.
     pub(crate) first: Vec<u8>,
@@ -304,6 +319,22 @@ pub(crate) struct Embed {
     pub(crate) args: Option<char>,
     /// Read by no language: passed whole.
     pub(crate) skip: bool,
+}
+
+/// A data format's keys and values: see `scan/data.rs`.
+#[derive(Debug, Default)]
+pub(crate) struct Keys {
+    pub(crate) marks: Vec<Box<str>>,
+    pub(crate) spaced: bool,
+    pub(crate) free: bool,
+    pub(crate) dotted: Option<char>,
+    pub(crate) headers: Vec<(Box<str>, Box<str>)>,
+    pub(crate) plain: bool,
+    pub(crate) blocks: Vec<Box<str>>,
+    pub(crate) items: Option<Box<str>>,
+    pub(crate) values: Vec<Box<str>>,
+    pub(crate) values_open: Vec<Box<str>>,
+    pub(crate) literals: Vec<Box<str>>,
 }
 
 #[derive(Debug, Default)]

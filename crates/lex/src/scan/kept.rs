@@ -93,6 +93,9 @@ impl Lexed<'_> {
 #[derive(Clone)]
 pub(crate) struct Point<'r> {
     at: usize,
+    /// How far the scan had looked when it got here: a scan resumed from it reads again only
+    /// edits from there on.
+    reach: usize,
     /// How many tokens the scan had found when it got here.
     tokens: usize,
     state: State<'r>,
@@ -106,6 +109,10 @@ struct State<'r> {
     suspended: Vec<Suspended>,
     test: Option<Test>,
     skip_at: Option<usize>,
+    key_at: bool,
+    /// How far back the line began, which moves with the point.
+    line_back: usize,
+    flows: Vec<u8>,
     declarer: Declarer<'r>,
 }
 
@@ -145,6 +152,9 @@ impl<'r> Scanner<'r, '_> {
             suspended: self.suspended.clone(),
             test: self.test.clone(),
             skip_at: self.skip_at,
+            key_at: self.key_at,
+            line_back: self.at - self.line_at,
+            flows: self.flows.clone(),
             declarer: self.declarer.clone(),
         }
     }
@@ -155,6 +165,9 @@ impl<'r> Scanner<'r, '_> {
             && self.suspended == state.suspended
             && self.test == state.test
             && self.skip_at == state.skip_at
+            && self.key_at == state.key_at
+            && self.at - self.line_at == state.line_back
+            && self.flows == state.flows
             && self.declarer == state.declarer
     }
 
@@ -165,6 +178,9 @@ impl<'r> Scanner<'r, '_> {
         self.suspended = state.suspended;
         self.test = state.test;
         self.skip_at = state.skip_at;
+        self.key_at = state.key_at;
+        self.line_at = at - state.line_back;
+        self.flows = state.flows;
         self.declarer = state.declarer;
     }
 
@@ -189,6 +205,7 @@ impl<'r> Scanner<'r, '_> {
         if at >= track.last + SPACING {
             let point = Point {
                 at,
+                reach: self.reach.get().max(at),
                 tokens: self.out.len(),
                 state: self.state(),
             };
@@ -227,9 +244,10 @@ impl Languages {
         let mut scanner = Scanner::new(text, rules, Some(self), language, out);
         match lexed.dirty.take().filter(|_| fits) {
             Some(dirty) => {
+                // The last point whose scan had not looked at the edits yet.
                 let resume = lexed
                     .points
-                    .partition_point(|point| point.at <= dirty.start)
+                    .partition_point(|point| point.reach <= dirty.start)
                     .saturating_sub(1);
                 let point = lexed.points[resume].clone();
                 scanner.out.extend_from_slice(&lexed.tokens[..point.tokens]);
@@ -241,6 +259,7 @@ impl Languages {
                     delta: dirty.delta,
                     met: None,
                 });
+                scanner.reach.set(point.reach);
                 scanner.restore(point.at, point.state);
             }
             None if fits => {
@@ -250,6 +269,7 @@ impl Languages {
             None => {
                 let point = Point {
                     at: 0,
+                    reach: 0,
                     tokens: 0,
                     state: scanner.state(),
                 };
@@ -279,6 +299,7 @@ impl Languages {
             for mut point in track.old.drain(i..) {
                 point.state.shift(old_at, delta);
                 point.at = (point.at as i64 + delta) as usize;
+                point.reach = (point.reach as i64 + delta) as usize;
                 point.tokens = found + (point.tokens - base);
                 track.points.push(point);
             }

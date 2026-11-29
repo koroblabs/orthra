@@ -1,12 +1,19 @@
-# Where prose is in JSON and JSONC, for the lexer (`orthra-lex`): comments and the text of
-# strings.
-
+# JSON, read by the lexer (`orthra-lex`): what `spell.scm` captures, as rules. JSON with comments
+# (`tsconfig.json`, VS Code's settings) writes them as JavaScript does.
 [[comment]]
 open = "//"
 [[comment]]
 open = "/*"
 close = "*/"
 
+# A string is one span with its quotes; the host's conventions cut its escapes.
 [[string]]
 open = '"'
 escape = '\'
+whole = true
+
+# A key is declared, `"name": "value"`; npm's `scripts` are commands, held to known typos.
+[keys]
+marks = [":"]
+values = ["scripts"]
+values_open = ["{"]

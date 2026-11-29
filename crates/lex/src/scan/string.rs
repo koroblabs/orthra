@@ -155,7 +155,7 @@ impl Scanner<'_, '_> {
 
     /// Where a string read whole, from `from`, ends after its `close`: past its escapes, its
     /// doubled closes and the code of its interpolations.
-    fn string_end(&self, rule: &StringRule, from: usize, close: &str) -> usize {
+    pub(super) fn string_end(&self, rule: &StringRule, from: usize, close: &str) -> usize {
         let raw = rule.raw.is_some();
         let mut at = from;
         while let Some(next) = self.next_stop(at, &rule.stops) {

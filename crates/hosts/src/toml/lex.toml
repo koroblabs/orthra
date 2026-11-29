@@ -1,16 +1,27 @@
-# Where prose is in TOML, for the lexer (`orthra-lex`): comments and the text of strings. A basic
-# string's `\n` is an escape; a literal string has none.
-
+# TOML, read by the lexer (`orthra-lex`): what `spell.scm` captures, as rules.
 [[comment]]
 open = "#"
 
+# A string is one span with its quotes: a basic string's escapes are the host's conventions' to
+# cut, and a literal string has none.
 [[string]]
 open = '"""'
 escape = '\'
+whole = true
 [[string]]
 open = "'''"
+whole = true
 [[string]]
 open = '"'
 escape = '\'
+whole = true
 [[string]]
 open = "'"
+whole = true
+
+# A key is declared, each part of a dotted one, `a.b.c = 1`, and of a table's header, `[package]`,
+# `[[bin]]`; an inline table's too, `{ first = 1 }`.
+[keys]
+marks = ["="]
+dotted = "."
+headers = [["[[", "]]"], ["[", "]"]]
