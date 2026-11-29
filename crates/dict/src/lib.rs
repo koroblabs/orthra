@@ -33,8 +33,11 @@ pub trait Dictionary: Send + Sync + fmt::Debug {
 pub struct Candidate {
     pub word: String,
     /// The edits between the word written and this one, case ignored, a swap of neighbors
-    /// counted as one.
+    /// counted as one; one for a misspelling the dictionary expects ([`Candidate::expected`]).
     pub edits: u32,
+    /// Made of the word by a row of the dictionary's `REP`: a misspelling its authors expected,
+    /// offered before others as near, as Hunspell offers it.
+    pub expected: bool,
 }
 
 /// A dictionary that could not be read. Its message says which file and why.

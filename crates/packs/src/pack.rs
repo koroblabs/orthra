@@ -560,6 +560,7 @@ impl Pack {
         ranked.sort_by_cached_key(|(at, candidate)| {
             (
                 candidate.edits,
+                !candidate.expected,
                 candidate.word.contains(' '),
                 lower
                     && candidate
@@ -640,7 +641,11 @@ impl Pack {
             };
             let known = |other: &Candidate| other.word.to_lowercase() == shown.to_lowercase();
             if !candidates.iter().any(known) && !found.iter().any(known) {
-                found.push(Candidate { word: shown, edits });
+                found.push(Candidate {
+                    word: shown,
+                    edits,
+                    expected: false,
+                });
             }
         }
         candidates.extend(found);

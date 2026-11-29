@@ -51,6 +51,7 @@ impl Dictionary for HunspellDict {
         out.extend(words.into_iter().map(|correction| Candidate {
             edits: edits::between(word, &correction),
             word: correction,
+            expected: false,
         }));
     }
 }

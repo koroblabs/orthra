@@ -57,7 +57,7 @@ pub fn suggest<'a>(
             offered
                 .drain(..)
                 .enumerate()
-                .map(|(at, Candidate { word, edits })| (edits, Source::Pack(index), at, word)),
+                .map(|(at, Candidate { word, edits, .. })| (edits, Source::Pack(index), at, word)),
         );
     }
     ranked.sort_by_key(|(edits, source, at, _)| (*edits, *source, *at));

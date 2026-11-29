@@ -30,6 +30,29 @@ fn corrections_come_from_the_dictionary_and_the_vocabulary_nearest_first() {
     .assert_eq(&got.join("\n"));
 }
 
+/// en-US's `REP` rows, the misspellings SCOWL expects: what one makes of the word comes before the
+/// words as near, however often those are written.
+#[test]
+fn a_misspelling_the_dictionary_expects_comes_first_among_those_as_near() {
+    let packs = Packs::builtin(&["en-US"]).unwrap();
+    let en = packs.iter().next().unwrap();
+    let got: Vec<String> = ["fone", "Fone", "alot", "nashun"]
+        .iter()
+        .map(|word| {
+            let mut out = Vec::new();
+            en.suggest(word, 5, &mut out);
+            let words: Vec<String> = out.into_iter().map(|candidate| candidate.word).collect();
+            format!("{word} -> {}", words.join(", "))
+        })
+        .collect();
+    expect_test::expect![[r#"
+        fone -> phone, fine, done, gone, none
+        Fone -> Phone, Fine, Done, Gone, None
+        alot -> a lot, lot, plot, slot, allot
+        nashun -> nation, Nashua"#]]
+    .assert_eq(&got.join("\n"));
+}
+
 #[test]
 fn a_plain_word_from_the_vocabulary_waits_for_nothing_nearer_and_a_name_is_offered_regardless() {
     let packs = Packs::builtin(&["en-US"]).unwrap();

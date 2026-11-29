@@ -4,9 +4,9 @@
 //!
 //! A directive that changes what is accepted in a way a list of forms cannot say is refused, with
 //! its name: compounding but of numbers, a suffix that takes further affixes, and the flags that
-//! make a form need an affix, forbid it, or fix its case. The pack keeps `hunspell` then. What only
-//! shapes spellbook's suggestions (`TRY`, `REP`, `MAP`, `KEY`) is read by no one here, since a
-//! compiled dictionary suggests by edit distance.
+//! make a form need an affix, forbid it, or fix its case. The pack keeps `hunspell` then. Of what
+//! shapes spellbook's suggestions, `REP` is read ([`super::replace`]); `TRY`, `MAP` and `KEY` are
+//! not, since a compiled dictionary suggests by edit distance.
 //!
 //! English's dictionaries compile (2026-11-09): prefixes, with a suffix where both say `Y`, as
 //! Hunspell combines them; `NOSUGGEST`, whose forms are words that are never offered; and
@@ -19,6 +19,7 @@ use std::{
     collections::{HashMap, HashSet},
 };
 
+use super::replace::Replacement;
 use crate::DictError;
 
 /// Directives a compiled dictionary refuses, because the forms it lists would accept what
@@ -92,6 +93,8 @@ impl Default for Breaks {
 /// An `.aff` read whole: the lookup, and the affixes the forms are made with.
 pub(crate) struct Aff {
     pub(crate) lookup: Lookup,
+    /// `REP`: what a word's misspellings are expected to be, for its corrections.
+    pub(crate) replacements: Vec<Replacement>,
     flags: Flags,
     suffixes: HashMap<u64, Flagged>,
     prefixes: HashMap<u64, Flagged>,
@@ -156,6 +159,7 @@ impl Aff {
         let fail = |line: usize, why: String| DictError(format!(".aff line {}: {why}", line + 1));
         let mut lookup = Lookup::default();
         let mut breaks: Option<Vec<&str>> = None;
+        let mut replacements = Vec::new();
         let mut flags = Flags::Short;
         // Affix lines in the order written, read once the flag type is known, with whether the
         // header said they combine.
@@ -214,7 +218,7 @@ impl Aff {
                 "IGNORE" => {
                     lookup.ignore = words.get(1).copied().unwrap_or_default().chars().collect();
                 }
-                "ICONV" | "BREAK" => {
+                "ICONV" | "BREAK" | "REP" => {
                     let count: usize = words
                         .get(1)
                         .and_then(|count| count.parse().ok())
@@ -234,12 +238,16 @@ impl Aff {
                         breaks = Some(rows.iter().map(|row| row[1]).collect());
                     } else {
                         for row in rows {
-                            let to = row
-                                .get(2)
-                                .ok_or_else(|| fail(at, "an ICONV row with one side".to_owned()))?;
-                            lookup
-                                .conversions
-                                .push((row[1].to_owned(), (*to).to_owned()));
+                            let to = row.get(2).ok_or_else(|| {
+                                fail(at, format!("an {directive} row with one side"))
+                            })?;
+                            if directive == "REP" {
+                                replacements.push(Replacement::new(row[1], to));
+                            } else {
+                                lookup
+                                    .conversions
+                                    .push((row[1].to_owned(), (*to).to_owned()));
+                            }
                         }
                     }
                 }
@@ -376,6 +384,7 @@ impl Aff {
         }
         Ok(Aff {
             lookup,
+            replacements,
             flags,
             suffixes,
             prefixes,

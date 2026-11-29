@@ -413,6 +413,13 @@ ranks for both:
 - **A correction is every form within two edits** (one, for four letters or fewer), found by walking
   the FST with a bit-parallel Levenshtein automaton. Spellbook found none for 51 of the 599, and its
   n-gram pass, which would, took 150–300 ms a word on this dictionary.
+- **And every word a `REP` row makes of it** (built 2026-11-29, `compiled/replace.rs`): the
+  misspellings the dictionary's authors expect, offered as one edit away and before the others as
+  near, as Hunspell offers them first. `bendzie` gets pl-PL's `będzie`, two edits off, before
+  `bandzie`, one; `fone` gets en-US's `phone` before `fine`; `alot` gets `a lot`. dict_uk has no
+  `REP`. On the typo sample nothing moved: three of its 2 000 typos are a row's shape, all real
+  words (`there` for `their`), which are not flagged. Suggestions cost what they did (helix p95 3.19
+  to 3.25 ms before, 3.18 to 3.30 after).
 - **It is compiled when the pack is installed**, from the `.aff` and `.dic` the install fetched: 1.9
   s for dict_uk. The forms are made in passes of about 8 MB, so the 86 MB of them are never held at
   once. The FST's type is its format, and a new format comes with a new version of every compiled

@@ -17,12 +17,14 @@ use fst::{IntoStreamer, Map, Set, Streamer};
 use crate::{Candidate, DictError, Dictionary, edits};
 
 mod aff;
+mod replace;
 mod within;
 
 #[cfg(test)]
 mod tests;
 
 use aff::{Aff, Lookup};
+use replace::Replacement;
 use within::Within;
 
 /// What [`build`] writes, as the FST's type. A file of another format is refused, not misread:
@@ -53,6 +55,7 @@ pub struct CompiledDict {
     /// What else is known of some forms ([`UNSUGGESTED`], [`UPPER_ONLY`]).
     marks: Option<Map<Bytes>>,
     lookup: Lookup,
+    replacements: Vec<Replacement>,
 }
 
 /// A mark: the form is a word and never a correction, `NOSUGGEST`'s.
@@ -106,10 +109,12 @@ impl CompiledDict {
             }
             Ok(fst)
         };
+        let aff = Aff::parse(aff)?;
         Ok(CompiledDict {
             forms: Set::from(read(forms)?),
             marks: marks.map(read).transpose()?.map(Map::from),
-            lookup: Aff::parse(aff)?.lookup,
+            lookup: aff.lookup,
+            replacements: aff.replacements,
         })
     }
 
@@ -261,22 +266,37 @@ impl Dictionary for CompiledDict {
             Casing::Title | Casing::Mixed => self.search(&word, allowed, &mut found),
             Casing::Upper => self.search(&title(&word), allowed, &mut found),
         }
+        // What `REP` makes of the word is as near as one edit, however many it takes.
+        let searched = found.len();
+        self.replaced(&lower, &mut found);
         let mut candidates: Vec<Candidate> = found
             .into_iter()
-            .map(|form| match casing {
-                Casing::Title if Casing::of(&form) == Casing::None => title(&form),
-                Casing::Upper => form.to_uppercase(),
-                _ => form,
+            .enumerate()
+            .map(|(at, form)| {
+                let form = match casing {
+                    Casing::Title if Casing::of(&form) == Casing::None => title(&form),
+                    Casing::Upper => form.to_uppercase(),
+                    _ => form,
+                };
+                (at >= searched, form)
             })
-            .filter(|form| *form != word)
-            .filter(|form| !self.marked(form, UNSUGGESTED))
-            .map(|form| Candidate {
-                edits: edits::between(&word, &form),
+            .filter(|(_, form)| *form != word)
+            .filter(|(_, form)| !self.marked(form, UNSUGGESTED))
+            .map(|(expected, form)| Candidate {
+                edits: if expected {
+                    1
+                } else {
+                    edits::between(&word, &form)
+                },
                 word: form,
+                expected,
             })
             .collect();
-        candidates.sort_by(|a, b| a.edits.cmp(&b.edits).then_with(|| a.word.cmp(&b.word)));
-        candidates.dedup_by(|a, b| a.word == b.word);
+        candidates
+            .sort_by(|a, b| (a.edits, !a.expected, &a.word).cmp(&(b.edits, !b.expected, &b.word)));
+        // A form found twice is kept where it is nearest: first, once sorted.
+        let mut seen = std::collections::HashSet::new();
+        candidates.retain(|candidate| seen.insert(candidate.word.clone()));
         out.extend(candidates);
     }
 }

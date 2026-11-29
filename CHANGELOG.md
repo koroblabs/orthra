@@ -14,6 +14,9 @@ names the tag's version.
   in `cspell.json`, the word lists it turns on, and `cSpell.words` in `.vscode/settings.json`;
 - checks Polish: `languages = ["en-US", "pl-PL"]` installs sjp.pl's dictionary on first use and
   compiles it to a 2.7 MB index;
+- offers first the misspellings a dictionary expects, from its `REP` table, as Hunspell does:
+  `bendzie` gets `będzie`, `fone` gets `phone` and `alot` gets `a lot`, which were never offered or
+  came after words written more often;
 - installs a dictionary written in another encoding than UTF-8, in the one its `SET` names, which
   failed at its first letter past ASCII.
 - ends quietly when its reader goes away, as `head` does in `orthra check . | head`, with the status
