@@ -107,10 +107,13 @@ Everything is optional.
 
   ```toml
   languages = ["en-GB", "uk-UA"]   # default: en-US and en-GB; naming one replaces both
-  ignore = ["vendor/", "*.lock"]   # gitignore patterns
+  ignore = ["fixtures/", "*.lock"] # gitignore patterns
   severity = "information"         # error | warning (default) | information | hint
   auto-install = false             # never fetch a pack; say how to instead
   ```
+
+  What git ignores is not checked, and neither is build output (`target`, `node_modules`) or code a
+  project carries and did not write (`vendor`, `third_party`, `third-party`).
 
 - **Words orthra should accept:** one per line, kept sorted so that branches merge cleanly.
   - `.orthra/words.txt` holds the project's words.

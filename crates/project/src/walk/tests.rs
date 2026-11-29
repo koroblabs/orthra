@@ -19,6 +19,9 @@ fn what_the_project_leaves_out_of_git_is_left_out() {
         (".hidden/notes.md", ""),
         ("target/debug/out.rs", ""),
         ("web/node_modules/left-pad/index.ts", ""),
+        ("third_party/prelude/core.php", ""),
+        ("tools/third-party/lint.py", ""),
+        ("go/vendor/golang.org/x/text.go", ""),
     ] {
         let path = root.join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();

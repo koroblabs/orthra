@@ -17,6 +17,8 @@ names the tag's version.
 - tells a word written the other way from the rest of its file, with both Englishes on
   (`inconsistent-spelling`): `colour` once in a file that writes `color` nine times gets `color`. A
   file written both ways about as often says nothing, and neither does a word a words file lists;
+- leaves out code a project carries and did not write, in `vendor`, `third_party` and `third-party`,
+  as it leaves out `node_modules`: phrost's vendored PHP stubs were 67 of its 472 findings;
 - offers a word run together as its two words: `noone` gets `no one`, `everytime` `every time`,
   Polish `napewno` `na pewno` and Ukrainian `будьласка` `будь ласка`, after the single words as
   near;
