@@ -215,6 +215,10 @@
 //! word = "include"
 //! after = "#"                            # only right after this: `#include`, not `include(x)`
 //! [[skip]]
+//! word = "*"                             # any word right after `after`, read as a word, and
+//! after = "@"                            # what its `args` hold skipped: an annotation's,
+//! args = "("                             # `@SuppressWarnings("unchecked")`
+//! [[skip]]
 //! word = "using"
 //! not = ["(", "var "]                    # not before these: C#'s `using (var file = ...)`
 //! [[skip]]
@@ -254,6 +258,8 @@ pub struct Rules {
     pub(crate) chars: Vec<CharRule>,
     pub(crate) declare: Declare,
     pub(crate) skips: Vec<SkipRule>,
+    /// The skip rule of any word, `word = "*"`, which its `after` names: an annotation's.
+    pub(crate) any_skip: Option<usize>,
     pub(crate) tests: Vec<Box<str>>,
     pub(crate) embeds: Vec<Embed>,
     pub(crate) markup: Option<Markup>,

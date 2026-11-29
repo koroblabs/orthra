@@ -410,6 +410,7 @@ impl<'r, 't> Scanner<'r, 't> {
         self.value_ended = !known.is_some_and(|known| known.operator);
         if let Some(rule) = known
             .and_then(|known| known.skip_rule)
+            .or(rules.any_skip)
             .map(|index| &rules.skips[index])
             // `import.meta`, `info.import`, `{ import: 102 }`: an object's, and no keyword; and
             // `pragma(env)` is no `#pragma`.
@@ -427,6 +428,18 @@ impl<'r, 't> Scanner<'r, 't> {
                     })
             })
         {
+            // Any word's rule, an annotation's: the word is read as one, its arguments skipped.
+            if &*rule.word == "*" {
+                self.declarer.word(
+                    self.range(start, end),
+                    word,
+                    false,
+                    self.depth,
+                    false,
+                    false,
+                    self.out,
+                );
+            }
             let mut at = end;
             at += self.text[at..]
                 .chars()

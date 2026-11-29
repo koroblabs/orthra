@@ -247,6 +247,13 @@ impl Rules {
                 after: text_of(skip.get("after"), "skip.after")?,
                 not: strings(skip.get("not"), "skip.not")?,
             });
+            if rules
+                .skips
+                .last()
+                .is_some_and(|skip| &*skip.word == "*" && skip.after.is_none())
+            {
+                return Err("a skip of any word, `word = \"*\"`, has no `after`".to_owned());
+            }
         }
         for test in tables(table.get("test"), "test")? {
             rules
@@ -414,6 +421,10 @@ impl Rules {
                 .push(index);
         }
         for (index, skip) in self.skips.iter().enumerate() {
+            if &*skip.word == "*" {
+                self.any_skip = Some(index);
+                continue;
+            }
             words.entry(skip.word.clone()).or_default().skip_rule = Some(index);
         }
         for word in operators {

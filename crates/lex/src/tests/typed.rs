@@ -56,3 +56,50 @@ ASSERT(two)
             Declaration "buffer""#]],
     );
 }
+
+const JAVA: &str = r##"
+reserved = ["class", "return", "new", "case", "switch", "break", "null"]
+[[string]]
+open = '"'
+escape = '\'
+[declare]
+after = ["class"]
+skip = ["public", "final", "static"]
+[declare.typed]
+pointers = ["..."]
+paths = ["."]
+annotation = "@"
+keywords = ["void", "int"]
+classes = ["class"]
+[[skip]]
+word = "*"
+after = "@"
+args = "("
+"##;
+
+#[test]
+fn an_annotation_s_arguments_are_skipped_and_one_mark_generics_end_a_type() {
+    check(
+        JAVA,
+        r#"class Shape {
+  @SuppressWarnings("unchecked") @Override
+  public void area(Class<?> kind, List<String> sides) {
+    List<> corners = new ArrayList<>();
+    switch (kind) {
+      case 1:
+        int count = 0;
+        break;
+    }
+  }
+}
+"#,
+        expect![[r#"
+            Declaration "Shape"
+            Skip "(\"unchecked\")"
+            Declaration "area"
+            Declaration "kind"
+            Declaration "sides"
+            Declaration "corners"
+            Declaration "count""#]],
+    );
+}

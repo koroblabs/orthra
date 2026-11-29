@@ -87,8 +87,9 @@ pub(super) struct Typed {
     directive: bool,
     /// A `\` ended the line: the directive goes on.
     continued: bool,
-    /// The last word was a modifier: `public:` begins a statement.
-    modified: bool,
+    /// The last thing read closed a bracket: a `:` after it begins a constructor's initializers,
+    /// `Widget() : size(0) {}`, and no declaration.
+    closed: bool,
     /// The depth inside a macro's parameters, `#define MAX(a, b)`: each name there is one.
     macro_params: Option<u32>,
     /// `Array(Node) nodes`, `__attribute__((unused)) int x`: the depth of a `(` right after a
@@ -193,7 +194,7 @@ impl Typed {
             parameter,
             operator,
         } = said;
-        self.modified = false;
+        self.closed = false;
         self.primitive = primitive;
         self.template = template.then_some(depth);
         self.pointed = None;
@@ -278,7 +279,6 @@ impl Typed {
                     self.start = Some(depth);
                 }
                 self.candidate = None;
-                self.modified = true;
                 return opened;
             }
             Role::Tag => {
@@ -345,8 +345,8 @@ impl Typed {
         depth: u32,
         tight: bool,
     ) -> Option<TextRange> {
-        let modified = std::mem::take(&mut self.modified);
         let template = self.template.take() == Some(depth);
+        let closed = std::mem::take(&mut self.closed);
         self.first = None;
         self.annotated = None;
         self.pointed = None;
@@ -460,6 +460,12 @@ impl Typed {
                 self.end = Some(depth);
                 self.after_call = false;
                 return opened;
+            } else if opens > 0 && opens <= closes {
+                // `Class<?> type`, `List<> items`: generics in one mark, after which the type
+                // goes on or ends.
+                self.end = Some(depth);
+                self.after_call = false;
+                return opened;
             } else if opens > 0 {
                 self.end = None;
                 self.angle = Some((depth, opens - closes, false));
@@ -488,7 +494,8 @@ impl Typed {
                     self.end = Some(depth);
                 }
             }
-            ":" if modified => {
+            // `public:`, a label, a case's `case 1:`: a declaration may begin after it.
+            ":" if !closed => {
                 self.clear();
                 self.start = Some(depth);
             }
@@ -509,6 +516,8 @@ impl Typed {
                 self.declared = None;
                 self.heading = None;
             }
+            // `Class<?> type`: generics in one mark, after which the type ends.
+            _ if opens > 0 && opens <= closes && self.end == Some(depth) => {}
             _ if opens > 0
                 && opens > closes
                 && (self.end == Some(depth) || self.start == Some(depth)) =>
@@ -534,7 +543,7 @@ impl Typed {
     /// An opening bracket, `tight` against what came before; what it declares: the candidate, a
     /// function's, `main(`, an array's, `names[`, or one initialized, `count{0}`.
     pub(super) fn open(&mut self, bracket: char, depth: u32, tight: bool) -> Option<TextRange> {
-        self.modified = false;
+        self.closed = false;
         let pointed = self.pointed.take() == Some(depth) || self.captured.take() == Some(depth);
         let opened = self.function(depth);
         if self.angle.is_some_and(|(at, _, _)| at <= depth) {
@@ -651,7 +660,7 @@ impl Typed {
     /// A closing bracket back at `depth`; what it declares: the candidate a `)` ends, a
     /// parameter's, `(int count)`.
     pub(super) fn close(&mut self, bracket: char, depth: u32) -> Option<TextRange> {
-        self.modified = false;
+        self.closed = true;
         self.annotated = None;
         if self.angle.is_some_and(|(at, _, _)| at > depth) {
             self.angle = None;
@@ -729,7 +738,7 @@ impl Typed {
     /// A literal at `depth`; what it declares: a function whose parameters it begins, or an
     /// object initialized, `Widget w(5)`.
     pub(super) fn value(&mut self, depth: u32) -> Option<TextRange> {
-        self.modified = false;
+        self.closed = false;
         self.annotated = None;
         self.pointer = None;
         self.pointed = None;
