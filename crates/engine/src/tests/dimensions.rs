@@ -991,7 +991,7 @@ fn ruby_through_every_dimension() {
 
 #[test]
 fn vue_through_every_dimension() {
-    check(
+    check_engines(
         r##"
         //- /src/Card.vue
         <template>
@@ -1021,14 +1021,31 @@ fn vue_through_every_dimension() {
             > </template>
             > <script setup>
             > const recieve = 1;
+                    ^^^^^^^ known-typo -> receive
             > </script>
         "#]],
+        Some(expect![[r#"
+            > <template>
+            >   <!-- Seperates teh header. -->
+                     ^^^^^^^^^ known-typo -> Separates
+                               ^^^ known-typo -> the
+            >   <h1 :id="recieve" title="Hello occured">Welcome&nbsp;Seperates</h1>
+                                               ^^^^^^^ known-typo -> occurred
+                                                                     ^^^^^^^^^ known-typo -> Separates
+            >   <p>{{ recieve.occured }} occured <a :href="recieve">teh link</a></p>
+                                         ^^^^^^^ known-typo -> occurred
+                                                                    ^^^ known-typo -> the
+            > </template>
+            > <script setup>
+            > const recieve = 1;
+            > </script>
+        "#]]),
     );
 }
 
 #[test]
 fn svelte_through_every_dimension() {
-    check(
+    check_engines(
         r##"
         //- /src/Card.svelte
         <script>
@@ -1047,6 +1064,7 @@ fn svelte_through_every_dimension() {
         expect![[r#"
             > <script>
             >   let recieve = 1;
+                    ^^^^^^^ known-typo -> receive
             > </script>
             > <!-- Seperates teh header. -->
                    ^^^^^^^^^ known-typo -> Separates
@@ -1060,6 +1078,22 @@ fn svelte_through_every_dimension() {
                                                                ^^^ known-typo -> the
             > {/if}
         "#]],
+        Some(expect![[r#"
+            > <script>
+            >   let recieve = 1;
+            > </script>
+            > <!-- Seperates teh header. -->
+                   ^^^^^^^^^ known-typo -> Separates
+                             ^^^ known-typo -> the
+            > <h1 id={recieve} title="Hello occured">Welcome&nbsp;Seperates</h1>
+                                            ^^^^^^^ known-typo -> occurred
+                                                                  ^^^^^^^^^ known-typo -> Separates
+            > {#if recieve}
+            >   <p>{recieve.occured} occured <a href={recieve}>teh link</a></p>
+                                     ^^^^^^^ known-typo -> occurred
+                                                               ^^^ known-typo -> the
+            > {/if}
+        "#]]),
     );
 }
 

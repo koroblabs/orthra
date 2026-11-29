@@ -1,0 +1,59 @@
+# What a Vue component adds to HTML's rules (`html/lex.toml`, read first): a template's `{{ ... }}`
+# is the component's code, and no language reads it, as tree-sitter's host cuts it out. Its script
+# and style are read by their own languages' rules, which tree-sitter's host left unread: a typo in
+# a component's script is as much one as in a `.js` file.
+[[embed]]
+open = "{{"
+close = "}}"
+language = "javascript"
+skip = true
+
+# A component's script in TypeScript, `<script setup lang="ts">`, and its style in SCSS or LESS;
+# HTML's rules read any other script as JavaScript and any other style as CSS. Stylus is read by
+# no rules.
+[[embed]]
+open = "<script"
+head = ">"
+close = "</script"
+language = "typescript"
+nocase = true
+attribute = "lang"
+values = ["ts", "typescript"]
+requires = true
+[[embed]]
+open = "<script"
+head = ">"
+close = "</script"
+language = "tsx"
+nocase = true
+attribute = "lang"
+values = ["tsx"]
+requires = true
+[[embed]]
+open = "<style"
+head = ">"
+close = "</style"
+language = "scss"
+nocase = true
+attribute = "lang"
+values = ["scss"]
+requires = true
+[[embed]]
+open = "<style"
+head = ">"
+close = "</style"
+language = "less"
+nocase = true
+attribute = "lang"
+values = ["less"]
+requires = true
+[[embed]]
+open = "<style"
+head = ">"
+close = "</style"
+language = "css"
+nocase = true
+attribute = "lang"
+values = ["stylus", "styl", "sass"]
+requires = true
+skip = true

@@ -25,7 +25,10 @@ fn markup_is_prose_comments_and_text_attributes() {
             svelte
             > <script lang="ts">
             >   let count = 0;
+                    ^^^^^ declaration
             >   const msg = "hello wrld";
+                      ^^^ declaration
+                             ^^^^^^^^^^ string
             > </script>
             >
             > <!-- A comment -->
@@ -46,6 +49,7 @@ fn markup_is_prose_comments_and_text_attributes() {
             >
             > <style>
             >   h1 { color: red; }
+                     ^^^^^ value
             > </style>
         "#]],
     );

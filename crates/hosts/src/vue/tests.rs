@@ -47,10 +47,14 @@ const msg = "hello wrld";
             >
             > <script setup lang="ts">
             > const msg = "hello wrld";
+                    ^^^ declaration
+                           ^^^^^^^^^^ string
             > </script>
             >
             > <style scoped>
             > .a { color: red; }
+               ^ declaration
+                   ^^^^^ value
             > </style>
         "#]],
     );
@@ -77,8 +81,9 @@ fn an_interpolations_code_is_cut_out_of_the_text() {
     );
 }
 
+/// An entity cuts the text, as in HTML, and never glues onto a word: `Fish&amp;chips` is two.
 #[test]
-fn an_entity_is_left_to_the_segmenter_in_the_text() {
+fn an_entity_cuts_the_text() {
     check(
         "/c/Entities.vue",
         "<template>\n<p>Fish&amp;chips&nbsp;and&#8212;more &lt;b&gt; text</p>\n</template>\n",
@@ -86,7 +91,12 @@ fn an_entity_is_left_to_the_segmenter_in_the_text() {
             vue
             > <template>
             > <p>Fish&amp;chips&nbsp;and&#8212;more &lt;b&gt; text</p>
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ prose
+                 ^^^^ prose
+                          ^^^^^ prose
+                                     ^^^ prose
+                                               ^^^^ prose
+                                                        ^ prose
+                                                              ^^^^ prose
             > </template>
         "#]],
     );

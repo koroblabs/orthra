@@ -46,6 +46,13 @@
 //! language = "php"
 //! inside = true
 //! skip = true                            # a region read by no language: `@verbatim`
+//! [[embed]]
+//! open = "<script"
+//! attribute = "lang"
+//! values = ["ts"]
+//! requires = true                        # only a tag whose `attribute` is one of `values`, and
+//!                                        # asked before an embed that opens alike: a component's
+//!                                        # `<script lang="ts">`, read as TypeScript
 //!
 //! A markup language's `[[comment]]` rules open comments in its text too: Twig's `{# #}`.
 //!
@@ -424,6 +431,8 @@ pub(crate) struct Embed {
     pub(crate) args: Option<char>,
     /// Read by no language: passed whole.
     pub(crate) skip: bool,
+    /// Only a tag whose `attribute` holds one of `values`: see `requires`.
+    pub(crate) requires: bool,
 }
 
 /// A data format's keys and values: see `scan/data.rs`.

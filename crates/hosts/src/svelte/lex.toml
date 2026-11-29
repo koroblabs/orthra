@@ -1,0 +1,59 @@
+# What a Svelte component adds to HTML's rules (`html/lex.toml`, read first): `{expr}`, `{#if}`,
+# `{:else}` and `{/if}` are the component's code, to the `}` that balances them, and no language
+# reads them, as tree-sitter's host cuts them out. Its script and style are read by their own
+# languages' rules, which tree-sitter's host left unread.
+[[embed]]
+open = "{"
+close = "}"
+language = "javascript"
+skip = true
+
+# A component's script in TypeScript, `<script setup lang="ts">`, and its style in SCSS or LESS;
+# HTML's rules read any other script as JavaScript and any other style as CSS. Stylus is read by
+# no rules.
+[[embed]]
+open = "<script"
+head = ">"
+close = "</script"
+language = "typescript"
+nocase = true
+attribute = "lang"
+values = ["ts", "typescript"]
+requires = true
+[[embed]]
+open = "<script"
+head = ">"
+close = "</script"
+language = "tsx"
+nocase = true
+attribute = "lang"
+values = ["tsx"]
+requires = true
+[[embed]]
+open = "<style"
+head = ">"
+close = "</style"
+language = "scss"
+nocase = true
+attribute = "lang"
+values = ["scss"]
+requires = true
+[[embed]]
+open = "<style"
+head = ">"
+close = "</style"
+language = "less"
+nocase = true
+attribute = "lang"
+values = ["less"]
+requires = true
+[[embed]]
+open = "<style"
+head = ">"
+close = "</style"
+language = "css"
+nocase = true
+attribute = "lang"
+values = ["stylus", "styl", "sass"]
+requires = true
+skip = true

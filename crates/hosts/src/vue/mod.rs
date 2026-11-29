@@ -3,7 +3,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -32,7 +32,12 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::cutting(
         generated_files: &[],
         doc_tags: DocTags::NONE,
         one_token_strings_are_values: false,
-        lex: None,
+        // HTML's rules, then what Vue adds to them.
+        lex: Some(Lex {
+            rules: concat!(include_str!("../html/lex.toml"), include_str!("lex.toml")),
+            sample: include_str!("lex_sample.vue"),
+            replaces: true,
+        }),
     },
     &[("{{", "}}")],
 );

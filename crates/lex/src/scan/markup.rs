@@ -78,17 +78,7 @@ impl<'r> Scanner<'r, '_> {
                 let close =
                     find(&self.text[body..], &embed.close, embed.nocase).map_or(len, |i| body + i);
                 // `<script type="application/json">` is no script.
-                let read = embed.attribute.as_ref().is_none_or(|wanted| {
-                    let (_, attributes, _, _) = self.tag(at + 1);
-                    attributes
-                        .iter()
-                        .find(|a| self.text[a.name.0..a.name.1].eq_ignore_ascii_case(wanted))
-                        .and_then(|a| a.value)
-                        .is_none_or(|(from, to)| {
-                            let value = self.text[from..to].trim();
-                            embed.values.iter().any(|v| v.eq_ignore_ascii_case(value))
-                        })
-                });
+                let read = self.attribute_in(at, embed) != Some(false);
                 if read && !embed.skip {
                     self.region(body, close, &embed.language, embed.inside);
                 }
@@ -154,21 +144,51 @@ impl<'r> Scanner<'r, '_> {
 
     /// The embed whose open is at `at`: a tag's, `<script`, only where its name ends; a
     /// directive's, `@if`, only where no word ends and a word follows.
+    /// Whether the tag at `at` has the embed's `attribute` with one of its `values`: `None` when it
+    /// has no such attribute, or the embed names none.
+    fn attribute_in(&self, at: usize, embed: &Embed) -> Option<bool> {
+        let wanted = embed.attribute.as_deref()?;
+        let (_, attributes, _, _) = self.tag(at + 1);
+        let (from, to) = attributes
+            .iter()
+            .find(|a| self.text[a.name.0..a.name.1].eq_ignore_ascii_case(wanted))
+            .and_then(|a| a.value)?;
+        let value = self.text[from..to].trim();
+        Some(embed.values.iter().any(|v| v.eq_ignore_ascii_case(value)))
+    }
+
+    /// The embed that opens at `at`: one of `requires` whose attribute the tag has, asked first,
+    /// `<script lang="ts">`, or else the first that opens there.
     fn embed_at(&self, at: usize) -> Option<&'r Embed> {
-        let rest = &self.text[at..];
         let rules = self.rules;
-        rules.embeds.iter().find(|embed| {
-            if !starts_with(rest, &embed.open, embed.nocase) {
-                return false;
-            }
-            let after = &rest[embed.open.len()..];
-            if embed.word {
-                return !self.text[..at].ends_with(is_word)
-                    && after.starts_with(char::is_alphabetic);
-            }
-            !(embed.open.ends_with(char::is_alphanumeric)
-                && after.starts_with(|c: char| c.is_alphanumeric() || c == '-'))
-        })
+        let opens = |embed: &&Embed| self.embed_opens(at, embed);
+        rules
+            .embeds
+            .iter()
+            .filter(|embed| embed.requires)
+            .filter(opens)
+            .find(|embed| self.attribute_in(at, embed) == Some(true))
+            .or_else(|| {
+                rules
+                    .embeds
+                    .iter()
+                    .filter(|embed| !embed.requires)
+                    .find(opens)
+            })
+    }
+
+    /// Whether `embed` opens at `at`.
+    fn embed_opens(&self, at: usize, embed: &Embed) -> bool {
+        let rest = &self.text[at..];
+        if !starts_with(rest, &embed.open, embed.nocase) {
+            return false;
+        }
+        let after = &rest[embed.open.len()..];
+        if embed.word {
+            return !self.text[..at].ends_with(is_word) && after.starts_with(char::is_alphabetic);
+        }
+        !(embed.open.ends_with(char::is_alphanumeric)
+            && after.starts_with(|c: char| c.is_alphanumeric() || c == '-'))
     }
 
     /// A comment of the language's rules or an embed that opens with no `<`, at `at`: read, and
@@ -223,7 +243,21 @@ impl<'r> Scanner<'r, '_> {
             }
             return Some(end);
         }
-        let close = find(&self.text[body..], &embed.close, embed.nocase).map_or(len, |i| body + i);
+        // Svelte's `{fn({ a })}`: a close of one bracket, the one its open ends with, is the
+        // balanced one.
+        let balanced = match embed.open.as_bytes().last() {
+            Some(b'{') => embed.close.as_ref() == "}",
+            Some(b'(') => embed.close.as_ref() == ")",
+            Some(b'[') => embed.close.as_ref() == "]",
+            _ => false,
+        };
+        let close = if balanced {
+            let open = at + embed.open.len() - 1;
+            let bracket = char::from(self.bytes[open]);
+            self.bracket_end(open, bracket).saturating_sub(1).max(body)
+        } else {
+            find(&self.text[body..], &embed.close, embed.nocase).map_or(len, |i| body + i)
+        };
         if !embed.skip {
             self.region(body, close, &embed.language, embed.inside);
         }
@@ -309,6 +343,11 @@ impl<'r> Scanner<'r, '_> {
                 _ => {}
             }
             let start = at;
+            // Svelte's `{value}`, `{...props}`, `{@attach x => y}`: code, to its balanced `}`.
+            if self.bytes.get(at) == Some(&b'{') {
+                at = self.bracket_end(at, '{');
+                continue;
+            }
             while self
                 .bytes
                 .get(at)
@@ -338,6 +377,8 @@ impl<'r> Scanner<'r, '_> {
                         value = Some((open, close));
                         at = (close + 1).min(len);
                     }
+                    // `onclick={() => (open = !open)}`: code, whose `>` ends no tag.
+                    Some(b'{') => at = self.bracket_end(at, '{'),
                     _ => {
                         while self
                             .bytes

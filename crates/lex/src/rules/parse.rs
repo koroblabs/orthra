@@ -329,6 +329,7 @@ impl Rules {
                 word,
                 args: char_of(embed.get("args"), "embed.args")?,
                 skip: flag(embed.get("skip"), "embed.skip")?,
+                requires: flag(embed.get("requires"), "embed.requires")?,
             });
         }
         if let Some(keys) = table.get("keys") {

@@ -176,46 +176,54 @@ list, closure and assignment, skips, test items) and hands the same captures to 
 **The lexer reads a language by default once it is measured** (`Lex::replaces`, 2026-11-29): on real
 files its findings are tree-sitter's, or fewer where tree-sitter misreads. Rust, PHP, HTML,
 JavaScript, TypeScript, TSX, C, C++, JSON, TOML, YAML, Python, Go, Lua, Protocol Buffers, Make,
-Dockerfile, Java, C#, Swift, CSS, SCSS, LESS, shell and Ruby are, and Twig, Blade and LaTeX have
-only the lexer: on gson and javapoet 306 of 309 Java files give tree-sitter's spans, the rest two
-constructors, on Newtonsoft.Json, AutoMapper, serilog and MediatR 1 246 of 1 472 C# files, the rest
-names the lexer declares and tree-sitter does not, `out var x`, and an explicit interface member's,
-`void IList.Insert(`, which is somebody else's; the findings are the same on every one, and on
-Alamofire, swift-argument-parser, vapor and RxSwift. A stylesheet has a mode of its own (`[css]`,
-`scan/css.rs`): an item of a block is a declaration unless a `{` comes before its `;`; a selector's
-classes, ids, placeholders and the pieces of a name an interpolation cuts are declared, so are a
-variable, a custom property, a mixin and its parameters; a property's name is held to known typos,
-and a `content:` string is text. On bootstrap's CSS 147 of 151 files give tree-sitter's spans, and
-the findings are the same on bootstrap (3 044) and less.js (64); SCSS and LESS differ where
-tree-sitter's grammars recover from an error and lose the rest of a block. LaTeX has a mode too
-(`[tex]`, `scan/tex.rs`): its text is prose, a command's name and options are read past, a command
-of `skip` with its arguments, `\label{key}`, math and an environment of code or math are no text,
-and a comment is read by the same rules. A shell script's `#` opens a comment only where a word
-begins, `${name#prefix}` and `$#` are none; a `\` escapes one character, `\"`, and opens nothing
-(`escape`); a case pattern's `)` closes no bracket (`strays`); a heredoc's body is skipped; and a
-command's assignments, `x=1`, `list+=(a)`, `path=.git`, after a separator or a keyword, `name() {`
-and each name of `local`, `export` and `declare` are declared. On 1 288 scripts of oh-my-zsh, nvm,
-Gentoo's system and Go's and Python's trees, 853 give tree-sitter's spans; where both engines read a
-file whole the lexer reports what tree-sitter does or less, and on zsh, which tree-sitter-bash
-cannot parse, it reads the comments the grammar's error recovery loses: 676 findings to 580, 132 the
-lexer's alone, all of them in those comments, and 36 tree-sitter's alone, its error recovery reading
-commands as text, or a word the lexer sees declared. A heredoc's body is read past at the end of the
-line that opens it, whose rest is code, `expect_offense(<<~RUBY)`, and may open another, whose body
-follows the first one's terminator. Ruby's percent literals nest their brackets, `%r{\d{3}}`
-(`nest`); `$"` and `?"` hold no quote (`specials`, a `[[char]]` of `prefix`); a regular expression
-may go on over lines, and begins where a line does (`regex.lines`); `?` and `!` only end a name
-(`endings`); what follows `__END__` is data; and a lambda's parameters, `->(x)`, are a scope a mark
-begins. On rubocop, sinatra and jekyll, 1 994 of 2 131 files give tree-sitter's spans and the
-findings are the same on all three (38, 5 and 14); the rest are a destructured block parameter,
-`|(k, v)|`, and a method's parameters without brackets, which tree-sitter declares and the lexer
-does not yet, the strings in a heredoc's interpolations, which only tree-sitter reads, and `*rest`
-in a multiple assignment, which only the lexer declares. Kotlin, Groovy, Scala, GraphQL, INI,
-PowerShell, CMake, R and Julia have rules held to their samples and are measured on real files,
-short of the bar (below). `--engine lex` reads every language that has rules with the lexer, and
-`--engine tree-sitter` every language that has a grammar with tree-sitter, for `orthra check`,
-`orthra perf`, `orthra explain` and `orthra spans <file>`, which prints a file's spans to diff the
-engines. Every fixture of the engine's dimensions runs through all three (`tests/dimensions.rs`),
-and each language is held to its sample (`lexical_host/tests.rs`):
+Dockerfile, Java, C#, Swift, CSS, SCSS, LESS, shell, Ruby, Vue and Svelte are, and Twig, Blade and
+LaTeX have only the lexer: on gson and javapoet 306 of 309 Java files give tree-sitter's spans, the
+rest two constructors, on Newtonsoft.Json, AutoMapper, serilog and MediatR 1 246 of 1 472 C# files,
+the rest names the lexer declares and tree-sitter does not, `out var x`, and an explicit interface
+member's, `void IList.Insert(`, which is somebody else's; the findings are the same on every one,
+and on Alamofire, swift-argument-parser, vapor and RxSwift. A stylesheet has a mode of its own
+(`[css]`, `scan/css.rs`): an item of a block is a declaration unless a `{` comes before its `;`; a
+selector's classes, ids, placeholders and the pieces of a name an interpolation cuts are declared,
+so are a variable, a custom property, a mixin and its parameters; a property's name is held to known
+typos, and a `content:` string is text. On bootstrap's CSS 147 of 151 files give tree-sitter's
+spans, and the findings are the same on bootstrap (3 044) and less.js (64); SCSS and LESS differ
+where tree-sitter's grammars recover from an error and lose the rest of a block. LaTeX has a mode
+too (`[tex]`, `scan/tex.rs`): its text is prose, a command's name and options are read past, a
+command of `skip` with its arguments, `\label{key}`, math and an environment of code or math are no
+text, and a comment is read by the same rules. A shell script's `#` opens a comment only where a
+word begins, `${name#prefix}` and `$#` are none; a `\` escapes one character, `\"`, and opens
+nothing (`escape`); a case pattern's `)` closes no bracket (`strays`); a heredoc's body is skipped;
+and a command's assignments, `x=1`, `list+=(a)`, `path=.git`, after a separator or a keyword,
+`name() {` and each name of `local`, `export` and `declare` are declared. On 1 288 scripts of
+oh-my-zsh, nvm, Gentoo's system and Go's and Python's trees, 853 give tree-sitter's spans; where
+both engines read a file whole the lexer reports what tree-sitter does or less, and on zsh, which
+tree-sitter-bash cannot parse, it reads the comments the grammar's error recovery loses: 676
+findings to 580, 132 the lexer's alone, all of them in those comments, and 36 tree-sitter's alone,
+its error recovery reading commands as text, or a word the lexer sees declared. A heredoc's body is
+read past at the end of the line that opens it, whose rest is code, `expect_offense(<<~RUBY)`, and
+may open another, whose body follows the first one's terminator. Ruby's percent literals nest their
+brackets, `%r{\d{3}}` (`nest`); `$"` and `?"` hold no quote (`specials`, a `[[char]]` of `prefix`);
+a regular expression may go on over lines, and begins where a line does (`regex.lines`); `?` and `!`
+only end a name (`endings`); what follows `__END__` is data; and a lambda's parameters, `->(x)`, are
+a scope a mark begins. On rubocop, sinatra and jekyll, 1 994 of 2 131 files give tree-sitter's spans
+and the findings are the same on all three (38, 5 and 14); the rest are a destructured block
+parameter, `|(k, v)|`, and a method's parameters without brackets, which tree-sitter declares and
+the lexer does not yet, the strings in a heredoc's interpolations, which only tree-sitter reads, and
+`*rest` in a multiple assignment, which only the lexer declares. A Vue or Svelte component is read
+by HTML's rules and what it adds to them: its code in a template, `{{ ... }}` or `{expr}`, is read
+by no language, Svelte's to the brace that balances it, in its text and in a tag, where
+`onclick={() => (open = !open)}` holds a `>` that ends no tag; and its script and style are read by
+their own languages' rules, TypeScript, SCSS or LESS when `lang` names one (an embed of `requires`).
+tree-sitter's hosts read no script, and the lexer's are the findings a `.js` file's script would
+have: on element-plus and vue-vben-admin (1 529 components) and SvelteKit and shadcn-svelte (3 230)
+tree-sitter finds nothing the lexer does not, and the lexer 149 more, real typos among them,
+`individal`, `expaned`, `vaild`, `reslove`, and a demo's names and data. Kotlin, Groovy, Scala,
+GraphQL, INI, PowerShell, CMake, R and Julia have rules held to their samples and are measured on
+real files, short of the bar (below). `--engine lex` reads every language that has rules with the
+lexer, and `--engine tree-sitter` every language that has a grammar with tree-sitter, for
+`orthra check`, `orthra perf`, `orthra explain` and `orthra spans <file>`, which prints a file's
+spans to diff the engines. Every fixture of the engine's dimensions runs through all three
+(`tests/dimensions.rs`), and each language is held to its sample (`lexical_host/tests.rs`):
 
 - **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
   two engines report the same, line for line. 259 of orthra's 287 Rust files give the same spans to

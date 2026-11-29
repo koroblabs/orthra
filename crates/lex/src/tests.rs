@@ -331,6 +331,7 @@ escape = '\'
     .assert_eq(&shown.join("\n"));
 }
 
+mod components;
 mod css;
 mod kept;
 mod names;
