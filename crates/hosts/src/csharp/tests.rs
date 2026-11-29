@@ -138,8 +138,10 @@ public string Greeting = "Hello world";
         expect![[r#"
             csharp
             > [assembly: InternalsVisibleTo("Acme.Widgets.Schema")]
+                                             ^^^^^^^^^^^^^^^^^^^ value
             > [JsonProperty("user_name")]
             > public string Key = "yyyy'-'MM'-'dd";
+                            ^^^ declaration
                                    ^^^^^^^^^^^^^^ value
             > public string Greeting = "Hello world";
                             ^^^^^^^^ declaration

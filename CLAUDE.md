@@ -347,9 +347,9 @@ after merging patterns that tree-sitter's query analysis made expensive (a patte
 
 **The lexer reads every measured language by default** (2026-11-29, on the VM idle, `just perf`;
 `docs/01-architecture.md` §3): Rust, PHP, HTML, JavaScript, TypeScript, C, C++, JSON, TOML, YAML,
-Python, Go, Lua, Protocol Buffers, Make and Dockerfile. A keystroke segments again only the lines it
-touched, and judges again only the words it touched (`kept.rs`, `verdicts.rs`); the lexer's scan
-resumes before the edit and meets the old scan past it (`scan/kept.rs`). Against
+Python, Go, Lua, Protocol Buffers, Make, Dockerfile, Java, C# and Swift. A keystroke segments again
+only the lines it touched, and judges again only the words it touched (`kept.rs`, `verdicts.rs`);
+the lexer's scan resumes before the edit and meets the old scan past it (`scan/kept.rs`). Against
 `--engine tree-sitter` in the same minute, which has the same engine, a check per 2 000 lines went
 from 11.2 to 3.2 ms on phrost, 13.9 to 3.2 on ripgrep, 16.9 to 3.6 on composer, 5.9 to 1.6 on helix
 and 13.5 to 6.6 on starter workflows, every one within its budget; a keystroke's p95 from 0.96 to

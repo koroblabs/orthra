@@ -31,17 +31,19 @@ impl Declarer<'_> {
             typed_name = true;
         }
         let last = self.last;
+        // A keyword followed as a name is, `{ type: "card" }`, `item.class`, begins nothing: the
+        // scopes it began waiting for are the last ones, before any mark cancels one.
+        if matches!(mark, ":" | "," | "." | "?." | "?:" | "?" | "=") {
+            let began = std::mem::take(&mut self.began);
+            self.waiting
+                .truncate(self.waiting.len().saturating_sub(began));
+        }
+        self.began = 0;
         // `enum Kind KINDS[2] = {`: a mark that says the word named no scope.
         let scopes = &self.rules.scopes;
         self.waiting.retain(|waiting| {
             waiting.depth != depth || !scopes[waiting.scope].cancel.iter().any(|c| &**c == mark)
         });
-        // A keyword followed as a name is, `{ type: "card" }`, `item.class`, begins nothing.
-        if matches!(mark, ":" | "," | "." | "?." | "?:" | "?" | "=") {
-            let began = std::mem::take(&mut self.began);
-            self.waiting.truncate(self.waiting.len() - began);
-        }
-        self.began = 0;
         let skip_mark = self.rules.skip_marks.iter().any(|skip| &**skip == mark);
         if let (Some(statement), Some(rules)) = (&mut self.statement, &self.rules.statements) {
             if mark == ";" {
@@ -166,8 +168,9 @@ impl Declarer<'_> {
                 tentative.named_last = false;
             }
             if mark == "," {
-                // `c0, c1 = j0, j1`: a line's values name no one.
-                if frame.angle == 0 && !(matches!(frame.mark, Mark::Lines) && frame.after) {
+                // `c0, c1 = j0, j1`: a line's values name no one; `Box<K, V>`'s `,` is its own.
+                let level = i32::from(frame.angled);
+                if frame.angle == level && !(matches!(frame.mark, Mark::Lines) && frame.after) {
                     frame.first = true;
                 }
                 // `use A as B, C`: what follows the next `as`.
@@ -237,6 +240,27 @@ impl Declarer<'_> {
                 waiting.angle += mark.matches('<').count() as i32;
                 waiting.angle -= mark.matches('>').count() as i32;
             }
+        }
+        // A generic list closed: `struct Box<T>`'s `>`.
+        self.frames
+            .retain(|frame| !(frame.angled && frame.depth == depth && frame.angle == 0));
+        // `struct Box<T>`: a scope whose bracket is a `<`, written against the name.
+        if opens > 0 {
+            let scopes = &self.rules.scopes;
+            let mut entered = Vec::new();
+            self.waiting.retain(|waiting| {
+                let scope = &scopes[waiting.scope];
+                if waiting.depth != depth || scope.open != '<' {
+                    return true;
+                }
+                let mut frame = Frame::new(scope.mark.clone(), depth, depth);
+                frame.angled = true;
+                frame.angle = opens - closes;
+                entered.push(frame);
+                false
+            });
+            self.frames
+                .extend(entered.into_iter().filter(|frame| frame.angle > 0));
         }
     }
 }

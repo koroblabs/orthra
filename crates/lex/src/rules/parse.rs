@@ -169,6 +169,8 @@ impl Rules {
                         )?,
                         suffixes: strings(typed.get("suffixes"), "declare.typed.suffixes")?,
                         capitalized: flag(typed.get("capitalized"), "declare.typed.capitalized")?,
+                        unions: strings(typed.get("unions"), "declare.typed.unions")?,
+                        bodies_end: flag(typed.get("bodies_end"), "declare.typed.bodies_end")?,
                     }),
                 },
                 statements: match declare.get("statements") {
@@ -206,8 +208,8 @@ impl Rules {
             for scope in tables(declare.get("scope"), "declare.scope")? {
                 let open = char_of(scope.get("open"), "declare.scope.open")?
                     .ok_or("a scope has no `open`")?;
-                if !matches!(open, '(' | '[' | '{') {
-                    return Err(format!("a scope opens with {open:?}, not a bracket"));
+                if !matches!(open, '(' | '[' | '{' | '<') {
+                    return Err(format!("a scope opens with {open:?}, not a bracket or `<`"));
                 }
                 rules.declare.scopes.push(Scope {
                     after: text_of(scope.get("after"), "declare.scope.after")?

@@ -332,6 +332,7 @@ escape = '\'
 }
 
 mod kept;
+mod names;
 mod script;
 mod statements;
 mod strings;

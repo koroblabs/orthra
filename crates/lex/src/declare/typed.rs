@@ -138,6 +138,10 @@ pub(super) struct Typed {
     type_parameters: bool,
     /// A type begins capitalized, or with one of `keywords`: Groovy's.
     capitalized: bool,
+    /// A tag's body ends its declaration, and a statement begins after it: Java's.
+    bodies_end: bool,
+    /// The `<...>` open lists a tag's type parameters: `class Pair<K, V>`.
+    listing: bool,
     /// A name held through its generics, `Collect<K>(`, and whether a parameter's name is next
     /// in them: after their `<` or a `,`.
     held: Option<(TextRange, u32)>,
@@ -151,6 +155,7 @@ impl Typed {
             constructors: rules.constructors,
             type_parameters: rules.type_parameters,
             capitalized: rules.capitalized,
+            bodies_end: rules.bodies_end,
             ..Typed::default()
         }
     }
@@ -228,14 +233,20 @@ impl Typed {
                 let named = std::mem::take(&mut self.valued)
                     && !std::mem::take(&mut self.pathed)
                     && role == Role::Name;
-                self.valued = !named && matches!(role, Role::Name | Role::Reserved);
+                // A type's name, `int` or `size_t`, and not a keyword: `<E extends Element>`.
+                self.valued = !named && role == Role::Name;
                 if named {
                     return Some(range);
                 }
             }
-            // `class Box<T>`, `Collect<K>(`: a declaration's own.
-            if at == depth && std::mem::take(&mut self.item) && role == Role::Name {
+            // `class Box<T>`, `Collect<K>(`: a declaration's own; a variance before it, `<in T>`,
+            // is read past.
+            if at == depth && self.item && role == Role::Name {
+                self.item = false;
                 return Some(range);
+            }
+            if !matches!(role, Role::Reserved | Role::Modifier) {
+                self.item = false;
             }
             return opened;
         }
@@ -277,6 +288,13 @@ impl Typed {
                 self.clear();
                 self.tag = false;
                 self.opens = opens;
+                // `throws X, Y {`: a keyword ends the declaration whose next names follow a `,`.
+                self.declared = None;
+                // `using var reader = open()`: a word whose `(` opens declarations may begin one
+                // itself, as `using (var reader = open())` does.
+                if opens {
+                    self.start = Some(depth);
+                }
                 return opened;
             }
             Role::Modifier => {
@@ -392,10 +410,16 @@ impl Typed {
             self.valued &= self.pathed;
             *angle += opens - closes;
             self.item = self.item && *angle == 1 && mark == ",";
-            if mark == "," && *angle == 1 && self.held.is_some() && self.type_parameters {
+            // `Collect<K, V>(`, `class Pair<K, V>`: each parameter after a `,` is one.
+            if mark == ","
+                && *angle == 1
+                && (self.held.is_some() || self.listing)
+                && self.type_parameters
+            {
                 self.item = true;
             }
             if *angle <= 0 {
+                self.listing = false;
                 if *restore {
                     self.start = Some(depth);
                 } else {
@@ -495,6 +519,11 @@ impl Typed {
             }
         }
         match mark {
+            // `catch (IOException | ParseException error)`: another type, and then the name.
+            _ if self.end == Some(depth) && rules.unions.iter().any(|union| &**union == mark) => {
+                self.clear();
+                self.start = Some(depth);
+            }
             "," => {
                 self.clear();
                 // A parameter begins with its type; a declaration's next name follows its `,`.
@@ -538,6 +567,7 @@ impl Typed {
                 self.clear();
                 self.angle = Some((depth, opens - closes, restore));
                 self.item = tagged && self.type_parameters;
+                self.listing = self.item;
             }
             // A directive's line, wherever the line before ended: `MACRO(x)` then `#if`.
             _ if rules.directive.as_deref() == Some(mark) => {
@@ -731,11 +761,14 @@ impl Typed {
                 self.start = Some(depth);
             }
             '}' => {
-                if self.bodies.last() == Some(&depth) {
+                if self.bodies.last() == Some(&depth) && !self.bodies_end {
                     // `} point_t;`: what a body's type declares.
                     self.bodies.pop();
                     self.end = Some(depth);
                 } else {
+                    if self.bodies.last() == Some(&depth) {
+                        self.bodies.pop();
+                    }
                     self.start = Some(depth);
                     self.declared = None;
                 }

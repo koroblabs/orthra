@@ -103,6 +103,8 @@ pub(crate) struct Declarer<'a> {
     typed: Option<typed::Typed>,
     /// The statement being read, for a language with `[declare.statements]`.
     statement: Option<statement::Statement>,
+    /// The next word is read past by what lists names: an annotation's, `@SerializedName`.
+    read_past: bool,
     last: Last,
 }
 
@@ -154,6 +156,9 @@ struct Frame {
     method: bool,
     /// A string at its names' depth is skipped: a struct's tags.
     strings: bool,
+    /// Its bracket is a `<`, at the depth of its names, and it ends at the `>` that closes it:
+    /// generic parameters, `struct Box<T>`.
+    angled: bool,
     /// Parentheses that may be a function's: the names they hold, until what follows says.
     tentative: Option<Tentative>,
 }
@@ -181,6 +186,7 @@ impl Frame {
             until: None,
             method: false,
             strings: false,
+            angled: false,
             tentative: None,
         }
     }
@@ -307,6 +313,7 @@ impl<'a> Declarer<'a> {
             began: 0,
             typed: rules.typed.as_ref().map(typed::Typed::new),
             statement: rules.statements.as_ref().map(statement::Statement::new),
+            read_past: false,
             last: Last::Nothing,
         }
     }
@@ -339,6 +346,11 @@ impl<'a> Declarer<'a> {
         if let Some(statement) = &mut self.statement {
             statement.comment();
         }
+    }
+
+    /// The next word is an annotation's name, which nothing lists: `@SerializedName("boy") MALE`.
+    pub(crate) fn read_past_next(&mut self) {
+        self.read_past = true;
     }
 
     /// Whether a string that comes now, alone, is a doc.
@@ -381,7 +393,8 @@ impl<'a> Declarer<'a> {
         let typed = self.type_start == Some(depth);
         self.began = 0;
         let reserved = known.is_some_and(|known| known.reserved);
-        let skip = modifies && known.is_some_and(|known| known.skip);
+        let skip = (modifies && known.is_some_and(|known| known.skip))
+            || std::mem::take(&mut self.read_past);
         if let Some(statement) = &mut self.statement {
             let said = statement::Said {
                 reserved,

@@ -89,6 +89,8 @@ arrow = "=>"
 # A name after its type: `List<string> names`, `int? count`, a method's and its parameters, a
 # property's, `public string Name { get; set; }`, `foreach (var item in items)`.
 [declare.typed]
+# A class's body ends it, and a statement begins after it: no `} name;` as in C.
+bodies_end = true
 pointers = ["*", "[]"]
 suffixes = ["?"]
 paths = ["."]
@@ -109,6 +111,20 @@ mark = "first"
 cancel = ["=", "("]
 
 # A `using` names a namespace or a type, and ends at its `;`.
+# A deconstruction's names: `var (name, age) = person;`, `foreach (var (key, value) in pairs)`.
+[[declare.scope]]
+after = "var"
+open = "("
+mark = "first"
+next = true
+
+# An attribute's arguments are options and names, not prose: `[Obsolete("Use the other")]`,
+# `[JsonProperty("name")]`. Its name is read as a word, and only its `(...)` is skipped.
+[[skip]]
+word = "*"
+after = "["
+args = "("
+
 [[skip]]
 word = "using"
 until = ";"

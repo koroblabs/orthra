@@ -415,7 +415,10 @@ impl<'r, 't> Scanner<'r, 't> {
             // `import.meta`, `info.import`, `{ import: 102 }`: an object's, and no keyword; and
             // `pragma(env)` is no `#pragma`.
             .filter(|rule| {
-                !(self.text[end..].starts_with(['.', ':']) || self.text[..start].ends_with('.'))
+                // An annotation's name goes on through its `.`: `@Parameterized.Parameters`.
+                (&*rule.word == "*"
+                    || !(self.text[end..].starts_with(['.', ':'])
+                        || self.text[..start].ends_with('.')))
                     && !rule.not.iter().any(|not| {
                         self.text[end..]
                             .trim_start_matches([' ', '\t'])
@@ -431,6 +434,7 @@ impl<'r, 't> Scanner<'r, 't> {
             // Any word's rule, an annotation's: the word is read as one, once, and its
             // arguments skipped.
             if &*rule.word == "*" {
+                self.declarer.read_past_next();
                 self.declarer.word(
                     self.range(start, end),
                     word,
@@ -440,6 +444,14 @@ impl<'r, 't> Scanner<'r, 't> {
                     false,
                     self.out,
                 );
+                // `@Parameterized.Parameters(...)`: the name's path is the annotation's too.
+                let mut end = end;
+                while self.text[end..].starts_with('.')
+                    && self.text[end + 1..].starts_with(is_word_start)
+                {
+                    end = self.word_end(end + 1);
+                }
+                self.at = end;
                 let at = end
                     + self.text[end..]
                         .bytes()

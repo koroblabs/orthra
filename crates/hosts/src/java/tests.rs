@@ -161,7 +161,6 @@ public final class Greeter<T> implements Runnable {
                                    ^^^^^^ declaration
                                                ^^^^^^ declaration
             >         Point { count(); }
-                      ^^^^^ declaration
             >     }
             >     @interface Marker { String label() default "none"; }
                              ^^^^^^ declaration

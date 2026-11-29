@@ -149,6 +149,9 @@
 //! constructors = true                    # a constructor's name is declared, `Widget(int size)`
 //! type_parameters = true                 # a declaration's type parameters are declared,
 //!                                        # `class Box<T>`, `Collect<K>(`
+//! unions = ["|"]                         # marks between types of one name, `catch (A | B error)`
+//! bodies_end = true                      # a tag's body ends its declaration, and no name follows
+//!                                        # it, as C's `struct point {} origin;`
 //! capitalized = true                     # a type begins capitalized or with one of `keywords`:
 //!                                        # `println message` is a call, Groovy's
 //! suffixes = ["?"]                       # marks written against a type that it goes on past:
@@ -581,6 +584,8 @@ pub(crate) struct Typed {
     pub(crate) type_parameters: bool,
     pub(crate) suffixes: Vec<Box<str>>,
     pub(crate) capitalized: bool,
+    pub(crate) unions: Vec<Box<str>>,
+    pub(crate) bodies_end: bool,
 }
 
 #[derive(Debug)]

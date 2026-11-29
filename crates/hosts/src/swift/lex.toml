@@ -164,6 +164,42 @@ after = [
   "var", "for",
 ]
 # Parameters, `name: Type`.
+# Generic parameters, written against the name: `struct Box<T: Equatable>`, `func map<T>(`.
+[[declare.scope]]
+after = "struct"
+open = "<"
+mark = "first"
+cancel = ["(", ":", "=", "{", "->"]
+[[declare.scope]]
+after = "class"
+open = "<"
+mark = "first"
+cancel = ["(", ":", "=", "{", "->"]
+[[declare.scope]]
+after = "enum"
+open = "<"
+mark = "first"
+cancel = ["(", ":", "=", "{", "->"]
+[[declare.scope]]
+after = "actor"
+open = "<"
+mark = "first"
+cancel = ["(", ":", "=", "{", "->"]
+[[declare.scope]]
+after = "func"
+open = "<"
+mark = "first"
+cancel = ["(", ":", "=", "{", "->"]
+[[declare.scope]]
+after = "init"
+open = "<"
+mark = "first"
+cancel = ["(", ":", "=", "{", "->"]
+[[declare.scope]]
+after = "typealias"
+open = "<"
+mark = "first"
+cancel = ["(", ":", "=", "{", "->"]
 [[declare.scope]]
 after = "func"
 open = "("

@@ -3,6 +3,9 @@
 # A name written after a type, `String name` or `List<User> users`, has no keyword before it, and
 # is only found here after a primitive type with nothing between.
 
+# A name may hold a `$`: `$Inner`, a generator's `$L`.
+identifier = "$"
+
 reserved = [
   "assert", "break", "case", "catch", "continue", "do", "else", "extends", "finally", "for", "if",
   "implements", "import", "instanceof", "new", "package", "return", "super", "switch", "this",
@@ -46,7 +49,11 @@ arrow = "->"
 # A name after its type: `List<String> names`, `Map.Entry<K, V> entry`, `String... args`, a
 # method's and its parameters, after modifiers and annotations, `@Override public String name()`.
 [declare.typed]
+# A class's body ends it, and a statement begins after it: no `} name;` as in C.
+bodies_end = true
 pointers = ["..."]
+# `catch (IOException | ParseException error)`.
+unions = ["|"]
 paths = ["."]
 annotation = "@"
 after = ["for", "catch", "try"]
@@ -58,6 +65,20 @@ after = "enum"
 open = "{"
 mark = "first"
 cancel = ["=", "("]
+
+# A module's directives name modules and packages: `requires junit;`, in `module-info.java`.
+[[skip]]
+word = "requires"
+until = ";"
+not = ["(", ")", "=", ".", ",", ";"]
+[[skip]]
+word = "exports"
+until = ";"
+not = ["(", ")", "=", ".", ",", ";"]
+[[skip]]
+word = "opens"
+until = ";"
+not = ["(", ")", "=", ".", ",", ";"]
 
 # A package or an import is a dotted path, not prose.
 [[skip]]
