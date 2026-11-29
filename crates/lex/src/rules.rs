@@ -54,6 +54,13 @@
 //! literals = ["true", "null"]            # bare values that are no text, and neither is a number
 //! tags = ["!", "&"]                      # what opens a value's tag or anchor, read past
 //!
+//! [css]                                  # a stylesheet: its selectors' classes and ids declared
+//! variables = ["$"]                      # what a variable is written with, `$brand: red;`
+//! placeholders = true                    # `%name` in a selector is declared: SCSS's
+//! mixins = ["mixin", "function"]         # at-rules whose name and parameters are declared
+//! mixin_classes = true                   # a class with parameters is a mixin, LESS's `.a(@w)`
+//! interpolations = ["#{"]                # a name that interpolates is no name, `.icon-#{$x}`
+//!
 //! [tex]                                  # TeX: text is prose, cut at commands, math, `%`
 //! skip = ["label", "cite"]               # commands whose arguments are no text: keys, paths
 //! first = ["href"]                       # commands whose first argument is none, the rest text
@@ -278,6 +285,7 @@ pub struct Rules {
     pub(crate) embeds: Vec<Embed>,
     pub(crate) markup: Option<Markup>,
     pub(crate) tex: Option<Tex>,
+    pub(crate) css: Option<Css>,
     pub(crate) keys: Option<Keys>,
     /// What may start at each first byte ([`Starts`]): a byte that starts nothing, a letter or a
     /// space, is passed without asking any rule.
@@ -399,6 +407,16 @@ pub(crate) struct Keys {
     pub(crate) literals: Vec<Box<str>>,
     /// What opens a value's tag or anchor, read past: `!string`, `&defaults`.
     pub(crate) tags: Vec<u8>,
+}
+
+/// A stylesheet's: see `scan/css.rs`.
+#[derive(Debug, Default)]
+pub(crate) struct Css {
+    pub(crate) variables: Vec<u8>,
+    pub(crate) placeholders: bool,
+    pub(crate) mixins: Vec<Box<str>>,
+    pub(crate) mixin_classes: bool,
+    pub(crate) interpolations: Vec<Box<str>>,
 }
 
 /// TeX's: see `scan/tex.rs`.

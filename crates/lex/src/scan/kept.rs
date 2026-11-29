@@ -347,6 +347,7 @@ impl Rules {
     fn keeps(&self) -> bool {
         self.markup.is_none()
             && self.tex.is_none()
+            && self.css.is_none()
             && self.outside.is_none()
             && self.embeds.is_empty()
     }

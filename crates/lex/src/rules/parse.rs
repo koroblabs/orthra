@@ -4,7 +4,7 @@ use rustc_hash::FxHashMap;
 use toml::{Table, Value};
 
 use super::{
-    CharRule, CommentRule, Declare, Embed, Ends, HeredocRule, Interpolation, Keys, List, Mark,
+    CharRule, CommentRule, Css, Declare, Embed, Ends, HeredocRule, Interpolation, Keys, List, Mark,
     Markup, Outside, Rules, Scope, SkipRule, Starts, Statements, StringRule, Tex, Typed, When,
     Word,
 };
@@ -323,6 +323,23 @@ impl Rules {
                         _ => Err(format!("a tag opens with {tag:?}, not one mark")),
                     })
                     .collect::<Result<_, _>>()?,
+            });
+        }
+        if let Some(css) = table.get("css") {
+            rules.css = Some(Css {
+                variables: strings(css.get("variables"), "css.variables")?
+                    .iter()
+                    .map(|variable| match variable.as_bytes() {
+                        [byte] => Ok(*byte),
+                        _ => Err(format!(
+                            "a variable is written with {variable:?}, not one mark"
+                        )),
+                    })
+                    .collect::<Result<_, _>>()?,
+                placeholders: flag(css.get("placeholders"), "css.placeholders")?,
+                mixins: strings(css.get("mixins"), "css.mixins")?,
+                mixin_classes: flag(css.get("mixin_classes"), "css.mixin_classes")?,
+                interpolations: strings(css.get("interpolations"), "css.interpolations")?,
             });
         }
         if let Some(tex) = table.get("tex") {

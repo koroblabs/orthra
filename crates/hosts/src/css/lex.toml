@@ -1,28 +1,9 @@
-# Where prose is in CSS, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Only comments, strings read past, and `@keyframes` names are expressible: see the
-# report on what is not.
-
+# CSS, read by the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter, as rules. A
+# stylesheet's mode (`[css]`) reads a selector's classes, ids and keyframes as declared, a custom
+# property's name too, `--brand-color`, a property's as the language's, held to known typos,
+# `widht`, and a `content:` string as text; any other value is read past.
 [[comment]]
 open = "/*"
 close = "*/"
 
-# Every string is a value (`url("a.png")`, a font family, an attribute selector's value): read past
-# and never checked, so that `/*` inside one is no comment. Only `content:` holds text, and the
-# lexer cannot tell it from the others.
-[[string]]
-open = '"'
-escape = '\'
-skip = true
-[[string]]
-open = "'"
-escape = '\'
-skip = true
-
-# `@keyframes name` and `@-webkit-keyframes name`.
-[declare]
-after = ["keyframes"]
-
-# `url(//example.com/a.png)` is no comment: the brackets after `url` are read past.
-[[skip]]
-word = "url"
-args = "("
+[css]

@@ -47,7 +47,7 @@ fn less_prose_is_comments_content_and_declared_names() {
                          ^^^^^^ declaration
                                          ^^^^^^^ value
             > .card:hover > #main-nav::before, a[type="checkbox"], div {
-                    ^^^^^ declaration
+               ^^^^ declaration
                              ^^^^^^^^ declaration
             >   .bordered(4px);
             >   &:extend(.alert-info all);
@@ -60,7 +60,8 @@ fn less_prose_is_comments_content_and_declared_names() {
                 ^^^^^^^^^^ value
             >   content: "Hello\a world \201C";
                 ^^^^^^^ value
-                         ^^^^^^^^^^^^^^^^^^^^^ string
+                          ^^^^^ string
+                                  ^^^^^ string
             > }
         "#]],
     );
@@ -102,7 +103,7 @@ fn interpolation_is_a_use_and_is_not_read() {
             > .d { content: "plain text"; }
                ^ declaration
                    ^^^^^^^ value
-                            ^^^^^^^^^^^^ string
+                             ^^^^^^^^^^ string
         "#]],
     );
 }

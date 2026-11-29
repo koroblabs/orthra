@@ -5,6 +5,7 @@
 use orthra_text::{TextRange, TextSize};
 
 mod comment;
+mod css;
 mod data;
 mod kept;
 mod markup;
@@ -143,6 +144,10 @@ impl<'r, 't> Scanner<'r, 't> {
         }
         if let Some(tex) = &self.rules.tex {
             self.tex(tex);
+            return;
+        }
+        if let Some(css) = &self.rules.css {
+            self.css(css);
             return;
         }
         let mut outside = self.rules.outside.is_some() && !self.inside;

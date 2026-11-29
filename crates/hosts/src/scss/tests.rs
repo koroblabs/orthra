@@ -70,7 +70,8 @@ $brand-color: #336;
                 ^^^^^^^^^^ value
             >   content: "Hello\a world \201C";
                 ^^^^^^^ value
-                         ^^^^^^^^^^^^^^^^^^^^^ string
+                          ^^^^^ string
+                                  ^^^^^ string
             > }
         "#]],
     );
@@ -100,12 +101,14 @@ fn interpolation_is_a_use_and_is_not_read() {
                ^ declaration
             > .b { width: calc(100% - #{$gap}); }
                ^ declaration
+                   ^^^^^ value
             > .c { content: "a #{$unlikelyname} c"; }
                ^ declaration
+                   ^^^^^^^ value
             > .d { content: "plain text"; }
                ^ declaration
                    ^^^^^^^ value
-                            ^^^^^^^^^^^^ string
+                             ^^^^^^^^^^ string
         "#]],
     );
 }

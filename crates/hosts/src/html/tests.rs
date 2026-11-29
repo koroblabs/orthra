@@ -41,6 +41,8 @@ fn html_prose_is_text_comments_and_text_attributes() {
             >   <title>Home page</title>
                        ^^^^^^^^^ prose
             >   <style>.hero { color: red; }</style>
+                        ^^^^ declaration
+                               ^^^^^ value
             >   <script>var greeting = "hello wrld";</script>
                             ^^^^^^^^ declaration
                                         ^^^^^^^^^^ string
