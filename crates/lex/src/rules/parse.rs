@@ -5,7 +5,8 @@ use toml::{Table, Value};
 
 use super::{
     CharRule, CommentRule, Declare, Embed, Ends, HeredocRule, Interpolation, Keys, List, Mark,
-    Markup, Outside, Rules, Scope, SkipRule, Starts, Statements, StringRule, Typed, When, Word,
+    Markup, Outside, Rules, Scope, SkipRule, Starts, Statements, StringRule, Tex, Typed, When,
+    Word,
 };
 
 impl Rules {
@@ -322,6 +323,13 @@ impl Rules {
                         _ => Err(format!("a tag opens with {tag:?}, not one mark")),
                     })
                     .collect::<Result<_, _>>()?,
+            });
+        }
+        if let Some(tex) = table.get("tex") {
+            rules.tex = Some(Tex {
+                skip: strings(tex.get("skip"), "tex.skip")?,
+                first: strings(tex.get("first"), "tex.first")?,
+                environments: strings(tex.get("environments"), "tex.environments")?,
             });
         }
         if let Some(markup) = table.get("markup") {

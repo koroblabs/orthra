@@ -54,6 +54,11 @@
 //! literals = ["true", "null"]            # bare values that are no text, and neither is a number
 //! tags = ["!", "&"]                      # what opens a value's tag or anchor, read past
 //!
+//! [tex]                                  # TeX: text is prose, cut at commands, math, `%`
+//! skip = ["label", "cite"]               # commands whose arguments are no text: keys, paths
+//! first = ["href"]                       # commands whose first argument is none, the rest text
+//! environments = ["verbatim", "align"]   # environments whose body is no text: code, math
+//!
 //! [markup]                               # a markup language: text between tags is prose
 //! entity = "&"                           # `&amp;` cuts the text; it is no part of a word
 //! attributes = ["alt", "title"]          # whose quoted value is text a reader reads
@@ -272,6 +277,7 @@ pub struct Rules {
     pub(crate) tests: Vec<Box<str>>,
     pub(crate) embeds: Vec<Embed>,
     pub(crate) markup: Option<Markup>,
+    pub(crate) tex: Option<Tex>,
     pub(crate) keys: Option<Keys>,
     /// What may start at each first byte ([`Starts`]): a byte that starts nothing, a letter or a
     /// space, is passed without asking any rule.
@@ -393,6 +399,14 @@ pub(crate) struct Keys {
     pub(crate) literals: Vec<Box<str>>,
     /// What opens a value's tag or anchor, read past: `!string`, `&defaults`.
     pub(crate) tags: Vec<u8>,
+}
+
+/// TeX's: see `scan/tex.rs`.
+#[derive(Debug, Default)]
+pub(crate) struct Tex {
+    pub(crate) skip: Vec<Box<str>>,
+    pub(crate) first: Vec<Box<str>>,
+    pub(crate) environments: Vec<Box<str>>,
 }
 
 #[derive(Debug, Default)]

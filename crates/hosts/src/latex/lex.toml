@@ -1,0 +1,28 @@
+# LaTeX, read by the lexer alone: its text is prose, cut at what an author did not write as text.
+# A `%` begins a comment; a command's name and its options are read past, `\section[short]{`; math,
+# `$x$`, `\[ ... \]`, and `\verb|...|` are no text. Read past whole: a word an accent or a
+# hyphenation point is written in, `Schr\"odinger`, whose letters are not the word's.
+[tex]
+# Commands whose arguments are keys, paths, packages, lengths or code: no text.
+skip = [
+  "label", "ref", "eqref", "pageref", "autoref", "cref", "Cref", "nameref", "vref",
+  "cite", "citep", "citet", "citeauthor", "citeyear", "parencite", "textcite", "autocite",
+  "footcite", "nocite", "usepackage", "RequirePackage", "documentclass", "input", "include",
+  "includeonly", "includegraphics", "bibliography", "bibliographystyle", "addbibresource", "url",
+  "path", "newcommand", "renewcommand", "providecommand", "newenvironment", "renewenvironment",
+  "DeclareMathOperator", "def", "let", "setlength", "addtolength", "setcounter",
+  "addtocounter", "hspace", "vspace", "begin", "end", "graphicspath", "definecolor", "color",
+  "pagestyle", "thispagestyle", "pagenumbering", "numberwithin", "newtheorem", "theoremstyle",
+  "geometry", "hypersetup", "lstset", "lstinputlisting", "inputminted", "setmainfont",
+  "setsansfont", "setmonofont", "newfontfamily", "fontsize", "linespread", "bibitem",
+  "tikzset", "usetikzlibrary", "pgfplotsset", "captionsetup", "newacronym", "glsadd", "index",
+]
+# Commands whose first argument is a link or a color, and the rest text: `\href{url}{the text}`.
+first = ["href", "textcolor", "colorbox"]
+# Environments whose body is code or math: no text.
+environments = [
+  "verbatim", "verbatim*", "Verbatim", "lstlisting", "minted", "comment", "filecontents",
+  "filecontents*", "equation", "equation*", "align", "align*", "alignat", "alignat*", "gather",
+  "gather*", "multline", "multline*", "flalign", "flalign*", "eqnarray", "eqnarray*", "math",
+  "displaymath", "tikzpicture", "pgfpicture", "axis",
+]

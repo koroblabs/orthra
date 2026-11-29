@@ -345,7 +345,10 @@ impl Rules {
     /// Whether a scan of this language can be resumed from a point: one that hands no region to
     /// another language, and is no markup.
     fn keeps(&self) -> bool {
-        self.markup.is_none() && self.outside.is_none() && self.embeds.is_empty()
+        self.markup.is_none()
+            && self.tex.is_none()
+            && self.outside.is_none()
+            && self.embeds.is_empty()
     }
 }
 

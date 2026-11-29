@@ -10,6 +10,7 @@ mod kept;
 mod markup;
 mod script;
 mod string;
+mod tex;
 
 pub use kept::Lexed;
 
@@ -138,6 +139,10 @@ impl<'r, 't> Scanner<'r, 't> {
     fn read(&mut self) {
         if let Some(markup) = &self.rules.markup {
             self.markup(markup);
+            return;
+        }
+        if let Some(tex) = &self.rules.tex {
+            self.tex(tex);
             return;
         }
         let mut outside = self.rules.outside.is_some() && !self.inside;

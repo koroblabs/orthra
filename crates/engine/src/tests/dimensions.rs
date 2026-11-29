@@ -310,6 +310,35 @@ fn a_page_of_plain_text_edited_inside_its_one_span() {
 }
 
 #[test]
+fn latex_through_every_dimension() {
+    check(
+        r#"
+        //- /paper/main.tex
+        \section{Recieved results}\label{sec:qzxv}
+        As \cite{qzxv84} shows, $\qzxv{x}$ is \emph{teh} answer. % A coment.
+        \begin{equation}
+          qzxv = 1
+        \end{equation}
+        Schr\"odinger occured here, see \href{https://qzxv.example}{the seperate link}.
+        "#,
+        &[("{teh}", "{the}"), ("occured", "occurred")],
+        expect![[r#"
+            > \section{Recieved results}\label{sec:qzxv}
+                       ^^^^^^^^ known-typo -> Received
+            > As \cite{qzxv84} shows, $\qzxv{x}$ is \emph{teh} answer. % A coment.
+                                                          ^^^ known-typo -> the
+                                                                           ^^^^^^ known-typo -> comment
+            > \begin{equation}
+            >   qzxv = 1
+            > \end{equation}
+            > Schr\"odinger occured here, see \href{https://qzxv.example}{the seperate link}.
+                            ^^^^^^^ known-typo -> occurred
+                                                                              ^^^^^^^^ known-typo -> separate
+        "#]],
+    );
+}
+
+#[test]
 fn html_through_every_dimension() {
     check_engines(
         r##"

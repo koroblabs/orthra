@@ -36,6 +36,7 @@ mod javascript;
 mod json;
 mod julia;
 mod kotlin;
+mod latex;
 mod less;
 mod lexical_host;
 mod lua;
@@ -315,7 +316,8 @@ const TREE_SITTER: &[&tree_sitter_host::TreeSitterHost] = &[
 ];
 
 /// The languages only the lexer reads, with no grammar: templates written inside a page.
-const LEXICAL: &[&lexical_host::LexicalGrammar] = &[&twig::HOST, &twig::CODE, &blade::HOST];
+const LEXICAL: &[&lexical_host::LexicalGrammar] =
+    &[&twig::HOST, &twig::CODE, &blade::HOST, &latex::HOST];
 
 /// A lexical host for each tree-sitter host whose grammar has rules for the lexer (`lex`), and
 /// for each language only the lexer reads, made once per process: a language is read by the

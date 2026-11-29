@@ -337,4 +337,5 @@ mod script;
 mod statements;
 mod strings;
 mod templates;
+mod tex;
 mod typed;
