@@ -194,8 +194,26 @@ impl NameLabels {
             None if i == 0 => gap,
             None => return false,
         };
-        let signless = head.replace("(c)", "").replace("(C)", "").replace('©', "");
-        signless.len() < head.len() && !signless.chars().any(char::is_alphanumeric)
+        // Read in place, as it is asked of every line's first word: a sign, and nothing else
+        // alphanumeric around the signs.
+        if !head.contains(['(', '©']) {
+            return false;
+        }
+        let (mut rest, mut signed) = (head, false);
+        while let Some(c) = rest.chars().next() {
+            if let Some(after) = ["(c)", "(C)", "©"]
+                .iter()
+                .find_map(|sign| rest.strip_prefix(sign))
+            {
+                signed = true;
+                rest = after;
+            } else if c.is_alphanumeric() {
+                return false;
+            } else {
+                rest = &rest[c.len_utf8()..];
+            }
+        }
+        signed
     }
 
     /// Whether `line`, from its first word on, is one to four words of a name and an email in

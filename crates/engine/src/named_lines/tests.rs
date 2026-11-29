@@ -130,3 +130,26 @@ int main(void) { return 0; }
         "#]],
     );
 }
+
+/// Each copyright sign, `(c)`, `(C)` and `©`, says the line names its holders, in every language;
+/// brackets that are not one say nothing, and the words after them are prose.
+#[test]
+fn every_copyright_sign_is_followed_by_names() {
+    check(
+        "/src/main.c",
+        r#"//  (c) Qzxva Wrtypa
+//  (C) Qzxvb Wrtypb
+//  © Qzxvc Wrtypc
+//  (see) qzxvd is prose.
+int main(void) { return 0; }
+"#,
+        expect![[r#"
+            > //  (c) Qzxva Wrtypa
+            > //  (C) Qzxvb Wrtypb
+            > //  © Qzxvc Wrtypc
+            > //  (see) qzxvd is prose.
+                        ^^^^^ unknown-word
+            > int main(void) { return 0; }
+        "#]],
+    );
+}
