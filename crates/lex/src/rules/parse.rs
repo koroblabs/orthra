@@ -18,6 +18,7 @@ impl Rules {
         let mut rules = Rules {
             reserved: strings(table.get("reserved"), "reserved")?,
             variable: char_of(table.get("variable"), "variable")?,
+            specials: text_of(table.get("specials"), "specials")?.unwrap_or_default(),
             jsx: flag(table.get("jsx"), "jsx")?,
             strays: flag(table.get("strays"), "strays")?,
             escape: match char_of(table.get("escape"), "escape")? {
@@ -32,6 +33,10 @@ impl Rules {
         if !identifier.is_ascii() {
             return Err("`identifier` holds a character that is not ASCII".to_owned());
         }
+        rules.endings = text_of(table.get("endings"), "endings")?.unwrap_or_default();
+        if !rules.endings.is_ascii() {
+            return Err("`endings` holds a character that is not ASCII".to_owned());
+        }
         rules.name_bytes = (0u8..128)
             .filter(|byte| {
                 byte.is_ascii_alphanumeric()
@@ -43,6 +48,7 @@ impl Rules {
         let mut type_words = Vec::new();
         if let Some(regex) = table.get("regex") {
             rules.regex = true;
+            rules.regex_lines = flag(regex.get("lines"), "regex.lines")?;
             operators = strings(regex.get("after"), "regex.after")?;
         }
         if let Some(outside) = table.get("outside") {
@@ -85,9 +91,23 @@ impl Rules {
                 text_of(string.get("close"), "string.close")?.unwrap_or_else(|| open.clone());
             let escape = char_of(string.get("escape"), "string.escape")?;
             let interpolate = interpolations(string.get("interpolate"))?;
+            let nests = if flag(string.get("nest"), "string.nest")? {
+                match open.bytes().last() {
+                    Some(bracket @ (b'(' | b'[' | b'{' | b'<')) => Some(bracket),
+                    _ => {
+                        return Err(format!(
+                            "a string that nests opens with a bracket: {open:?}"
+                        ));
+                    }
+                }
+            } else {
+                None
+            };
             let stops = match raw {
-                Some((_, quote)) => StringRule::stops_of(quote.encode_utf8(&mut [0; 4]), None, &[]),
-                None => StringRule::stops_of(&close, escape, &interpolate),
+                Some((_, quote)) => {
+                    StringRule::stops_of(quote.encode_utf8(&mut [0; 4]), None, &[], None)
+                }
+                None => StringRule::stops_of(&close, escape, &interpolate, nests),
             };
             rules.strings.push(StringRule {
                 close,
@@ -104,6 +124,7 @@ impl Rules {
                     .map_or(Ok(true), |cut| flag(Some(cut), "string.cut"))?,
                 value: flag(string.get("value"), "string.value")?,
                 doubled: flag(string.get("doubled"), "string.doubled")?,
+                nests,
                 spec: char_of(string.get("spec"), "string.spec")?,
                 stops,
             });
@@ -120,6 +141,8 @@ impl Rules {
                 escapes: text_of(heredoc.get("escapes"), "heredoc.escapes")?.unwrap_or_default(),
                 interpolate: interpolations(heredoc.get("interpolate"))?,
                 skip: flag(heredoc.get("skip"), "heredoc.skip")?,
+                tight: flag(heredoc.get("tight"), "heredoc.tight")?,
+                capitalized: flag(heredoc.get("capitalized"), "heredoc.capitalized")?,
             });
         }
         for char_rule in tables(table.get("char"), "char")? {
@@ -127,6 +150,7 @@ impl Rules {
                 quote: char_of(char_rule.get("quote"), "char.quote")?
                     .ok_or("a char has no `quote`")?,
                 escape: char_of(char_rule.get("escape"), "char.escape")?,
+                prefix: flag(char_rule.get("prefix"), "char.prefix")?,
             });
         }
         if let Some(declare) = table.get("declare") {
@@ -221,6 +245,7 @@ impl Rules {
                     }),
                 },
                 scopes: Vec::new(),
+                mark_scopes: Vec::new(),
                 lists: Vec::new(),
             };
             for scope in tables(declare.get("scope"), "declare.scope")? {
@@ -460,6 +485,14 @@ impl Rules {
                 .scopes
                 .push(index);
         }
+        let mark_scopes: Vec<usize> = (declare.scopes.iter().enumerate())
+            .filter(|(_, scope)| {
+                !scope
+                    .after
+                    .starts_with(|c: char| c == '_' || c.is_alphabetic())
+            })
+            .map(|(index, _)| index)
+            .collect();
         for (index, list) in declare.lists.iter().enumerate() {
             words
                 .entry(list.after.clone())
@@ -543,6 +576,7 @@ impl Rules {
         self.first = first;
         self.openers = openers;
         self.words = words;
+        self.declare.mark_scopes = mark_scopes;
     }
 }
 

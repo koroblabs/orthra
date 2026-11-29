@@ -8,7 +8,7 @@ use orthra_text::TextRange;
 
 use crate::{Kind, Token, rules::Mark};
 
-use super::{Declarer, Frame, Tentative};
+use super::{Declarer, Frame, Last, Tentative};
 
 impl Declarer<'_> {
     /// A word at `depth`, to the frames of names before their types.
@@ -184,6 +184,12 @@ impl Declarer<'_> {
             .chain(&self.lists)
             .any(|frame| frame.strings && frame.depth == depth)
     }
+
+    /// A string skipped, which names nothing and still ends what a line holds:
+    /// `autoload :Name, "path"`, and the next line is no part of it.
+    pub(crate) fn skipped_string(&mut self) {
+        self.last = Last::Value;
+    }
 }
 
 /// A type follows the names: a field's are declared now, `A, B int`; parameters' when their
@@ -198,10 +204,19 @@ fn typed(tentative: &mut Tentative, fields: bool, out: &mut Vec<Token>, language
     }
 }
 
-fn declared(out: &mut Vec<Token>, range: TextRange, language: u16) {
-    out.push(Token {
-        range,
-        kind: Kind::Declaration,
-        language,
-    });
+/// `range` declared, once: a name two rules declare, a parameter's that a statement in its
+/// brackets assigns too, `def run(base = nil)`, is one declaration.
+pub(super) fn declared(out: &mut Vec<Token>, range: TextRange, language: u16) {
+    let again = out
+        .iter()
+        .rev()
+        .take(4)
+        .any(|token| token.range == range && token.kind == Kind::Declaration);
+    if !again {
+        out.push(Token {
+            range,
+            kind: Kind::Declaration,
+            language,
+        });
+    }
 }

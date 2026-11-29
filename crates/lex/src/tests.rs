@@ -334,6 +334,7 @@ escape = '\'
 mod css;
 mod kept;
 mod names;
+mod ruby;
 mod script;
 mod statements;
 mod strings;

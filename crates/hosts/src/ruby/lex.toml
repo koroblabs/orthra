@@ -1,18 +1,19 @@
 # Where prose is in Ruby, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Not yet read by default (`replaces: false` in `mod.rs`), for what the format cannot say:
-#   - a heredoc's body, which tree-sitter does not capture: `<<~RUBY` ... `RUBY` has no rule that
-#     reads it past, and read as code it declares names and opens strings of its own;
-#   - `def self.run`, whose `run` tree-sitter declares: the lexer has no rule for the last name of
-#     a path joined by `.`;
-#   - `$'`, `$"` and `?"`, which are no quotes, and a regular expression over several lines.
+# as rules. Not yet declared as tree-sitter declares them: a lambda's parameters, `->(x)`, a
+# destructured block parameter, `|(key, value)|`, and a method's without brackets, `def run a, b`.
 
-# A name may end in `?` or `!`: `def empty?`, `merge!`. It is never one that holds a `@` or `$`:
-# those marks are outside a name, and `@name = 1` declares nothing.
-identifier = "?!"
+# A name may end in `?` or `!`, `def empty?`, `merge!`, and a `!` that begins one is a mark:
+# `!/x/.match?(s)`. It is never one that holds a `@` or `$`: those marks are outside a name, and
+# `@name = 1` declares nothing.
+endings = "?!"
+# A global variable of one character: `$"`, `$'`, `$/` and `$0` are no quote, regular expression
+# nor number.
+variable = "$"
+specials = "!@;,/\\.~=*$?:\"<>'`&+0123456789"
 
 # A `/` where a value begins opens a regular expression, `x =~ /a(b/`: after a mark, or after one of
-# these words. Its text is no prose and its brackets no code's.
-regex = { after = ["if", "unless", "and", "or", "not", "when", "return", "while", "until", "elsif", "puts", "then"] }
+# these words. Its text is no prose and its brackets no code's, and it may go on over lines, `/x`.
+regex = { lines = true, after = ["if", "unless", "and", "or", "not", "when", "return", "while", "until", "elsif", "puts", "then"] }
 
 reserved = [
   "alias", "and", "begin", "break", "case", "class", "def", "defined?", "do", "else", "elsif",
@@ -21,12 +22,17 @@ reserved = [
   "while", "yield",
 ]
 
-# A comment line that starts a YARD tag is a doc comment. The interpreter line and the magic
-# comments tools read (`# frozen_string_literal: true`) are no prose: `directives`.
+# A comment line that starts a YARD tag is a doc comment, a directive's too, `# @!method name`. The
+# interpreter line, `#!/usr/bin/env ruby`, and the magic comments tools read
+# (`# frozen_string_literal: true`) are no prose: `directives`.
 directives = [
-  "!", "-*-", "frozen_string_literal:", "typed:", "encoding:", "coding:", "warn_indent:",
+  "!/", "-*-", "frozen_string_literal:", "typed:", "encoding:", "coding:", "warn_indent:",
   "shareable_constant_value:", ":nodoc:", ":stopdoc:", ":nocov:",
 ]
+# A block comment, its `=begin` and `=end` each at a line's start.
+[[comment]]
+open = "=begin"
+close = "=end"
 [[comment]]
 open = "# @"
 doc = true
@@ -54,55 +60,284 @@ open = "'"
 escape = '\'
 escapes = "\\'"
 cut = false
+# A percent literal's brackets nest in it, `%(a (b))`, `%r{\d{3}}`. `%()`, `%Q()` and `%{}` are text
+# that interpolates, `%q()` text that does not.
+[[string]]
+open = "%("
+close = ")"
+escape = '\'
+interpolate = ["#{"]
+nest = true
 [[string]]
 open = "%Q("
 close = ")"
 escape = '\'
 interpolate = ["#{"]
+nest = true
+[[string]]
+open = "%["
+close = "]"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+[[string]]
+open = "%Q["
+close = "]"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+[[string]]
+open = "%{"
+close = "}"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+[[string]]
+open = "%Q{"
+close = "}"
+escape = '\'
+interpolate = ["#{"]
+nest = true
 [[string]]
 open = "%q("
 close = ")"
 escape = '\'
 escapes = "\\)"
 cut = false
+nest = true
 [[string]]
-open = "%("
-close = ")"
+open = "%q["
+close = "]"
 escape = '\'
-interpolate = ["#{"]
-# Not strings of this rule: a symbol, a regular expression, a `%w[]` word list and a command.
+escapes = "\\]"
+cut = false
+nest = true
+[[string]]
+open = "%q{"
+close = "}"
+escape = '\'
+escapes = "\\}"
+cut = false
+nest = true
+# Not strings of this rule: a symbol, a regular expression, a word or symbol list and a command.
 [[string]]
 open = ':"'
 close = '"'
 escape = '\'
 skip = true
 [[string]]
+open = ":'"
+close = "'"
+escape = '\'
+skip = true
+[[string]]
+open = "%w("
+close = ")"
+escape = '\'
+nest = true
+skip = true
+[[string]]
 open = "%w["
 close = "]"
+escape = '\'
+nest = true
+skip = true
+[[string]]
+open = "%w{"
+close = "}"
+escape = '\'
+nest = true
+skip = true
+[[string]]
+open = "%i("
+close = ")"
+escape = '\'
+nest = true
 skip = true
 [[string]]
 open = "%i["
 close = "]"
+escape = '\'
+nest = true
+skip = true
+[[string]]
+open = "%i{"
+close = "}"
+escape = '\'
+nest = true
+skip = true
+[[string]]
+open = "%W("
+close = ")"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+skip = true
+[[string]]
+open = "%W["
+close = "]"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+skip = true
+[[string]]
+open = "%W{"
+close = "}"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+skip = true
+[[string]]
+open = "%I("
+close = ")"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+skip = true
+[[string]]
+open = "%I["
+close = "]"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+skip = true
+[[string]]
+open = "%I{"
+close = "}"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+skip = true
+[[string]]
+open = "%r("
+close = ")"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+skip = true
+[[string]]
+open = "%r["
+close = "]"
+escape = '\'
+interpolate = ["#{"]
+nest = true
 skip = true
 [[string]]
 open = "%r{"
 close = "}"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+skip = true
+[[string]]
+open = "%x("
+close = ")"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+skip = true
+[[string]]
+open = "%x["
+close = "]"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+skip = true
+[[string]]
+open = "%x{"
+close = "}"
+escape = '\'
+interpolate = ["#{"]
+nest = true
+skip = true
+[[string]]
+open = "%s("
+close = ")"
+escape = '\'
+nest = true
+skip = true
+[[string]]
+open = "%s["
+close = "]"
+escape = '\'
+nest = true
+skip = true
+[[string]]
+open = "%s{"
+close = "}"
+escape = '\'
+nest = true
+skip = true
+[[string]]
+open = "%r!"
+close = "!"
+escape = '\'
+interpolate = ["#{"]
+skip = true
+[[string]]
+open = "%r|"
+close = "|"
+escape = '\'
+interpolate = ["#{"]
+skip = true
+[[string]]
+open = "%r/"
+close = "/"
+escape = '\'
+interpolate = ["#{"]
 skip = true
 [[string]]
 open = "`"
 escape = '\'
 skip = true
 
-# A path that is loaded is not text.
+# A heredoc's body is skipped, as tree-sitter's captures leave it: most are a test's source,
+# `expect_offense(<<~RUBY)`, whose rest of the line is code. Its name is written tight, and a bare
+# `<<`'s is capitalized: `<<~EOS`, `<<-'SQL'`, `<<END`, not `class << self` nor `items <<item`.
+[[heredoc]]
+open = "<<~"
+tight = true
+skip = true
+[[heredoc]]
+open = "<<-"
+tight = true
+skip = true
+[[heredoc]]
+open = "<<"
+tight = true
+capitalized = true
+skip = true
+
+# `?a`, `?"`, `?\t`: a character, where a value begins; after one, `?` is the ternary's.
+[[char]]
+quote = "?"
+escape = '\'
+prefix = true
+
+# What follows the `__END__` line is the script's data, and no code: a template, a page.
+[[string]]
+open = "__END__\n"
+close = "\u0000"
+skip = true
+[[string]]
+open = "__END__\r\n"
+close = "\u0000"
+skip = true
+
+# A path that is loaded is not text, to the line's end or a bracket that closes outside it:
+# `require "set"`, `(load path)`. A symbol, `receive(:load)`, loads nothing.
 [[skip]]
 word = "require"
 until = "\n"
+line = true
 [[skip]]
 word = "require_relative"
 until = "\n"
+line = true
 [[skip]]
 word = "load"
 until = "\n"
+line = true
 
 # Names being declared, never a use: a method, a class, a module, and a method's parameters. A
 # statement's names: `total = 0`, `a, b = pair`, `a = b = 0`; a newline outside brackets ends one.
@@ -110,8 +345,9 @@ until = "\n"
 after = ["def", "class", "module"]
 # `def self.run`, `class Rack::Builder`: the last name is the one declared.
 qualified = [".", "::"]
-# A symbol's `:` is read past, for the lists below.
-skip = [":", "*", "**", "&"]
+# A symbol's `:` is read past, for the lists below, and so is a parameter's sign, `*args`,
+# `&block`, and a root's `::`, `class ::Parent`.
+skip = [":", "*", "**", "&", "::"]
 closure = "|"
 [declare.statements]
 ends = "lines"
@@ -122,6 +358,13 @@ heads = ["if", "unless", "while", "until", "elsif"]
 after = "def"
 open = "("
 mark = "params"
+# A lambda's, `->(left, right) { ... }`, and not a call's in a lambda with none, `-> { run(x) }`.
+[[declare.scope]]
+after = "->"
+open = "("
+mark = "params"
+next = true
+
 # `attr_accessor :name, :other` declares readers and writers by their symbols; `autoload :Name,
 # "path"` the constant, and its path is skipped.
 [[declare.list]]

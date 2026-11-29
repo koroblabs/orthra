@@ -1,10 +1,10 @@
-//! The text of strings and heredocs, and character literals: where a string ends, cut around its
-//! escapes and interpolations.
+//! The text of strings, and character literals: where a string ends, cut around its escapes and
+//! interpolations.
 
 use super::{Resume, Scanner, Suspended, is_word, is_word_start, to_size};
 use crate::{
     Kind,
-    rules::{Interpolation, StringRule},
+    rules::{CharRule, Interpolation, StringRule},
 };
 
 /// An interpolation found in a string.
@@ -56,6 +56,7 @@ impl Scanner<'_, '_> {
             let doc = !skipped && self.declarer.doc_due();
             if skipped {
                 self.skip_at = None;
+                self.declarer.skipped_string();
             } else {
                 self.declarer.value(self.depth, self.out);
             }
@@ -89,7 +90,7 @@ impl Scanner<'_, '_> {
             }
             let (found, suspended) = (self.out.len(), self.suspended.len());
             let directive = self.declarer.in_directive();
-            self.at = self.content(*index, content, close);
+            self.at = self.content(*index, content, close, skipped);
             // `#define PATH "/usr/" "lib"`: a directive's string is a value.
             if directive {
                 for token in &mut self.out[found..] {
@@ -134,13 +135,16 @@ impl Scanner<'_, '_> {
     /// interpolation starts, read as code until its bracket closes and the string resumes here
     /// ([`Resume::String`]). Only the bytes that can start one of those are looked at: the rest is
     /// passed by `memchr`.
-    pub(super) fn content(&mut self, index: usize, from: usize, close: &str) -> usize {
+    pub(super) fn content(&mut self, index: usize, from: usize, close: &str, skip: bool) -> usize {
         let rules = self.rules;
         let rule = &rules.strings[index];
-        let kind = rule.kind();
+        // A string that is skipped pushes nothing, after an interpolation either: `%r{a#{b}c}`.
+        let kind = (!(rule.skip || skip)).then(|| rule.kind());
         let raw = rule.raw.is_some();
         let mut piece = from;
         let mut at = from;
+        // The brackets of `nests` open in it: `%r{\d{3}}`.
+        let mut nested = 0u32;
         while at < self.bytes.len() {
             let Some(next) = self.next_stop(at, &rule.stops) else {
                 break;
@@ -151,7 +155,12 @@ impl Scanner<'_, '_> {
                     at += 2 * close.len();
                     continue;
                 }
-                self.push(piece, at, kind);
+                if nested > 0 {
+                    nested -= 1;
+                    at += close.len();
+                    continue;
+                }
+                self.push_piece(piece, at, kind);
                 self.value_ended = true;
                 return at + close.len();
             }
@@ -159,23 +168,28 @@ impl Scanner<'_, '_> {
                 match found {
                     Interpolated::Text(end) => at = end,
                     Interpolated::Variable(end) => {
-                        self.push(piece, at, kind);
+                        self.push_piece(piece, at, kind);
                         at = end;
                         piece = at;
                     }
                     Interpolated::Code { from, close } => {
-                        self.push(piece, at, kind);
+                        self.push_piece(piece, at, kind);
                         self.suspended.push(Suspended {
                             depth: self.depth,
                             brackets: self.brackets.len(),
                             close,
-                            resume: Resume::String(index),
+                            resume: Resume::String { index, skip },
                         });
                         self.depth += 1;
                         self.value_ended = false;
                         return at + from;
                     }
                 }
+                continue;
+            }
+            if rule.nests == Some(self.bytes[at]) {
+                nested += 1;
+                at += 1;
                 continue;
             }
             let c = self.char_at(at);
@@ -189,15 +203,22 @@ impl Scanner<'_, '_> {
                     at = self.escape_end(at);
                     continue;
                 }
-                self.push(piece, at, kind);
+                self.push_piece(piece, at, kind);
                 at = self.escape_end(at);
                 piece = at;
                 continue;
             }
             at += c.len_utf8();
         }
-        self.push(piece, self.bytes.len(), kind);
+        self.push_piece(piece, self.bytes.len(), kind);
         self.bytes.len()
+    }
+
+    /// A piece of a string's text, unless the string is skipped.
+    fn push_piece(&mut self, from: usize, to: usize, kind: Option<Kind>) {
+        if let Some(kind) = kind {
+            self.push(from, to, kind);
+        }
     }
 
     /// Where a string read whole, from `from`, ends after its `close`: past its escapes, its
@@ -205,6 +226,7 @@ impl Scanner<'_, '_> {
     pub(super) fn string_end(&self, rule: &StringRule, from: usize, close: &str) -> usize {
         let raw = rule.raw.is_some();
         let mut at = from;
+        let mut nested = 0u32;
         while let Some(next) = self.next_stop(at, &rule.stops) {
             at = next;
             if self.bytes[at..].starts_with(close.as_bytes()) {
@@ -212,10 +234,20 @@ impl Scanner<'_, '_> {
                     at += 2 * close.len();
                     continue;
                 }
+                if nested > 0 {
+                    nested -= 1;
+                    at += close.len();
+                    continue;
+                }
                 return at + close.len();
             }
             if !raw && let Some(end) = self.interpolation(at, &rule.interpolate) {
                 at = end;
+                continue;
+            }
+            if rule.nests == Some(self.bytes[at]) {
+                nested += 1;
+                at += 1;
                 continue;
             }
             let c = self.char_at(at);
@@ -243,7 +275,7 @@ impl Scanner<'_, '_> {
 
     /// Whether the escape character at `at` makes an escape: what follows it is one of `escapes`,
     /// or `escapes` is empty.
-    fn is_escape(&self, at: usize, escapes: &str) -> bool {
+    pub(super) fn is_escape(&self, at: usize, escapes: &str) -> bool {
         escapes.is_empty()
             || self.text[at + self.char_at(at).len_utf8()..]
                 .chars()
@@ -343,7 +375,11 @@ impl Scanner<'_, '_> {
     }
 
     /// Where an interpolation at `at` ends, past the code it holds, if one starts there.
-    fn interpolation(&self, at: usize, interpolations: &[Interpolation]) -> Option<usize> {
+    pub(super) fn interpolation(
+        &self,
+        at: usize,
+        interpolations: &[Interpolation],
+    ) -> Option<usize> {
         Some(match self.interpolated(at, interpolations)? {
             Interpolated::Variable(end) | Interpolated::Text(end) => end,
             Interpolated::Code { from, close } => {
@@ -389,131 +425,6 @@ impl Scanner<'_, '_> {
         self.bytes.len()
     }
 
-    pub(super) fn heredoc(&mut self) -> bool {
-        let rules = self.rules;
-        let Some(rule) = rules
-            .heredocs
-            .iter()
-            .find(|rule| self.text[self.at..].starts_with(&*rule.open))
-        else {
-            return false;
-        };
-        let mut at = self.at + rule.open.len();
-        at += self.text[at..]
-            .chars()
-            .take_while(|c| *c == ' ' || *c == '\t')
-            .count();
-        let quote = self.text[at..]
-            .chars()
-            .next()
-            .filter(|c| *c == '"' || *c == '\'');
-        if let Some(quote) = quote {
-            at += quote.len_utf8();
-        }
-        let name_end = self.word_end(at);
-        if name_end == at {
-            return false;
-        }
-        let name = &self.text[at..name_end];
-        let mut head_end = name_end;
-        if let Some(quote) = quote {
-            if !self.text[head_end..].starts_with(quote) {
-                return false;
-            }
-            head_end += quote.len_utf8();
-        }
-        let Some(newline) = self.text[head_end..].find('\n') else {
-            return false;
-        };
-        let body = head_end + newline + 1;
-        // The terminator: the name alone at the start of a line, after its indentation.
-        let mut line = body;
-        let (body_end, end) = loop {
-            if line >= self.bytes.len() {
-                break (self.bytes.len(), self.bytes.len());
-            }
-            let indent = self.text[line..]
-                .chars()
-                .take_while(|c| *c == ' ' || *c == '\t')
-                .count();
-            let after = line + indent;
-            if self.text[after..].starts_with(name)
-                && !self.text[after + name.len()..].starts_with(is_word)
-            {
-                break (line, after + name.len());
-            }
-            match self.text[line..].find('\n') {
-                Some(i) => line += i + 1,
-                None => line = self.bytes.len(),
-            }
-        };
-        if rule.skip {
-            // A heredoc's body is another program's input, and no text: `cat <<EOF`.
-        } else if quote.is_some() && quote == rule.raw {
-            self.lines(body, body_end);
-        } else {
-            let string = StringRule {
-                open: rule.open.clone(),
-                close: "\u{0}".into(),
-                raw: None,
-                escape: rule.escape,
-                escapes: rule.escapes.clone(),
-                prefixes: Vec::new(),
-                interpolate: rule.interpolate.clone(),
-                skip: false,
-                whole: false,
-                cut: true,
-                value: false,
-                doubled: false,
-                spec: None,
-                stops: Vec::new(),
-            };
-            self.content_until(&string, body, body_end);
-        }
-        self.at = end;
-        true
-    }
-
-    /// The text from `from` to `to`, a line at a time: a heredoc's lines are its pieces.
-    fn lines(&mut self, from: usize, to: usize) {
-        let mut piece = from;
-        for (i, _) in self.text[from..to].match_indices('\n') {
-            self.push(piece, from + i, Kind::String);
-            piece = from + i + 1;
-        }
-        self.push(piece, to, Kind::String);
-    }
-
-    /// The text of a heredoc from `from` to `to`, a line at a time, cut around escapes and
-    /// interpolations.
-    fn content_until(&mut self, rule: &StringRule, from: usize, to: usize) {
-        let mut piece = from;
-        let mut at = from;
-        while at < to {
-            let c = self.char_at(at);
-            if c == '\n' {
-                self.push(piece, at, Kind::String);
-                at += 1;
-                piece = at;
-                continue;
-            }
-            if Some(c) == rule.escape && self.is_escape(at, &rule.escapes) {
-                self.push(piece, at, Kind::String);
-                at = self.escape_end(at).min(to);
-                piece = at;
-                continue;
-            }
-            if let Some(end) = self.interpolation(at, &rule.interpolate) {
-                self.push(piece, at, Kind::String);
-                at = end.min(to);
-                piece = at;
-                continue;
-            }
-            at += c.len_utf8();
-        }
-        self.push(piece, to, Kind::String);
-    }
-
     /// A character literal, `'a'` or `'\n'`, read past; `'a` alone is a lifetime or a label, and
     /// not one.
     pub(super) fn character(&mut self) -> bool {
@@ -526,6 +437,9 @@ impl Scanner<'_, '_> {
             return false;
         }
         let inner = self.char_at(at);
+        if rule.prefix {
+            return self.prefixed_character(rule, at, inner);
+        }
         if Some(inner) == rule.escape {
             at = self.escape_end(at);
         } else if inner == rule.quote || inner == '\n' {
@@ -542,13 +456,33 @@ impl Scanner<'_, '_> {
         true
     }
 
+    /// The character after a prefix at `at`, `inner`: `?a`, `?"`, `?\t`, where a value begins,
+    /// and not the ternary's `?` after one, nor a `?` before a word, `?abc`.
+    fn prefixed_character(&mut self, rule: &CharRule, at: usize, inner: char) -> bool {
+        if self.value_ended || inner.is_whitespace() {
+            return false;
+        }
+        let end = if Some(inner) == rule.escape {
+            self.escape_end(at)
+        } else {
+            at + inner.len_utf8()
+        };
+        if is_word(inner) && self.text[end..].starts_with(is_word) {
+            return false;
+        }
+        self.at = end;
+        self.declarer.value(self.depth, self.out);
+        self.value_ended = true;
+        true
+    }
+
     /// Whether `c` begins the format's spec of an interpolation's code, `{count:>8}`, which is
     /// passed to the bracket that closes it, nested replacements and all, `{x:{width}}`.
     pub(super) fn spec(&mut self, c: char) -> bool {
         let Some(suspended) = self.suspended.last() else {
             return false;
         };
-        let Resume::String(index) = suspended.resume else {
+        let Resume::String { index, .. } = suspended.resume else {
             return false;
         };
         if suspended.depth + 1 != self.depth || self.rules.strings[index].spec != Some(c) {

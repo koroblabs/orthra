@@ -347,10 +347,10 @@ after merging patterns that tree-sitter's query analysis made expensive (a patte
 
 **The lexer reads every measured language by default** (2026-11-29, on the VM idle, `just perf`;
 `docs/01-architecture.md` §3): Rust, PHP, HTML, JavaScript, TypeScript, C, C++, JSON, TOML, YAML,
-Python, Go, Lua, Protocol Buffers, Make, Dockerfile, Java, C#, Swift, CSS, SCSS, LESS and shell, and
-LaTeX has only the lexer. A keystroke segments again only the lines it touched, and judges again
-only the words it touched (`kept.rs`, `verdicts.rs`); the lexer's scan resumes before the edit and
-meets the old scan past it (`scan/kept.rs`). Against `--engine tree-sitter` in the same minute,
+Python, Go, Lua, Protocol Buffers, Make, Dockerfile, Java, C#, Swift, CSS, SCSS, LESS, shell and
+Ruby, and LaTeX has only the lexer. A keystroke segments again only the lines it touched, and judges
+again only the words it touched (`kept.rs`, `verdicts.rs`); the lexer's scan resumes before the edit
+and meets the old scan past it (`scan/kept.rs`). Against `--engine tree-sitter` in the same minute,
 which has the same engine, a check per 2 000 lines went from 11.2 to 3.2 ms on phrost, 13.9 to 3.2
 on ripgrep, 16.9 to 3.6 on composer, 5.9 to 1.6 on helix and 13.5 to 6.6 on starter workflows, every
 one within its budget; a keystroke's p95 from 0.96 to 0.31 ms, 1.34 to 0.54, 0.84 to 0.63, 1.00 to
@@ -360,8 +360,11 @@ p95 went from 1.12 to 0.31 ms. The slowest keystrokes are whole parses no lexer 
 in the Markdown of `08-types.md`, 43 000 words. A keystroke in helix's 600 KB `euc_kr_in_ref.txt`, a
 page of plain text, went from 11 ms to 0.04. On 1 099 shell scripts of oh-my-zsh, nvm and Gentoo
 (132 768 lines), cold went from 20.1 to 3.1 ms per 2 000 lines, over its budget to within it, a
-keystroke's p95 from 0.89 to 0.13 ms and its slowest from 19 to 2.4 ms. Ruby's query load, 61 ms
-against 50, is the one budget over, until Ruby's rules are measured.
+keystroke's p95 from 0.89 to 0.13 ms and its slowest from 19 to 2.4 ms. Ruby's query load, 61 to 69
+ms against 50, was the one budget over; read by the lexer (2026-11-30), Ruby loads in 4 to 8 ms, and
+on rubocop and sinatra cold went from 12.4 and 18.0 ms per 2 000 lines, both over, to 2.1 and 3.5, a
+keystroke's p95 from 0.83 and 1.16 ms to 0.15 and 0.16, and RSS after the run from 20.5 and 18.9 MB
+to 17.9 and 15.9. Every budget is met on every project measured.
 
 **The hosts added on 2026-11-09,** on the same VM with agents building beside it, so their ratios to
 Rust's run of the moment stand and their absolutes do not. Most cost about what Rust does, or up to

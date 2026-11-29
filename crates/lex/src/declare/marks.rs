@@ -2,7 +2,7 @@
 
 use crate::{Token, rules::Mark};
 
-use super::{Declarer, Event, Frame, Last, Pending};
+use super::{Declarer, Event, Frame, Last, Pending, Waiting};
 
 impl Declarer<'_> {
     /// A mark at `depth`; `tight` when nothing is between it and what came before, as the `<`
@@ -69,11 +69,14 @@ impl Declarer<'_> {
         self.last = Last::Mark {
             postfix: self.rules.postfix.iter().any(|postfix| &**postfix == mark),
             access: matches!(mark, "::" | "->" | "?->" | "." | "?."),
+            comma: mark == ",",
         };
+        // `{ def: :x }`, `class: name`: a keyword written as a key, its `:` against it.
+        let key = tight && mark == ":" && matches!(last, Last::Word { reserved: true, .. });
         match self.pending {
             Pending::Bang if mark.starts_with('!') => self.pending = Pending::Name,
             // `function &name()`, `function* name()`: still the name to come.
-            Pending::Name if skip_mark => {}
+            Pending::Name if skip_mark && !key => {}
             _ => self.pending = Pending::None,
         }
         // `function M.greet`: the name was a qualifier's, and the keyword's is still to come.
@@ -199,8 +202,9 @@ impl Declarer<'_> {
                 if !(skip_mark || rest) {
                     frame.first = false;
                 }
-            } else if mark.starts_with('&') {
-                // `|&other|` is a pattern's, which a name alone is not.
+            } else if mark.starts_with('&') && !skip_mark {
+                // `|&other|` is a pattern's, which a name alone is not; Ruby's `&block`, which
+                // its rules read past, is a name.
                 frame.first = false;
             }
         }
@@ -245,6 +249,19 @@ impl Declarer<'_> {
             if self.rules.scopes[waiting.scope].generics && !matches!(mark, "->" | "=>") {
                 waiting.angle += mark.matches('<').count() as i32;
                 waiting.angle -= mark.matches('>').count() as i32;
+            }
+        }
+        // `->(x)`: a scope a mark begins.
+        for &scope in &self.rules.mark_scopes {
+            if &*self.rules.scopes[scope].after == mark {
+                self.waiting.push(Waiting {
+                    scope,
+                    depth,
+                    angle: 0,
+                    named: false,
+                    entered: false,
+                    name: None,
+                });
             }
         }
         // A generic list closed: `struct Box<T>`'s `>`.

@@ -3,7 +3,10 @@
 
 use lspkit_fuzz::Edits;
 
-use super::statements::{GO, PYTHON};
+use super::{
+    ruby::RUBY,
+    statements::{GO, PYTHON, SHELL},
+};
 use crate::{Kind, Languages, Lexed, Token};
 
 /// What the edits are made of: what opens and closes a state, a string, a comment, a bracket, a
@@ -253,8 +256,53 @@ fn sorted(mut tokens: Vec<Token>) -> Vec<Token> {
     tokens
 }
 
+/// What edits to a script with heredocs are made of besides: what opens and closes one, and the
+/// states only a script has, a percent literal, an escape, a character, a closure's bar.
+const HEREDOC_PALETTE: &[&str] = &[
+    "<<~EOS", "<<EOF", "EOS\n", "EOF\n", "(", ")", "{", "}", "\"", "'", "#{", "%r{", "\\", "?",
+    "|", "/", "$\"", "\n", " ", ",", "=", "#",
+];
+
+const SCRIPT_RB: &str = r##"# A script's comment.
+attr_reader :first,
+            :second
+diff(<<~EOS, <<~TEXT)
+  qzxv body
+EOS
+  more body
+TEXT
+add = ->(left, right) { left + right }
+pattern = %r{\d{3}#{name}more}
+loaded = $"
+quote = ?"
+TAIL = /
+  \d+ "
+/x
+each { |*args, &block| args }
+"##;
+
+const SCRIPT_SH: &str = r##"#!/bin/sh
+greet() {
+  local -a person times
+  path=.git
+  case "$ch" in
+    \"|\\) quoted=1 ;;
+    start) running=1 ;;
+  esac
+  cat <<EOF | grep x
+qzxv body text
+EOF
+  echo "${name#prefix} $@ done" # a comment
+}
+"##;
+
 /// Seeded edits to `text`, scanned after every `every` of them, both ways.
 fn sweep(rules: &str, text: &str, seed: u64, every: usize) {
+    sweep_with(rules, text, seed, every, PALETTE);
+}
+
+/// [`sweep`], with edits made of `palette`.
+fn sweep_with(rules: &str, text: &str, seed: u64, every: usize, palette: &[&str]) {
     let languages = Languages::new([("language", rules)]);
     let mut lexed = Lexed::default();
     let mut text = text.to_owned();
@@ -265,7 +313,7 @@ fn sweep(rules: &str, text: &str, seed: u64, every: usize) {
         "the rules read: {:?}",
         languages.rules(0).err()
     );
-    let mut edits = Edits::new(seed, PALETTE).span(3);
+    let mut edits = Edits::new(seed, palette).span(3);
     let mut made = Vec::new();
     for round in 0..300 {
         let edit = edits.next(&text);
@@ -362,5 +410,21 @@ fn a_kept_scan_after_a_letter_meets_the_scan_before_it() {
             lexed.met(),
             "no meeting after a letter at {at} in:\n{edited}"
         );
+    }
+}
+
+#[test]
+fn a_kept_scan_of_ruby_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep_with(RUBY, SCRIPT_RB, seed, 1, HEREDOC_PALETTE);
+        sweep_with(RUBY, SCRIPT_RB, seed + 100, 3, HEREDOC_PALETTE);
+    }
+}
+
+#[test]
+fn a_kept_scan_of_shell_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep_with(SHELL, SCRIPT_SH, seed, 1, HEREDOC_PALETTE);
+        sweep_with(SHELL, SCRIPT_SH, seed + 100, 3, HEREDOC_PALETTE);
     }
 }

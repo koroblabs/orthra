@@ -21,9 +21,17 @@ impl Scanner<'_, '_> {
     pub(super) fn regex(&mut self) -> bool {
         let mut at = self.at + 1;
         let mut class = false;
+        let lines = self.rules.regex_lines;
         loop {
             match self.bytes.get(at) {
-                None | Some(b'\n') => return false,
+                // Looked for over lines, its close is looked for to the end: an edit that writes
+                // one reads it again from here.
+                None if lines => {
+                    self.reach.set(self.reach.get().max(self.bytes.len()));
+                    return false;
+                }
+                None => return false,
+                Some(b'\n') if !lines => return false,
                 Some(b'\\') => at += 2,
                 Some(b'[') => {
                     class = true;
@@ -86,9 +94,9 @@ impl Scanner<'_, '_> {
         // The code in the brackets was a value, and nothing after it is the code's.
         self.declarer.value(self.depth, self.out);
         match resume {
-            Resume::String(index) => {
+            Resume::String { index, skip } => {
                 let rules = self.rules;
-                self.at = self.content(index, self.at, &rules.strings[index].close);
+                self.at = self.content(index, self.at, &rules.strings[index].close, skip);
             }
             Resume::Attributes(nesting) => self.jsx_run(Jsx::Attributes, nesting),
             Resume::Children(nesting) => self.jsx_run(Jsx::Children, nesting),

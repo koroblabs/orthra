@@ -176,8 +176,8 @@ list, closure and assignment, skips, test items) and hands the same captures to 
 **The lexer reads a language by default once it is measured** (`Lex::replaces`, 2026-11-29): on real
 files its findings are tree-sitter's, or fewer where tree-sitter misreads. Rust, PHP, HTML,
 JavaScript, TypeScript, TSX, C, C++, JSON, TOML, YAML, Python, Go, Lua, Protocol Buffers, Make,
-Dockerfile, Java, C#, Swift, CSS, SCSS, LESS and shell are, and Twig, Blade and LaTeX have only the
-lexer: on gson and javapoet 306 of 309 Java files give tree-sitter's spans, the rest two
+Dockerfile, Java, C#, Swift, CSS, SCSS, LESS, shell and Ruby are, and Twig, Blade and LaTeX have
+only the lexer: on gson and javapoet 306 of 309 Java files give tree-sitter's spans, the rest two
 constructors, on Newtonsoft.Json, AutoMapper, serilog and MediatR 1 246 of 1 472 C# files, the rest
 names the lexer declares and tree-sitter does not, `out var x`, and an explicit interface member's,
 `void IList.Insert(`, which is somebody else's; the findings are the same on every one, and on
@@ -199,10 +199,20 @@ Gentoo's system and Go's and Python's trees, 853 give tree-sitter's spans; where
 file whole the lexer reports what tree-sitter does or less, and on zsh, which tree-sitter-bash
 cannot parse, it reads the comments the grammar's error recovery loses: 676 findings to 580, 132 the
 lexer's alone, all of them in those comments, and 36 tree-sitter's alone, its error recovery reading
-commands as text, or a word the lexer sees declared. Kotlin, Groovy, Scala, GraphQL, INI,
-PowerShell, CMake, R, Julia and Ruby have rules held to their samples and are measured on real
-files, short of the bar (below). `--engine lex` reads every language that has rules with the lexer,
-and `--engine tree-sitter` every language that has a grammar with tree-sitter, for `orthra check`,
+commands as text, or a word the lexer sees declared. A heredoc's body is read past at the end of the
+line that opens it, whose rest is code, `expect_offense(<<~RUBY)`, and may open another, whose body
+follows the first one's terminator. Ruby's percent literals nest their brackets, `%r{\d{3}}`
+(`nest`); `$"` and `?"` hold no quote (`specials`, a `[[char]]` of `prefix`); a regular expression
+may go on over lines, and begins where a line does (`regex.lines`); `?` and `!` only end a name
+(`endings`); what follows `__END__` is data; and a lambda's parameters, `->(x)`, are a scope a mark
+begins. On rubocop, sinatra and jekyll, 1 994 of 2 131 files give tree-sitter's spans and the
+findings are the same on all three (38, 5 and 14); the rest are a destructured block parameter,
+`|(k, v)|`, and a method's parameters without brackets, which tree-sitter declares and the lexer
+does not yet, the strings in a heredoc's interpolations, which only tree-sitter reads, and `*rest`
+in a multiple assignment, which only the lexer declares. Kotlin, Groovy, Scala, GraphQL, INI,
+PowerShell, CMake, R and Julia have rules held to their samples and are measured on real files,
+short of the bar (below). `--engine lex` reads every language that has rules with the lexer, and
+`--engine tree-sitter` every language that has a grammar with tree-sitter, for `orthra check`,
 `orthra perf`, `orthra explain` and `orthra spans <file>`, which prints a file's spans to diff the
 engines. Every fixture of the engine's dimensions runs through all three (`tests/dimensions.rs`),
 and each language is held to its sample (`lexical_host/tests.rs`):
@@ -331,10 +341,9 @@ and each language is held to its sample (`lexical_host/tests.rs`):
   receiver with generics first, `fun <S : Sink> S.write(`, and a lambda's parameters, `{ a, b -> }`.
   Scala (654 of 896): an arrow's parameter only where a value begins, not a function type's
   `Path => T` nor a case's, and a run of quotes closing a triple string. Groovy: a command without
-  brackets, `println message`, read as a declaration only when capitalized. Ruby: a heredoc's body
-  skipped, `$'` and `?"`, a regular expression over lines. PowerShell and CMake: a string's kind by
-  what it holds or where it is. R: `x <- ...` inside a call's arguments. Julia: a string before a
-  definition read as its doc, and `f(x) = ...`.
+  brackets, `println message`, read as a declaration only when capitalized. PowerShell and CMake: a
+  string's kind by what it holds or where it is. R: `x <- ...` inside a call's arguments. Julia: a
+  string before a definition read as its doc, and `f(x) = ...`.
 - **Rules written, waiting on the engine:** SQL (case-insensitive keywords), Dart (a closure's typed
   parameters), Zig (`[]const u8`), Elixir (atoms and keywords as values), F#, Haskell, OCaml and Elm
   (a function's space-separated parameters, `greet person n =`), Erlang (a function named once, at

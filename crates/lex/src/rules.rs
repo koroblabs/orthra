@@ -5,11 +5,17 @@
 //! ```toml
 //! reserved = ["fn", "let", "mut"]       # words never declared
 //! variable = "$"                         # a name after it is a variable: PHP's `$user`
+//! specials = "\"'0"                      # after `variable`, a variable of one character, which
+//!                                        # opens nothing: Ruby's `$"`, `$'`, `$0`
 //! identifier = "$"                       # what a name holds besides letters, digits and `_`
+//! endings = "?!"                         # what a name may end with, and not begin with nor hold:
+//!                                        # Ruby's `empty?`, `merge!`, and not `!x` nor `a!=b`
 //! directives = ["NOLINT", "SPDX-"]       # a comment whose text begins with one of these is a
 //!                                        # tool's, and no prose: `// NOLINT(...)`
 //! regex = { after = ["return"] }         # a `/` where a value begins opens a regular expression:
-//!                                        # after a mark or one of these words, not after a value
+//!                                        # after a mark or one of these words, not after a value;
+//!                                        # `lines = true`, one over lines too, Ruby's `/x` ones,
+//!                                        # and one where a line begins
 //! jsx = true                             # a `<Tag` where a value begins is JSX: its text is prose
 //! strays = true                          # a closing bracket that closes no open one is a mark:
 //!                                        # a shell's case pattern, `start)`
@@ -102,6 +108,8 @@
 //!                                        # it ends with: `{$user}`, `\(name)`; a lone `{` that
 //!                                        # is doubled, `{{`, is the text's
 //! doubled = true                         # its close written twice is one of its characters: `'it''s'`
+//! nest = true                            # the bracket `open` ends with nests in it, each closed
+//!                                        # by one `close`: Ruby's `%r{\d{3}}`, `%(a (b))`
 //! spec = ":"                             # in an interpolation, what follows this is a format's
 //!                                        # spec, no code: `{count:>8}`
 //! [[string]]
@@ -121,10 +129,15 @@
 //! open = "<<<"                           # `<<<END` ... `END`
 //! raw = "'"                              # `<<<'END'` is not interpolated
 //! skip = true                            # its body is read past, and nothing in it checked
+//! tight = true                           # its name right after `open`: `<<~EOS`, not `a << b`
+//! capitalized = true                     # its name capitalized or quoted: `<<END`, not `<<item`
 //!
 //! [[char]]
 //! quote = "'"                            # `'a'` is a character, `'a` a lifetime, and neither a string
 //! escape = '\'
+//! [[char]]
+//! quote = "?"
+//! prefix = true                          # where a value begins, `?a` and `?"` are characters
 //!
 //! [declare]
 //! after = ["fn", "struct"]               # the next name after one of these is declared
@@ -196,7 +209,8 @@
 //!                                        # and so is a file's first
 //!
 //! [[declare.scope]]
-//! after = "fn"                           # in the first `(` after this word
+//! after = "fn"                           # in the first `(` after this word, or this mark:
+//!                                        # Ruby's lambda, `->(x)`
 //! open = "("
 //! mark = "named"                         # named: a name right before `:`; variables: every
 //!                                        # variable; first: the first name of each item;
@@ -274,12 +288,18 @@ use rustc_hash::FxHashMap;
 pub struct Rules {
     pub(crate) reserved: Vec<Box<str>>,
     pub(crate) variable: Option<char>,
+    /// After `variable`, the characters that make a variable of one: see `specials`.
+    pub(crate) specials: Box<str>,
     /// The ASCII bytes a name holds, a bit each: letters, digits, `_`, and `identifier`'s.
     pub(crate) name_bytes: u128,
+    /// What a name may end with: see `endings`.
+    pub(crate) endings: Box<str>,
     /// What a tool's comment begins with: see `directives`.
     pub(crate) directives: Vec<Box<str>>,
     /// Whether a `/` where a value begins opens a regular expression.
     pub(crate) regex: bool,
+    /// Whether a regular expression may go on over lines.
+    pub(crate) regex_lines: bool,
     pub(crate) jsx: bool,
     pub(crate) outside: Option<Outside>,
     /// Longest `open` first.
@@ -492,6 +512,8 @@ pub(crate) struct StringRule {
     pub(crate) value: bool,
     /// Its close written twice is a character of it.
     pub(crate) doubled: bool,
+    /// The bracket its `open` ends with, which nests in it: see `nest`.
+    pub(crate) nests: Option<u8>,
     /// In an interpolation, what follows this at its depth is a format's spec, and no code:
     /// `{count:>8}`.
     pub(crate) spec: Option<char>,
@@ -515,8 +537,9 @@ impl StringRule {
         close: &str,
         escape: Option<char>,
         interpolate: &[Interpolation],
+        nests: Option<u8>,
     ) -> Vec<u8> {
-        let mut stops: Vec<u8> = close.bytes().take(1).collect();
+        let mut stops: Vec<u8> = close.bytes().take(1).chain(nests).collect();
         let mut first = |text: &str| stops.extend(text.bytes().take(1));
         if let Some(escape) = escape {
             first(escape.encode_utf8(&mut [0; 4]));
@@ -559,12 +582,18 @@ pub(crate) struct HeredocRule {
     pub(crate) interpolate: Vec<Interpolation>,
     /// Its body is read past, and nothing in it checked: a shell script's or a Ruby test's.
     pub(crate) skip: bool,
+    /// Its name is written right after `open`, with no space: Ruby's `<<~EOS`, not `class << self`.
+    pub(crate) tight: bool,
+    /// Its name begins with a capital letter, or a quote: `<<END`, not `items <<item`.
+    pub(crate) capitalized: bool,
 }
 
 #[derive(Debug)]
 pub(crate) struct CharRule {
     pub(crate) quote: char,
     pub(crate) escape: Option<char>,
+    /// The quote only comes before the character, where a value begins: Ruby's `?a`, `?"`.
+    pub(crate) prefix: bool,
 }
 
 #[derive(Debug, Default)]
@@ -592,6 +621,8 @@ pub(crate) struct Declare {
     pub(crate) typed: Option<Typed>,
     pub(crate) statements: Option<Statements>,
     pub(crate) scopes: Vec<Scope>,
+    /// The scopes a mark begins, `->(x)`, and no word: what a mark looks for, most often none.
+    pub(crate) mark_scopes: Vec<usize>,
     pub(crate) lists: Vec<List>,
 }
 

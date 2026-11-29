@@ -246,7 +246,7 @@ x := 1
     );
 }
 
-const SHELL: &str = r##"
+pub(super) const SHELL: &str = r##"
 strays = true
 escape = '\'
 reserved = ["if", "then", "fi", "case", "esac", "in", "while", "do", "done", "function", "for"]

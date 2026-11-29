@@ -161,6 +161,12 @@ impl Statement {
                 self.chained = true;
                 return true;
             }
+            // `def run(base = settings, block = nil)`: after a `=`, a `,` lists values, and no
+            // names, as `a, b = pair` does.
+            _ if ended && mark == "," && self.chained => {
+                self.off();
+                return false;
+            }
             _ if ended && mark == "," => {
                 self.state = State::Names { comma: true };
                 return false;
@@ -316,12 +322,12 @@ impl Statement {
 }
 
 /// Whether `mark` assigns: one of `assign`, or one with a value's sign written against it, which
-/// the scanner reads as one mark, `path=.git`, `count=-1`; and not `==` nor `=>`.
+/// the scanner reads as one mark, `path=.git`, `count=-1`; and not `==`, `=>` nor Ruby's `=~`.
 fn assigns(rules: &Statements, mark: &str) -> bool {
     rules.assign.iter().any(|assign| {
         mark == &**assign
-            || mark.strip_prefix(&**assign).is_some_and(|rest| {
-                rest.starts_with(['.', '-', '+', '!', '~', '/', '*', '@', '&', '%'])
-            })
+            || mark
+                .strip_prefix(&**assign)
+                .is_some_and(|rest| rest.starts_with(['.', '-', '+', '!', '/', '*', '@', '&', '%']))
     })
 }

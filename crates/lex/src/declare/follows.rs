@@ -42,7 +42,10 @@ impl Declarer<'_> {
             .as_ref()
             .map(|statements| statements.ends)
         {
-            Some(Ends::Lines) => depth == 0 && !continued,
+            // A line that ends with a `,` goes on, as Go's and Ruby's do.
+            Some(Ends::Lines) => {
+                depth == 0 && !continued && !matches!(self.last, Last::Mark { comma: true, .. })
+            }
             Some(Ends::Values) => self
                 .statement
                 .as_ref()

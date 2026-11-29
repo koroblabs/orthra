@@ -7,11 +7,14 @@ use orthra_text::{TextRange, TextSize};
 mod comment;
 mod css;
 mod data;
+mod heredoc;
 mod kept;
+mod mark;
 mod markup;
 mod script;
 mod string;
 mod tex;
+mod word;
 
 pub use kept::Lexed;
 
@@ -56,6 +59,8 @@ pub(crate) struct Scanner<'r, 't> {
     /// For a language of `strays`: the brackets open, innermost last, so that a closing bracket
     /// that closes none of them is known for a mark.
     brackets: Vec<u8>,
+    /// The heredocs opened on the line being read, whose bodies come after it.
+    heredocs: Vec<heredoc::Pending>,
     /// Where the last comment ended.
     comment_end: usize,
     /// The run of comments last looked past for what follows it, from where to where, and
@@ -82,8 +87,9 @@ pub(super) struct Suspended {
 
 #[derive(Clone, PartialEq)]
 pub(super) enum Resume {
-    /// The text of the string of this rule, after an interpolation: `${name}`.
-    String(usize),
+    /// The text of the string of this rule, after an interpolation: `${name}`; `skip` when its
+    /// text is read past, `autoload :Name, "#{__dir__}/name"`.
+    String { index: usize, skip: bool },
     /// A JSX tag's attributes, inside this many elements: `<a href={url}>`.
     Attributes(u32),
     /// A JSX element's children, inside this many elements: `<p>Hello, {name}</p>`.
@@ -127,6 +133,7 @@ impl<'r, 't> Scanner<'r, 't> {
             line_at: 0,
             flows: Vec::new(),
             brackets: Vec::new(),
+            heredocs: Vec::new(),
             reach: std::cell::Cell::new(0),
             comment_end: 0,
             doc_run: None,
@@ -186,13 +193,26 @@ impl<'r, 't> Scanner<'r, 't> {
                     self.key_at = true;
                     self.line_at = from + last + 1;
                 }
-                let lines = self.declarer.reads_lines() || self.track.is_some();
+                let lines = self.declarer.reads_lines()
+                    || self.track.is_some()
+                    || !self.heredocs.is_empty()
+                    || self.rules.regex_lines;
                 if lines && memchr::memchr(b'\n', &self.bytes[from..self.at]).is_some() {
+                    // A comment that ends with one continues nothing: `# ^\\`.
+                    let continued =
+                        from > 0 && self.bytes[from - 1] == b'\\' && self.comment_end != from;
                     if self.declarer.reads_lines() {
-                        // A comment that ends with one continues nothing: `# ^\\`.
-                        let continued =
-                            from > 0 && self.bytes[from - 1] == b'\\' && self.comment_end != from;
                         self.declarer.newline(self.depth, continued, self.out);
+                    }
+                    // Ruby's `/` that begins a line opens a regular expression.
+                    if self.rules.regex_lines && !continued {
+                        self.value_ended = false;
+                    }
+                    // The end of a line that opened a heredoc: its body is read past, and no
+                    // point is kept inside it.
+                    if !self.heredocs.is_empty() {
+                        self.heredoc_bodies();
+                        continue;
                     }
                     // A line's start: a point kept, or the old scan met, whose tokens follow.
                     if self.at < self.bytes.len() && self.point() {
@@ -267,6 +287,14 @@ impl<'r, 't> Scanner<'r, 't> {
                     self.out,
                 );
                 self.at = end;
+                self.value_ended = true;
+            } else if Some(c) == self.rules.variable
+                && let Some(special) = self.text[self.at + 1..].chars().next()
+                && self.rules.specials.contains(special)
+            {
+                // `$"`, `$0`: a variable of one character, whose quote opens nothing.
+                self.declarer.value(self.depth, self.out);
+                self.at += 1 + special.len_utf8();
                 self.value_ended = true;
             } else {
                 self.mark(c);
@@ -390,6 +418,14 @@ impl<'r, 't> Scanner<'r, 't> {
         while let Some(&byte) = self.bytes.get(at) {
             if byte < 0x80 {
                 if !self.rules.names(byte) {
+                    // `empty?`, `merge!`: an ending ends the name, and is none before a `=`,
+                    // `a!=b`.
+                    if at > from
+                        && self.rules.endings.as_bytes().contains(&byte)
+                        && self.bytes.get(at + 1) != Some(&b'=')
+                    {
+                        return at + 1;
+                    }
                     return at;
                 }
                 at += 1;
@@ -424,200 +460,6 @@ impl<'r, 't> Scanner<'r, 't> {
         true
     }
 
-    fn word(&mut self) {
-        let start = self.at;
-        let end = self.word_end(start);
-        self.at = end;
-        // A lifetime or a label, `'static`, is no keyword.
-        if self.text[..start].ends_with('\'') && !self.rules.chars.is_empty() {
-            return;
-        }
-        let word = &self.text[start..end];
-        let rules = self.rules;
-        let known = rules.words.get(word);
-        self.value_ended = !known.is_some_and(|known| known.operator);
-        if let Some(rule) = known
-            .and_then(|known| known.skip_rule)
-            .or(rules.any_skip)
-            .map(|index| &rules.skips[index])
-            // `import.meta`, `info.import`, `{ import: 102 }`: an object's, and no keyword; and
-            // `pragma(env)` is no `#pragma`.
-            .filter(|rule| {
-                // An annotation's name goes on through its `.`: `@Parameterized.Parameters`.
-                (&*rule.word == "*"
-                    || !(self.text[end..].starts_with(['.', ':'])
-                        || self.text[..start].ends_with('.')))
-                    && !rule.not.iter().any(|not| {
-                        self.text[end..]
-                            .trim_start_matches([' ', '\t'])
-                            .starts_with(&**not)
-                    })
-                    && rule.after.as_deref().is_none_or(|after| {
-                        self.text[..start]
-                            .trim_end_matches([' ', '\t'])
-                            .ends_with(after)
-                    })
-            })
-        {
-            // Any word's rule, an annotation's: the word is read as one, once, and its
-            // arguments skipped.
-            if &*rule.word == "*" {
-                self.declarer.read_past_next();
-                self.declarer.word(
-                    self.range(start, end),
-                    word,
-                    false,
-                    self.depth,
-                    false,
-                    false,
-                    self.out,
-                );
-                // `@Parameterized.Parameters(...)`: the name's path is the annotation's too.
-                let mut end = end;
-                while self.text[end..].starts_with('.')
-                    && self.text[end + 1..].starts_with(is_word_start)
-                {
-                    end = self.word_end(end + 1);
-                }
-                self.at = end;
-                let at = end
-                    + self.text[end..]
-                        .bytes()
-                        .take_while(|byte| matches!(byte, b' ' | b'\t'))
-                        .count();
-                if let Some(open) = rule.args.filter(|open| self.text[at..].starts_with(*open)) {
-                    let close = match open {
-                        '(' => ')',
-                        '[' => ']',
-                        _ => '}',
-                    };
-                    let skipped = self.balanced(at + open.len_utf8(), open, close);
-                    self.push(at, skipped, Kind::Skip);
-                    self.at = skipped;
-                    self.value_ended = true;
-                }
-                return;
-            }
-            let mut at = end;
-            at += self.text[at..]
-                .chars()
-                .take_while(|c| c.is_whitespace() || *c == '!')
-                .map(char::len_utf8)
-                .sum::<usize>();
-            let opened = rule.args.filter(|open| self.text[at..].starts_with(*open));
-            if rule.string {
-                // The string right after the word or its bracket, `require("./path")`, read as
-                // the word goes on being read.
-                let from = match (rule.args, opened) {
-                    (None, _) => Some(at),
-                    (Some(_), Some(open)) => Some(
-                        at + open.len_utf8()
-                            + self.text[at + open.len_utf8()..]
-                                .bytes()
-                                .take_while(u8::is_ascii_whitespace)
-                                .count(),
-                    ),
-                    (Some(_), None) => None,
-                };
-                if let Some(from) = from
-                    && self.plain_string_at(from)
-                {
-                    self.skip_at = Some(from);
-                    // The word names a path, and nothing: `export type * from "./types"`.
-                    if rule.args.is_none() {
-                        return;
-                    }
-                }
-            } else if let Some(open) = opened {
-                let close = match open {
-                    '(' => ')',
-                    '[' => ']',
-                    _ => '}',
-                };
-                let skipped = self.balanced(at + open.len_utf8(), open, close);
-                self.push(at, skipped, Kind::Skip);
-                self.at = skipped;
-                self.value_ended = true;
-                return;
-            }
-            if opened.is_none()
-                && let Some(until) = rule.until
-            {
-                let to = self.skip_end(end, until, rule.line);
-                self.push(end, to, Kind::Skip);
-                self.at = to;
-                return;
-            }
-        }
-        // A modifier is one only before a word: `get size()`, and not `get(key)`.
-        let modifies = known.is_some_and(|known| known.skip)
-            && self.text[end..]
-                .trim_start_matches([' ', '\t'])
-                .starts_with(is_word_start);
-        // `from . import`: a word spaced from a `.` is no member's.
-        let spaced = start > 0 && self.bytes[start - 1].is_ascii_whitespace();
-        self.declarer.word(
-            self.range(start, end),
-            word,
-            false,
-            self.depth,
-            modifies,
-            spaced,
-            self.out,
-        );
-    }
-
-    /// Where a skip from `from` up to `until` ends: there, or at the language's close, or, for a
-    /// skip of one line, at the end of the line or a bracket closing outside brackets.
-    fn skip_end(&self, from: usize, until: char, line: bool) -> usize {
-        let stop = self.rules.outside.as_ref().map(|rule| &*rule.close);
-        let rest = &self.text[from..];
-        // A line a `\\` continues goes on: `#pragma message ("... \\` and the next.
-        let mut found = rest.find(until);
-        while until == '\n'
-            && let Some(at) = found
-            && rest[..at].trim_end_matches('\r').ends_with('\\')
-        {
-            found = rest[at + 1..].find(until).map(|next| at + 1 + next);
-        }
-        // A comment ends it too: `#include <string.h> /* memset */`.
-        let to = found
-            .into_iter()
-            .chain(stop.and_then(|stop| rest.find(stop)))
-            .chain(
-                self.rules
-                    .comments
-                    .iter()
-                    .filter_map(|rule| rest.find(&*rule.open)),
-            )
-            .min()
-            .map_or(self.bytes.len(), |i| from + i);
-        if line {
-            let mut depth = 0i32;
-            for (i, byte) in self.bytes[from..to].iter().enumerate() {
-                match byte {
-                    b'(' | b'[' | b'{' => depth += 1,
-                    b')' | b']' | b'}' => {
-                        depth -= 1;
-                        if depth < 0 {
-                            return from + i;
-                        }
-                    }
-                    b'\n'
-                        if depth == 0
-                            && !self.text[from..from + i]
-                                .trim_end_matches('\r')
-                                .ends_with('\\') =>
-                    {
-                        return from + i;
-                    }
-                    _ => {}
-                }
-            }
-        }
-        to
-    }
-
     fn number(&mut self) {
         self.declarer.value(self.depth, self.out);
         self.value_ended = true;
@@ -631,150 +473,6 @@ impl<'r, 't> Scanner<'r, 't> {
             at += c.len_utf8();
         }
         self.at = at;
-    }
-
-    fn mark(&mut self, c: char) {
-        let start = self.at;
-        match c {
-            '(' | '[' | '{' => {
-                self.value_ended = false;
-                self.key_at = c != '(' && self.rules.keys.is_some();
-                if self.rules.keys.is_some() {
-                    self.flows.push(c as u8);
-                }
-                if self.rules.strays {
-                    self.brackets.push(c as u8);
-                }
-                // Right after a name, as a call's `(` is: `swap(*a, *b)`, not `int (*handler)`.
-                let tight = start > 0 && self.rules.names(self.bytes[start - 1]);
-                self.declarer.open(c, self.depth, tight, self.out);
-                if c == '{'
-                    && let Some(test) = &mut self.test
-                    && !test.open
-                    && test.depth == self.depth
-                {
-                    test.open = true;
-                }
-                self.depth += 1;
-                self.at += 1;
-            }
-            ')' | ']' | '}' => {
-                // `start) run=1 ;;`: a case pattern's `)`, which closes nothing, is a mark.
-                if self.rules.strays {
-                    let open = match c {
-                        ')' => b'(',
-                        ']' => b'[',
-                        _ => b'{',
-                    };
-                    // An interpolation's bracket closes its code, and was never pushed.
-                    let closes_code = self.suspended.last().is_some_and(|suspended| {
-                        self.depth.checked_sub(1) == Some(suspended.depth) && suspended.close == c
-                    });
-                    if !closes_code {
-                        match self.brackets.iter().rposition(|byte| *byte == open) {
-                            // Brackets opened after its own and never closed are dropped with it.
-                            Some(at) => {
-                                let unclosed = (self.brackets.len() - at - 1) as u32;
-                                self.depth = self.depth.saturating_sub(unclosed);
-                                self.brackets.truncate(at);
-                            }
-                            None => {
-                                self.at += 1;
-                                self.value_ended = false;
-                                self.declarer.mark(
-                                    &self.text[start..self.at],
-                                    self.depth,
-                                    false,
-                                    self.out,
-                                );
-                                return;
-                            }
-                        }
-                    }
-                }
-                self.depth = self.depth.saturating_sub(1);
-                self.flows.pop();
-                if self
-                    .suspended
-                    .last()
-                    .is_some_and(|suspended| suspended.depth == self.depth && suspended.close == c)
-                {
-                    self.at += 1;
-                    if let Some(suspended) = self.suspended.pop() {
-                        self.brackets.truncate(suspended.brackets);
-                        self.resume(suspended.resume);
-                    }
-                    return;
-                }
-                self.declarer.close(c, self.depth, self.out);
-                self.at += 1;
-                // A block's `}` ends a statement, after which a `/` opens a regular expression.
-                self.value_ended = c != '}';
-                if c == '}'
-                    && self
-                        .test
-                        .as_ref()
-                        .is_some_and(|test| test.open && test.depth == self.depth)
-                    && let Some(test) = self.test.take()
-                {
-                    self.push(test.start, self.at, Kind::Test);
-                }
-            }
-            // A line a `\\` continues, in a language whose newlines end statements: the newline
-            // is a space, and the `\\` no mark.
-            '\\' if self
-                .rules
-                .declare
-                .statements
-                .as_ref()
-                .is_some_and(|statements| statements.ends == crate::rules::Ends::Lines)
-                && self.text[start + 1..]
-                    .trim_start_matches('\r')
-                    .starts_with('\n') =>
-            {
-                self.at += 1;
-            }
-            ',' | ';' | '#' | '\\' => {
-                self.key_at = c == ',' && self.rules.keys.is_some();
-                if c == ';'
-                    && self
-                        .test
-                        .as_ref()
-                        .is_some_and(|test| !test.open && test.depth == self.depth)
-                    && let Some(test) = self.test.take()
-                {
-                    self.push(test.start, self.at + 1, Kind::Test);
-                }
-                self.at += 1;
-                self.value_ended = false;
-                self.declarer
-                    .mark(&self.text[start..self.at], self.depth, false, self.out);
-            }
-            _ if self.spec(c) => {}
-            _ if OPERATORS.contains(c) => {
-                // A mark ends before what opens a comment, `!// why`, a regular expression,
-                // `=/x/`, or JSX, `&&<p>`.
-                let end = self.text[start..]
-                    .char_indices()
-                    .find(|&(i, c)| {
-                        !OPERATORS.contains(c) || (i > 0 && self.opens_after_mark(start + i))
-                    })
-                    .map_or(self.bytes.len(), |(i, _)| start + i);
-                self.at = end;
-                self.value_ended = false;
-                // Written against what comes before, `Map<`, a `<` opens generics; spaced, `a < b`,
-                // it compares.
-                let tight = start > 0 && !self.bytes[start - 1].is_ascii_whitespace();
-                self.declarer
-                    .mark(&self.text[start..end], self.depth, tight, self.out);
-            }
-            _ => {
-                self.at += c.len_utf8();
-                self.value_ended = false;
-                self.declarer
-                    .mark(&self.text[start..self.at], self.depth, false, self.out);
-            }
-        }
     }
 }
 

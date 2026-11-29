@@ -7,7 +7,7 @@ use orthra_text::TextRange;
 use rustc_hash::FxHashMap;
 
 use crate::{
-    Kind, Token,
+    Token,
     rules::{Declare, Mark, Word},
 };
 
@@ -276,6 +276,8 @@ enum Last {
         access: bool,
         /// One of `postfix`, which ends a type as a word does: GraphQL's `String!`.
         postfix: bool,
+        /// A `,`, after which a newline goes on with the line: `attr_reader :a,` and `:b`.
+        comma: bool,
     },
     Open,
     /// A closing bracket, or a literal: what a value ends with.
@@ -319,11 +321,7 @@ impl<'a> Declarer<'a> {
     }
 
     fn declare(&self, range: TextRange, out: &mut Vec<Token>) {
-        out.push(Token {
-            range,
-            kind: Kind::Declaration,
-            language: self.language,
-        });
+        items::declared(out, range, self.language);
     }
 
     /// The names the statement opened with, declared.
@@ -395,7 +393,12 @@ impl<'a> Declarer<'a> {
         let reserved = known.is_some_and(|known| known.reserved);
         let skip = (modifies && known.is_some_and(|known| known.skip))
             || std::mem::take(&mut self.read_past);
-        if let Some(statement) = &mut self.statement {
+        if let Some(statement) = &mut self.statement
+            && variable
+        {
+            // `$stdout = STDERR`, `echo $name`: a variable is a value, no name a statement assigns.
+            statement.value(depth);
+        } else if let Some(statement) = &mut self.statement {
             let said = statement::Said {
                 reserved,
                 head: known.is_some_and(|known| known.head),
