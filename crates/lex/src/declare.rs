@@ -264,6 +264,8 @@ enum Last {
     },
     Mark {
         access: bool,
+        /// One of `postfix`, which ends a type as a word does: GraphQL's `String!`.
+        postfix: bool,
     },
     Open,
     /// A closing bracket, or a literal: what a value ends with.
@@ -421,7 +423,7 @@ impl<'a> Declarer<'a> {
         }
         // A keyword after `::` or `->` is a name: `Foo::class`; not spaced from a `.`, as
         // Python's `from . import` is.
-        let accessed = matches!(self.last, Last::Mark { access: true }) && !spaced;
+        let accessed = matches!(self.last, Last::Mark { access: true, .. }) && !spaced;
         self.last = Last::Word {
             range,
             variable,

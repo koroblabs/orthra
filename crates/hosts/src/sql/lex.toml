@@ -1,6 +1,24 @@
 # Where prose is in SQL, for the lexer (`orthra-lex`): comments, and the names a script declares.
 
-reserved = ["if", "not", "exists", "or", "replace", "unique", "temporary", "temp", "materialized", "concurrently"]
+reserved = [
+  "CHECK", "check", "CONCURRENTLY", "concurrently", "CONSTRAINT", "constraint",
+  "EXCLUDE", "exclude", "EXISTS", "exists", "FOREIGN", "foreign",
+  "IF", "if", "KEY", "key",
+  "LIKE", "like", "MATERIALIZED", "materialized", "NOT", "not",
+  "ON", "on", "ONLY", "only", "OR", "or",
+  "PRIMARY", "primary", "REPLACE", "replace", "TEMP", "temp",
+  "TEMPORARY", "temporary", "UNIQUE", "unique",
+  # The grammar reads a built-in type as a keyword, not a name: `(integer, boolean)`.
+  "integer", "INTEGER", "int", "INT", "bigint", "BIGINT", "smallint", "SMALLINT",
+  "boolean", "BOOLEAN", "bool", "BOOL", "real", "REAL", "double", "DOUBLE",
+  "precision", "PRECISION", "numeric", "NUMERIC", "decimal", "DECIMAL", "bit", "BIT",
+  "varying", "VARYING", "text", "TEXT", "varchar", "VARCHAR", "char", "CHAR",
+  "character", "CHARACTER", "float", "FLOAT", "date", "DATE", "time", "TIME",
+  "timestamp", "TIMESTAMP", "timestamptz", "TIMESTAMPTZ", "interval", "INTERVAL", "bytea", "BYTEA",
+  "json", "JSON", "jsonb", "JSONB", "uuid", "UUID", "void", "VOID",
+  "record", "RECORD", "setof", "SETOF", "out", "OUT", "inout", "INOUT",
+  "in", "IN", "variadic", "VARIADIC", "default", "DEFAULT", "array", "ARRAY",
+]
 
 [[comment]]
 open = "--"
@@ -12,10 +30,106 @@ close = "*/"
 open = "'"
 escape = '\'
 escapes = "'\\"
+doubled = true
+whole = true
 # A dollar-quoted body is another language's, a function's: read past, and nothing in it checked.
 [[string]]
 open = '$$'
 skip = true
 
+# SQL's keywords are no matter of case, and a rule is exact: each is listed in lower and upper case.
 [declare]
-after = ["table", "view", "function", "type", "sequence", "schema"]
+# Read past between the keyword and the name: `CREATE TABLE IF NOT EXISTS users`.
+skip = [
+  "IF", "if", "NOT", "not", "EXISTS", "exists", "CONCURRENTLY", "concurrently",
+]
+after = [
+  "FUNCTION", "function", "INDEX", "index", "SCHEMA", "schema",
+  "SEQUENCE", "sequence", "TABLE", "table", "TYPE", "type",
+  "VIEW", "view",
+]
+
+# `CREATE TABLE app.users ( user_id uuid, ... )`: a column is the first name of each item, and so
+# is a function's parameter, when it has a type after it, `CREATE FUNCTION add_one(input_value int)`.
+[[declare.scope]]
+after = "table"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "TABLE"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "function"
+open = "("
+mark = "names"
+[[declare.scope]]
+after = "FUNCTION"
+open = "("
+mark = "names"
+
+# A statement that names a table it does not create: its first line is read past, since
+# `DROP TABLE old_users` and `ALTER TABLE users` are uses. A `COMMENT ON TABLE users IS 'text'`
+# is read past up to its text, which is the statement's one string.
+[[skip]]
+word = "ON"
+after = "COMMENT"
+until = "'"
+[[skip]]
+word = "on"
+after = "comment"
+until = "'"
+[[skip]]
+word = "on"
+after = "comment"
+until = "'"
+
+# A cast's function is a use: `CREATE CAST (...) WITH FUNCTION array_to_vector(...)`.
+[[skip]]
+word = "FUNCTION"
+after = "WITH"
+until = "\n"
+[[skip]]
+word = "function"
+after = "with"
+until = "\n"
+[[skip]]
+word = "drop"
+until = "\n"
+[[skip]]
+word = "DROP"
+until = "\n"
+[[skip]]
+word = "alter"
+until = "\n"
+[[skip]]
+word = "ALTER"
+until = "\n"
+[[skip]]
+word = "truncate"
+until = "\n"
+[[skip]]
+word = "TRUNCATE"
+until = "\n"
+[[skip]]
+word = "grant"
+until = "\n"
+[[skip]]
+word = "GRANT"
+until = "\n"
+[[skip]]
+word = "revoke"
+until = "\n"
+[[skip]]
+word = "REVOKE"
+until = "\n"
+
+# An operator class's type is a use: `CREATE OPERATOR CLASS vector_ops FOR TYPE vector USING hnsw`.
+[[skip]]
+word = "TYPE"
+after = "FOR"
+until = "\n"
+[[skip]]
+word = "type"
+after = "for"
+until = "\n"

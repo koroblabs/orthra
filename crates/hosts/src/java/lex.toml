@@ -66,3 +66,10 @@ until = ";"
 [[skip]]
 word = "import"
 until = ";"
+
+# An annotation's arguments are options and names, not prose: `@SuppressWarnings("unchecked")`.
+# Its name is read as a word, and only its `(...)` is skipped.
+[[skip]]
+word = "*"
+after = "@"
+args = "("

@@ -121,6 +121,7 @@
 //!                                        # so is a `{` in generics after a name, `Ref<{ id: T }>`,
 //!                                        # and after a return type's `):`
 //! rest = "..."                           # a parameter's name follows it: `...rest`
+//! postfix = ["!"]                        # marks that end a type as a word does: `String!`
 //! arrow = "=>"                           # a name right before it is a parameter, `x => x`, and so
 //!                                        # are the names in the `(...)` before it, or before a body
 //!                                        # when a name comes first: a method's `area(scale) {`
@@ -521,6 +522,9 @@ pub(crate) struct Declare {
     pub(crate) closure: Option<char>,
     pub(crate) arrow: Option<Box<str>>,
     pub(crate) rest: Option<Box<str>>,
+    /// Marks written after a type that end it as a word does: GraphQL's `String!`, after which a
+    /// newline ends a member.
+    pub(crate) postfix: Vec<Box<str>>,
     pub(crate) typed: Option<Typed>,
     pub(crate) statements: Option<Statements>,
     pub(crate) scopes: Vec<Scope>,

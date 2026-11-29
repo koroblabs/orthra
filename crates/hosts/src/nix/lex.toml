@@ -25,3 +25,12 @@ interpolate = ["${"]
 [[string]]
 open = "''"
 interpolate = ["${"]
+
+# `name = value;`: a binding's name, in a `let` and in a set's braces.
+[declare]
+arrow = ":"
+
+[declare.statements]
+assign = ["="]
+blocks = ["{"]
+heads = ["let"]

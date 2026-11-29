@@ -59,6 +59,7 @@ impl Declarer<'_> {
             waiting.name = None;
         }
         self.last = Last::Mark {
+            postfix: self.rules.postfix.iter().any(|postfix| &**postfix == mark),
             access: matches!(mark, "::" | "->" | "?->" | "." | "?."),
         };
         match self.pending {

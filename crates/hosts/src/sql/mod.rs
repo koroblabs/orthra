@@ -28,5 +28,7 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     generated_files: &[],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: true,
+    // `lex.toml` reads most of pgvector as tree-sitter does, and waits on the engine for a
+    // schema's dotted name, `app.users`, and `ALTER TABLE ... ADD COLUMN`.
     lex: None,
 });

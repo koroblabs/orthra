@@ -1,17 +1,81 @@
 # Where prose is in GraphQL, for the lexer (`orthra-lex`): comments, strings, and the names a
 # schema or an operation declares.
 
+variable = "$"
 reserved = ["extend", "implements", "on", "repeatable"]
 
 [[comment]]
 open = "#"
 
-# A description is `"..."` or `"""..."""`; a block string's body has no escapes but `\"""`.
+# A description is `"..."` or `"""..."""`; a block string's body has no escapes but `\"""`. One
+# span each, its quotes in it, as tree-sitter's `string_value` is.
 [[string]]
 open = '"""'
+escape = '\'
+escapes = '"'
+whole = true
 [[string]]
 open = '"'
 escape = '\'
+whole = true
 
 [declare]
 after = ["type", "interface", "union", "enum", "input", "scalar", "directive", "fragment", "query", "mutation", "subscription"]
+# A non-null type ends a field as its name does: `id: ID!` and then the next field.
+postfix = ["!"]
+
+# `type User { displayName(format: NameFormat): String }`: a field is declared where its type
+# lists it, and so are an input type's.
+[[declare.scope]]
+after = "type"
+open = "{"
+mark = "members"
+[[declare.scope]]
+after = "interface"
+open = "{"
+mark = "members"
+[[declare.scope]]
+after = "input"
+open = "{"
+mark = "members"
+
+# A field's arguments, `friends(first: Int)`: one bracket further in.
+[[declare.scope]]
+after = "type"
+open = "{"
+mark = "named"
+depth = 2
+[[declare.scope]]
+after = "interface"
+open = "{"
+mark = "named"
+depth = 2
+
+# `enum Kind { SHORT LONG }`: a value is declared on its own line.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "lines"
+
+# `query GetUser($userId: ID!)`: the variables an operation defines.
+[[declare.scope]]
+after = "query"
+open = "("
+mark = "variables"
+[[declare.scope]]
+after = "mutation"
+open = "("
+mark = "variables"
+[[declare.scope]]
+after = "subscription"
+open = "("
+mark = "variables"
+
+# A newline after a word or a string ends an enum value's line; a directive's arguments hold the
+# reason of a deprecation, a use and no declaration.
+[declare.statements]
+ends = "values"
+
+[[skip]]
+word = "deprecated"
+args = "("

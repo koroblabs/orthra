@@ -1,7 +1,31 @@
 # Where prose is in INI, for the lexer (`orthra-lex`): comments, which start a line with `;` or
-# `#`. A value is the rest of its line, which the rules cannot read.
+# `#`; the section names `[metadata]` and the keys declared; a value is the rest of its line,
+# read as a string, and held to known typos only where a tool runs it.
+
+# A section's name or a key holds more than letters: `[tox:tox]`, `[tar.gzip]`, `[mypy-a.*]`, and
+# is one span, as tree-sitter reads it.
+identifier = ".:*+/@"
 
 [[comment]]
 open = ";"
 [[comment]]
 open = "#"
+
+# A value that opens with a quote is read as one span with its quotes, as tree-sitter reads it;
+# one that opens with a letter is read by `[keys]`.
+[[string]]
+open = '"'
+whole = true
+[[string]]
+open = "'"
+whole = true
+
+[keys]
+marks = ["="]
+headers = [["[", "]"]]
+plain = true
+# What a tox environment or a coverage report runs is code, held to known typos only.
+values = [
+  "commands", "commands_pre", "commands_post", "deps", "install_command", "allowlist_externals",
+  "setenv", "passenv", "exclude_lines", "exclude_also", "omit", "include",
+]

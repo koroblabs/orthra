@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -60,7 +60,11 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::cutting(
         // `"org.typelevel"`, `"-Xfatal-warnings"`, `"2.13.12"`: a string of one token is a
         // coordinate, a flag or a key far more often than a word. A known typo is still reported.
         one_token_strings_are_values: true,
-        lex: None,
+        lex: Some(Lex {
+            rules: include_str!("lex.toml"),
+            sample: include_str!("lex_sample.scala"),
+            replaces: false,
+        }),
     },
     // `${expr}` in `s"..."`, `f"..."` and `raw"..."` is code. A query cannot cut inside a string
     // node, and the grammar gives the text between interpolations no node of its own.

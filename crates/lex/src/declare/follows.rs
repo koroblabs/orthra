@@ -54,7 +54,10 @@ impl Declarer<'_> {
             self.member = None;
             self.declare(member.range, out);
         }
-        if !matches!(self.last, Last::Word { .. } | Last::Value | Last::Generic) {
+        if !matches!(
+            self.last,
+            Last::Word { .. } | Last::Value | Last::Generic | Last::Mark { postfix: true, .. }
+        ) {
             return;
         }
         for frame in &mut self.frames {

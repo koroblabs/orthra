@@ -38,6 +38,7 @@ interpolate = ["${"]
 [[string]]
 open = "'"
 escape = '\'
+whole = true
 
 # A package or an import is a dotted path, not prose.
 [[skip]]
@@ -50,6 +51,20 @@ until = "\n"
 # Names being declared, never a use.
 [declare]
 after = ["class", "interface", "enum", "trait", "def", "var"]
+skip = [
+  "public", "private", "protected", "static", "final", "abstract", "native", "synchronized",
+  "transient", "volatile", "strictfp", "default",
+]
+# A name after its type, `List<String> names`, `String... args`, a method's and its parameters,
+# `Exception exception = null`, `void evaluate()`, after modifiers and annotations.
+[declare.typed]
+pointers = ["..."]
+paths = ["."]
+annotation = "@"
+after = ["for", "catch"]
+keywords = ["boolean", "byte", "char", "short", "int", "long", "float", "double", "void", "var", "def"]
+classes = ["class", "interface", "enum", "trait"]
+constructors = true
 # `for (x in xs)`.
 [[declare.scope]]
 after = "for"
@@ -60,3 +75,10 @@ mark = "first"
 after = "enum"
 open = "{"
 mark = "first"
+
+# An annotation's arguments are options and names, not prose: `@SuppressWarnings("unchecked")`.
+# Its name is read as a word, and only its `(...)` is skipped.
+[[skip]]
+word = "*"
+after = "@"
+args = "("

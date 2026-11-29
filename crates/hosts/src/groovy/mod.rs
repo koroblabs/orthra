@@ -3,7 +3,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -46,7 +46,11 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::cutting(
         // A Gradle build script is coordinates and plugin ids: `'com.squareup.okio:okio:3.0.0'`,
         // `'java-library'`. A known typo is still reported.
         one_token_strings_are_values: true,
-        lex: None,
+        lex: Some(Lex {
+            rules: include_str!("lex.toml"),
+            sample: include_str!("lex_sample.groovy"),
+            replaces: false,
+        }),
     },
     // `${expr}` in a double-quoted GString is code, and the grammar does not parse it.
     &[("${", "}")],

@@ -264,3 +264,25 @@ const loaded = import(`./${name}.json`);
             String ".json""#]],
     );
 }
+
+/// GraphQL's non-null mark ends a field's type as a word does, and the next line's field is one.
+#[test]
+fn a_postfix_mark_ends_a_member_at_its_line() {
+    check(
+        r##"
+[declare]
+after = ["type"]
+postfix = ["!"]
+[[declare.scope]]
+after = "type"
+open = "{"
+mark = "members"
+"##,
+        "type User {\n  id: ID!\n  friends: [User!]!\n  name: String\n}\n",
+        expect![[r#"
+            Declaration "User"
+            Declaration "id"
+            Declaration "friends"
+            Declaration "name""#]],
+    );
+}

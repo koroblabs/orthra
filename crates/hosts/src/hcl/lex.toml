@@ -13,6 +13,7 @@ close = "*/"
 [[string]]
 open = '"'
 escape = '\'
+cut = false
 interpolate = ["${", "%{"]
 
 # `<<EOT` and `<<-EOT`, read a line at a time, interpolated.

@@ -1,7 +1,8 @@
 # Where prose is in Protocol Buffers, for the lexer (`orthra-lex`): comments, and the names a
-# schema declares.
+# schema declares. Every string is a value, an option's or a path: held to known typos only.
 
-reserved = ["syntax", "edition", "import", "option", "package", "message", "enum", "service", "rpc", "returns", "oneof", "map", "repeated", "optional", "required", "stream", "reserved", "extend", "extensions", "public", "weak"]
+variable = "."
+reserved = ["option", "deprecated", "allow_alias"]
 
 [[comment]]
 open = "//"
@@ -12,10 +13,15 @@ close = "*/"
 [[string]]
 open = '"'
 escape = '\'
+whole = true
+value = true
 [[string]]
 open = "'"
 escape = '\'
+whole = true
+value = true
 
+# An import path, the syntax and the edition are values, never text.
 [[skip]]
 word = "import"
 until = ";"
@@ -26,6 +32,63 @@ until = ";"
 word = "edition"
 until = ";"
 
+# The names an option gives the generated code are derived from the file's own names, and an
+# acronym in them (`java_outer_classname = "AlsProto"`) reads as a known typo: not text. Read
+# to the line's end, since `go_package`'s value has a `;` in it.
+[[skip]]
+word = "go_package"
+until = "\n"
+[[skip]]
+word = "java_package"
+until = "\n"
+[[skip]]
+word = "java_outer_classname"
+until = "\n"
+[[skip]]
+word = "csharp_namespace"
+until = "\n"
+[[skip]]
+word = "objc_class_prefix"
+until = "\n"
+[[skip]]
+word = "php_namespace"
+until = "\n"
+[[skip]]
+word = "php_class_prefix"
+until = "\n"
+[[skip]]
+word = "php_metadata_namespace"
+until = "\n"
+[[skip]]
+word = "ruby_package"
+until = "\n"
+[[skip]]
+word = "swift_prefix"
+until = "\n"
+
 [declare]
-after = ["message", "enum", "service", "rpc", "oneof"]
-paths = ["package"]
+# `package google.home.v1;`: its first part, and the others, which a `.` makes variables of.
+after = ["message", "enum", "service", "rpc", "oneof", "package"]
+
+# A field, a map's, a oneof's and an enum's value are declared where `=` gives them a number:
+# `string user_name = 1;`, `STATUS_OK = 1;`.
+[[declare.scope]]
+after = "message"
+open = "{"
+mark = "assigned"
+[[declare.scope]]
+after = "oneof"
+open = "{"
+mark = "assigned"
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "assigned"
+[[declare.scope]]
+after = "extend"
+open = "{"
+mark = "assigned"
+
+[[declare.list]]
+after = "package"
+mark = "variables"

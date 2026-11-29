@@ -143,6 +143,7 @@ impl Rules {
                 closure: char_of(declare.get("closure"), "declare.closure")?,
                 arrow: text_of(declare.get("arrow"), "declare.arrow")?,
                 rest: text_of(declare.get("rest"), "declare.rest")?,
+                postfix: strings(declare.get("postfix"), "declare.postfix")?,
                 typed: match declare.get("typed") {
                     None => None,
                     Some(typed) => Some(Typed {
