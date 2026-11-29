@@ -6,7 +6,7 @@ use std::{
 };
 
 use orthra_harness::subject::{Edit, Observed, Session, Subject};
-use orthra_packs::Packs;
+use orthra_packs::{Packs, installed};
 use orthra_testkit::fixture::Fixture;
 
 use crate::{Engine, Parsed};
@@ -19,22 +19,80 @@ pub(super) fn packs() -> Arc<Packs> {
         .clone()
 }
 
-/// The packs a fixture's subject asks for with `lang=`, each set read once per test process.
+/// The packs a fixture's subject asks for with `lang=`.
 fn packs_for(fixture: &Fixture) -> Arc<Packs> {
-    let Some(tags) = &fixture.subject().languages else {
-        return packs();
-    };
+    match &fixture.subject().languages {
+        Some(tags) => packs_of(&tags.iter().map(String::as_str).collect::<Vec<_>>()),
+        None => packs(),
+    }
+}
+
+/// The packs `tags` names, each set read once per test process. uk-UA is installed, not built in,
+/// and a test cannot fetch dict_uk: it is installed from [`UKRAINIAN`] instead.
+pub(super) fn packs_of(tags: &[&str]) -> Arc<Packs> {
     static SETS: OnceLock<Mutex<HashMap<Vec<String>, Arc<Packs>>>> = OnceLock::new();
     let mut sets = SETS
         .get_or_init(Mutex::default)
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    sets.entry(tags.clone())
+    sets.entry(tags.iter().map(|tag| (*tag).to_owned()).collect())
         .or_insert_with(|| {
-            let tags: Vec<&str> = tags.iter().map(String::as_str).collect();
-            Arc::new(Packs::builtin(&tags).expect("the fixture's packs load"))
+            let (packs, missing) =
+                Packs::load(tags, Some(ukrainian_installed())).expect("the fixture's packs load");
+            assert!(missing.is_empty(), "{missing:?} not installed");
+            Arc::new(packs)
         })
         .clone()
+}
+
+/// The Ukrainian words the fixtures write correctly, standing in for dict_uk, each as dict_uk
+/// writes it, with `'`. Every one is on the first line of `corpora/packs/uk-UA.txt`, which `just
+/// pack-smoke uk-UA` holds dict_uk itself to, so the stand-in accepts nothing dict_uk refuses.
+pub(super) const UKRAINIAN: &[&str] = &[
+    "будь",
+    "будь-який",
+    "викликайте",
+    "з",
+    "з'ясований",
+    "і",
+    "кешу",
+    "ласка",
+    "м'ятний",
+    "не",
+    "п'ятий",
+    "повертає",
+    "потоку",
+    "привіт",
+    "стан",
+    "це",
+];
+
+/// A directory of the test process's own with uk-UA installed from [`UKRAINIAN`].
+fn ukrainian_installed() -> &'static std::path::Path {
+    static DIR: OnceLock<std::path::PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let dir = std::env::temp_dir().join(format!("orthra-engine-uk-{}", std::process::id()));
+        let uk = installed::Install::of("uk-UA")
+            .expect("uk-UA is an installed pack")
+            .expect("its install.toml reads");
+        let at = uk.dir(&dir);
+        std::fs::create_dir_all(&at).expect("the temporary directory is writable");
+        let aff = "SET UTF-8\n";
+        let dic = format!("{}\n{}\n", UKRAINIAN.len(), UKRAINIAN.join("\n"));
+        let write = |name: &str, bytes: &[u8]| {
+            std::fs::write(at.join(name), bytes).expect("the temporary directory is writable");
+        };
+        write("uk_UA.aff", aff.as_bytes());
+        write("uk_UA.dic", dic.as_bytes());
+        write("uk_50k.txt", "привіт 1\n".as_bytes());
+        write(
+            "uk_UA.fst",
+            &installed::compile(aff, &dic)
+                .expect("the stand-in compiles")
+                .forms,
+        );
+        dir
+    })
 }
 
 #[derive(Debug)]

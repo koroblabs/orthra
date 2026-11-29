@@ -192,6 +192,13 @@ On the zero corpus that added four findings, all deliberate typos quoted in phro
   an ABI mismatch or a renamed node type fails at runtime (`CLAUDE.md` §8.1). A second test checks
   that every grammar in `Cargo.toml` is pinned with `=`: the incumbent was broken for anybody who
   ran `cargo install` without `--locked`, because its manifest allowed `tree-sitter-dart` `<1`.
+- **A pack's smoke words** (`CLAUDE.md` §8.1): ten words it must accept and ten it must not. A
+  built-in pack's are a test of `orthra-packs`. An installed pack's dictionary is not in the
+  repository, so its words are in `corpora/packs/<tag>.txt`, and `just pack-smoke <tag>` installs
+  the pack into `.cache/` and checks them: pl-PL's and uk-UA's pass (2026-11-29). The engine's tests
+  install uk-UA from a stand-in, the Ukrainian words their fixtures write correctly, and a test
+  holds every one of them to the smoke words dict_uk accepts, so Ukrainian fixtures run through
+  every dimension and the stand-in accepts nothing dict_uk refuses.
 
 ---
 

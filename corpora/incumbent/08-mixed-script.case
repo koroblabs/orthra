@@ -8,6 +8,6 @@ languages = ["en-US", "uk-UA"]
 
 //- /src/totals.rs  expect
 > /// Thе total of every item.
-      ^^^ mixed-script
+      ^^^ mixed-script -> The
 > pub fn total(сount: usize) -> usize { сount }
-               ^^^^^ mixed-script
+               ^^^^^ mixed-script -> count

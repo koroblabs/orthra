@@ -318,8 +318,13 @@ Nothing in this phase checks a word. It builds everything that will judge the wo
   non-word errors and put the fix first for 42 % (`02-testing.md` level 9). **Met on 2026-11-06:**
   orthra flags 81.3 % and puts the fix first for 49.1 %, and in the first five for 67.4 % against
   63.8 %.
-- The Ukrainian incumbent cases, 06 and 08, pass.
-- The mixed-language fixtures pass.
+- The Ukrainian incumbent cases, 06 and 08, pass. **Met on 2026-11-29:** the scoreboard runs them
+  with uk-UA installed from the tests' stand-in for dict_uk, whose words `just pack-smoke uk-UA`
+  holds dict_uk to (`02-testing.md` level 5), and dict_uk itself gives the same findings. 08's
+  expectation now carries the fixes `mixed-script` came to offer.
+- The mixed-language fixtures pass. **Met on 2026-11-29:** `crates/engine/src/tests/ukrainian.rs`,
+  English and Ukrainian in one comment and the apostrophe written three ways, through every
+  dimension.
 - pl-PL landed as data only. **Met on 2026-11-29,** once the seam read a dictionary's own encoding.
 
 ---

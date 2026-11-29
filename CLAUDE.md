@@ -14,10 +14,11 @@ path. They do not share a mouth — see §1.5.
 ## Project state — read this first
 
 Phases 0 to 3 are done, and 0.1.0 is the first release: `orthra serve` runs in Zed through
-`orthra-zed`, which downloads the release binary for the platform. Phases 4 and 5 are done in part:
-uk-UA is installed on first use and compiled to an FST, and the context tier, opt-in, reorders an
-asked word's corrections with a model in the process and rewrites a sentence through an endpoint on
-the machine. orthra checks words in 55 hosts: prose (plain text, Markdown, reStructuredText, commit
+`orthra-zed`, which downloads the release binary for the platform. Phase 4's exit is met
+(2026-11-29), and its dictionary-size setting is not built. Phases 4 and 5 are done in part: uk-UA
+is installed on first use and compiled to an FST, and the context tier, opt-in, reorders an asked
+word's corrections with a model in the process and rewrites a sentence through an endpoint on the
+machine. orthra checks words in 55 hosts: prose (plain text, Markdown, reStructuredText, commit
 messages), thirty programming languages, the web's (HTML, Vue, Svelte, CSS, SCSS, LESS), data and
 configuration (TOML, YAML, JSON, XML, Protocol Buffers, GraphQL, Nix, HCL, INI, properties) and
 builds (Make, CMake, Dockerfile), listed in the README, in the editor and from the command line

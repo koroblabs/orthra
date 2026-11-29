@@ -7,7 +7,7 @@ use std::{fmt::Write as _, path::Path};
 use expect_test::expect;
 use orthra_testkit::{annotate::Annotation, corpus::Case};
 
-use super::subject::{Orthra, packs};
+use super::subject::{Orthra, packs, packs_of};
 use crate::Engine;
 
 const INCUMBENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../corpora/incumbent");
@@ -31,14 +31,15 @@ fn incumbent_scoreboard() {
             .unwrap();
             continue;
         };
+        // uk-UA, installed and not built in, is the tests' stand-in for dict_uk: the cases' Ukrainian
+        // words, which `just pack-smoke uk-UA` holds dict_uk to.
         let wants_ukrainian = case
             .fixture
             .files()
             .iter()
             .any(|f| f.path == "/orthra.toml" && f.text.contains("uk-UA"));
         if wants_ukrainian {
-            writeln!(board, "{:<38} waits for uk-UA (Phase 4)", case.name).unwrap();
-            continue;
+            engine = Engine::with_packs(packs_of(&["en-US", "uk-UA"]));
         }
         let found: Vec<Annotation> = engine
             .check(&language, &subject.text)
@@ -76,9 +77,9 @@ fn incumbent_scoreboard() {
         03-use-sites-are-not-ours              passes
         04-urls-paths-hashes                   passes
         05-markdown-code-is-not-prose          passes
-        06-ukrainian-comment                   waits for uk-UA (Phase 4)
+        06-ukrainian-comment                   passes
         07-ukrainian-without-the-pack          passes
-        08-mixed-script                        waits for uk-UA (Phase 4)
+        08-mixed-script                        passes
         09-technical-vocabulary                passes
         10-acronyms-and-brands                 passes
         11-known-typos-keep-their-case         passes

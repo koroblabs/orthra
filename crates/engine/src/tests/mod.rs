@@ -11,4 +11,5 @@ mod rare_words;
 mod subject;
 mod suggestions;
 mod translations;
+mod ukrainian;
 mod words_files;
