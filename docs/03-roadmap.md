@@ -372,6 +372,12 @@ The phases end here. The next task is the top of a list ranked by the instrument
    on the first and still catch the second. **Decided (2026-11-05): known typos only in code.** It
    costs 4.7 points of code recall on the typo sample (88.0 → 83.3 %). With the other quiet rules it
    takes the zero corpus's `.rs` noise from codebook's 26.4 and 53.0 per 1 000 lines to 1.6 and 5.7.
+   **The near miss, measured (2026-11-29):** an unknown word in code one edit from a word of SCOWL's
+   two commonest sizes, of six letters or more, would catch 26 more of the typo sample's typos
+   (`Socktes`, `encodeing`, `privae`) and add 163 findings to the zero corpus's 1 160 (`lowerer`,
+   `debuggee`, `includers`, roff's `Bcomplete`); of five letters, 29 and 268. Six to nine false
+   findings for each typo, and it would compute corrections while producing diagnostics (`CLAUDE.md`
+   §5): not taken.
 4. **Default severity of `unknown-word`.** Information or hint? Zed renders them differently. Ask
    users. **Decided by the first user (2026-11-05): a warning, for every finding.** Zed lists only
    errors and warnings among a project's problems (`diagnostics.rs`, `max_severity`), and an
