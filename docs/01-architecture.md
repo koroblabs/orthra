@@ -176,17 +176,27 @@ list, closure and assignment, skips, test items) and hands the same captures to 
 **The lexer reads a language by default once it is measured** (`Lex::replaces`, 2026-11-29): on real
 files its findings are tree-sitter's, or fewer where tree-sitter misreads. Rust, PHP, HTML,
 JavaScript, TypeScript, TSX, C, C++, JSON, TOML, YAML, Python, Go, Lua, Protocol Buffers, Make,
-Dockerfile, Java, C# and Swift are, and Twig and Blade have only the lexer: on gson and javapoet 306
-of 309 Java files give tree-sitter's spans, the rest two constructors, on Newtonsoft.Json,
-AutoMapper, serilog and MediatR 1 246 of 1 472 C# files, the rest names the lexer declares and
-tree-sitter does not, `out var x`, and an explicit interface member's, `void IList.Insert(`, which
-is somebody else's; the findings are the same on every one, and on Alamofire, swift-argument-parser,
-vapor and RxSwift. Kotlin, Groovy, Scala, GraphQL, INI, PowerShell, CMake, R, Julia and Ruby have
-rules held to their samples and are measured on real files, short of the bar (below). `--engine lex`
-reads every language that has rules with the lexer, and `--engine tree-sitter` every language that
-has a grammar with tree-sitter, for `orthra check`, `orthra perf` and `orthra spans <file>`, which
-prints a file's spans to diff the engines. Every fixture of the engine's dimensions runs through all
-three (`tests/dimensions.rs`), and each language is held to its sample (`lexical_host/tests.rs`):
+Dockerfile, Java, C#, Swift, CSS, SCSS and LESS are, and Twig, Blade and LaTeX have only the lexer:
+on gson and javapoet 306 of 309 Java files give tree-sitter's spans, the rest two constructors, on
+Newtonsoft.Json, AutoMapper, serilog and MediatR 1 246 of 1 472 C# files, the rest names the lexer
+declares and tree-sitter does not, `out var x`, and an explicit interface member's,
+`void IList.Insert(`, which is somebody else's; the findings are the same on every one, and on
+Alamofire, swift-argument-parser, vapor and RxSwift. A stylesheet has a mode of its own (`[css]`,
+`scan/css.rs`): an item of a block is a declaration unless a `{` comes before its `;`; a selector's
+classes, ids, placeholders and the pieces of a name an interpolation cuts are declared, so are a
+variable, a custom property, a mixin and its parameters; a property's name is held to known typos,
+and a `content:` string is text. On bootstrap's CSS 147 of 151 files give tree-sitter's spans, and
+the findings are the same on bootstrap (3 044) and less.js (64); SCSS and LESS differ where
+tree-sitter's grammars recover from an error and lose the rest of a block. LaTeX has a mode too
+(`[tex]`, `scan/tex.rs`): its text is prose, a command's name and options are read past, a command
+of `skip` with its arguments, `\label{key}`, math and an environment of code or math are no text,
+and a comment is read by the same rules. Kotlin, Groovy, Scala, GraphQL, INI, PowerShell, CMake, R,
+Julia and Ruby have rules held to their samples and are measured on real files, short of the bar
+(below). `--engine lex` reads every language that has rules with the lexer, and
+`--engine tree-sitter` every language that has a grammar with tree-sitter, for `orthra check`,
+`orthra perf` and `orthra spans <file>`, which prints a file's spans to diff the engines. Every
+fixture of the engine's dimensions runs through all three (`tests/dimensions.rs`), and each language
+is held to its sample (`lexical_host/tests.rs`):
 
 - **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
   two engines report the same, line for line. 259 of orthra's 287 Rust files give the same spans to
