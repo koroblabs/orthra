@@ -118,6 +118,11 @@
 //! before = ["in"]                        # words that end a name, `foreach (var item in items)`
 //! keywords = ["void", "int"]             # the language's own types: a `(` right after one is a
 //!                                        # pointer's, `void(*handler)(int)`, not a call's
+//! classes = ["class", "struct"]          # tags whose `{` holds members, where `Widget(int size)`
+//!                                        # is a constructor
+//! templates = ["template"]               # words whose `<...>` lists type parameters
+//! parameters = ["typename"]              # words a type parameter's name follows in one
+//! operators = ["operator"]               # a word whose name runs to its `(`: `operator+=`
 //!
 //! [[declare.scope]]
 //! after = "fn"                           # in the first `(` after this word
@@ -254,6 +259,14 @@ pub(crate) struct Word {
     pub(crate) ends: bool,
     /// One of the language's own types: `void`.
     pub(crate) primitive: bool,
+    /// A tag whose `{` holds a class's members.
+    pub(crate) class: bool,
+    /// Its `<...>` lists type parameters.
+    pub(crate) template: bool,
+    /// A type parameter's name follows it in a template's `<...>`.
+    pub(crate) parameter: bool,
+    /// An operator's name follows it, up to its `(`.
+    pub(crate) operator_name: bool,
 }
 
 #[derive(Debug)]
@@ -430,6 +443,10 @@ pub(crate) struct Typed {
     pub(crate) after: Vec<Box<str>>,
     pub(crate) before: Vec<Box<str>>,
     pub(crate) keywords: Vec<Box<str>>,
+    pub(crate) classes: Vec<Box<str>>,
+    pub(crate) templates: Vec<Box<str>>,
+    pub(crate) parameters: Vec<Box<str>>,
+    pub(crate) operators: Vec<Box<str>>,
 }
 
 #[derive(Debug)]

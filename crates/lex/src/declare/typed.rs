@@ -12,6 +12,26 @@ use orthra_text::TextRange;
 
 use crate::rules::Typed as Rules;
 
+/// What a word is to a type, and what else its rules say of it.
+#[derive(Clone, Copy)]
+pub(super) struct Said {
+    pub(super) role: Role,
+    /// Its `(` opens declarations: `for`.
+    pub(super) opens: bool,
+    /// A name before it is declared: `item in items`.
+    pub(super) ends: bool,
+    /// One of the language's own types: `void`.
+    pub(super) primitive: bool,
+    /// Its tag's `{` opens a class's members, where `Widget(int size)` is a constructor.
+    pub(super) class: bool,
+    /// Its `<...>` lists a declaration's type parameters: `template`.
+    pub(super) template: bool,
+    /// A type parameter's name follows it in a template's `<...>`: `typename`, `class`.
+    pub(super) parameter: bool,
+    /// What follows it up to its `(` is an operator's name: `operator+=`.
+    pub(super) operator: bool,
+}
+
 /// What a word is to a type.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Role {
@@ -86,6 +106,25 @@ pub(super) struct Typed {
     /// The last word was one of the language's own types, `void`, after which even a `(`
     /// written against it is a pointer's: `void(*handler)(int)`.
     primitive: bool,
+    /// The word a type began with, and its depth: in a class's body, `Widget(int size)` is a
+    /// constructor's, whose parameters are declared.
+    first: Option<(TextRange, u32)>,
+    /// A tag's keyword was read at this depth, and whether a class's: its `{` opens a body.
+    heading: Option<(u32, bool)>,
+    /// The depths of a class's bodies open.
+    classes: Vec<u32>,
+    /// `template`: the depth at which its `<...>` lists type parameters.
+    template: Option<u32>,
+    /// The type's name is a path, `Cursor<A>::step`: its `(` lists parameters, and it is the
+    /// definition of a name declared elsewhere.
+    qualified: bool,
+    /// Inside a template's `<...>`, after `typename`: the next name is a type parameter.
+    parameter: bool,
+    /// `operator+=`: the depth at which an operator's name runs to its `(`.
+    operator: Option<u32>,
+    /// `[&](int depth)`: the depth of a `]` just closed, after which a `(` lists a lambda's
+    /// parameters.
+    captured: Option<u32>,
 }
 
 impl Typed {
@@ -108,22 +147,26 @@ impl Typed {
         self.tagged = false;
         self.path = false;
         self.after_call = false;
+        self.qualified = false;
     }
 
     /// A word; what it declares: a candidate name that a word of `ends` follows, `item in items`.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn word(
-        &mut self,
-        range: TextRange,
-        role: Role,
-        opens: bool,
-        ends: bool,
-        primitive: bool,
-        depth: u32,
-    ) -> Option<TextRange> {
+    pub(super) fn word(&mut self, range: TextRange, said: Said, depth: u32) -> Option<TextRange> {
+        let Said {
+            role,
+            opens,
+            ends,
+            primitive,
+            class,
+            template,
+            parameter,
+            operator,
+        } = said;
         self.modified = false;
         self.primitive = primitive;
+        self.template = template.then_some(depth);
         self.pointed = None;
+        self.captured = None;
         let opened = self.function(depth);
         if self.annotation == Some(depth) {
             self.annotation = None;
@@ -132,7 +175,23 @@ impl Typed {
             return opened;
         }
         self.annotated = None;
-        if self.angle.is_some_and(|(at, _, _)| at <= depth) {
+        if let Some((at, _, template)) = self.angle
+            && at <= depth
+        {
+            // `template <typename T>`: a type parameter's name.
+            if template && at == depth && std::mem::take(&mut self.parameter) {
+                return Some(range);
+            }
+            self.parameter = template && parameter;
+            return opened;
+        }
+        if self.operator == Some(depth) {
+            return opened;
+        }
+        if operator && self.end == Some(depth) {
+            self.candidate = None;
+            self.first = None;
+            self.operator = Some(depth);
             return opened;
         }
         if self.macro_params == Some(depth) {
@@ -178,6 +237,7 @@ impl Typed {
             Role::Tag => {
                 self.clear();
                 self.tag = true;
+                self.heading = Some((depth, class));
                 return opened;
             }
             Role::Name => {}
@@ -190,6 +250,7 @@ impl Typed {
         }
         if std::mem::take(&mut self.path) {
             self.end = Some(depth);
+            self.tagged = false;
             return opened;
         }
         if self.end == Some(depth) {
@@ -198,6 +259,7 @@ impl Typed {
                 self.after_call = false;
             }
             self.candidate = Some((range, depth));
+            self.first = None;
             self.tagged = false;
             return opened;
         }
@@ -205,6 +267,7 @@ impl Typed {
             self.start = None;
             self.end = Some(depth);
             self.after_call = false;
+            self.first = Some((range, depth));
             return opened;
         }
         self.clear();
@@ -236,8 +299,11 @@ impl Typed {
         tight: bool,
     ) -> Option<TextRange> {
         let modified = std::mem::take(&mut self.modified);
+        let template = self.template.take() == Some(depth);
+        self.first = None;
         self.annotated = None;
         self.pointed = None;
+        self.captured = None;
         // `void (*handler)`: the name before the `(` was the type's, and the brackets a pointer's.
         if let Some((_, at)) = self.opened
             && at + 1 == depth
@@ -271,6 +337,16 @@ impl Typed {
                     self.end = Some(depth);
                 }
                 self.angle = None;
+                // `Cursor<A>::step`: the scanner reads `>::` as one mark.
+                if rules
+                    .paths
+                    .iter()
+                    .any(|path| &**path == mark.trim_start_matches('>'))
+                {
+                    self.end = None;
+                    self.path = true;
+                    self.qualified = true;
+                }
             }
             return opened;
         }
@@ -288,6 +364,15 @@ impl Typed {
             return opened;
         }
         // `(*handler)`, `(^block)`: a function pointer's name, and not a call's `(&state)`.
+        // `template <typename T>`: its parameters, and a declaration after them.
+        if template && mark.starts_with('<') {
+            self.clear();
+            self.angle = Some((depth, mark.matches('<').count() as i32, true));
+            return opened;
+        }
+        if self.operator == Some(depth) {
+            return opened;
+        }
         if self.pointer == Some(depth) && mark.starts_with(['*', '^']) {
             self.pointer = None;
             self.end = Some(depth);
@@ -316,18 +401,19 @@ impl Typed {
                 self.end = None;
                 self.angle = Some((depth, opens - closes, false));
                 return opened;
+            } else if rules.paths.iter().any(|p| &**p == mark) {
+                // `void Widget::draw(`: a name declared elsewhere, and its parameters here.
+                self.clear();
+                self.path = true;
+                self.qualified = true;
+                return opened;
             } else {
-                // `void Widget::draw(`, `a * b + c`: no name of a declaration.
+                // `a * b + c`: no name of a declaration.
                 self.clear();
                 return opened;
             }
         }
         match mark {
-            ";" => {
-                self.clear();
-                self.start = Some(depth);
-                self.declared = None;
-            }
             "," => {
                 self.clear();
                 // A parameter begins with its type; a declaration's next name follows its `,`.
@@ -350,6 +436,13 @@ impl Typed {
                 let going = self.end == Some(depth);
                 self.clear();
                 self.path = going;
+                self.qualified = going;
+            }
+            ";" => {
+                self.clear();
+                self.start = Some(depth);
+                self.declared = None;
+                self.heading = None;
             }
             _ if opens > 0
                 && opens > closes
@@ -374,7 +467,7 @@ impl Typed {
     /// function's, `main(`, an array's, `names[`, or one initialized, `count{0}`.
     pub(super) fn open(&mut self, bracket: char, depth: u32, tight: bool) -> Option<TextRange> {
         self.modified = false;
-        let pointed = self.pointed.take() == Some(depth);
+        let pointed = self.pointed.take() == Some(depth) || self.captured.take() == Some(depth);
         let opened = self.function(depth);
         if self.angle.is_some_and(|(at, _, _)| at <= depth) {
             return opened;
@@ -405,7 +498,18 @@ impl Typed {
                     self.opened = Some((name, depth));
                     return opened;
                 }
-                '{' => self.start = Some(depth + 1),
+                '{' => {
+                    // `class EXPORT Widget {`: a tag's body, its name after a macro.
+                    if let Some((at, class)) = self.heading.take()
+                        && at == depth
+                    {
+                        self.bodies.push(depth);
+                        if class {
+                            self.classes.push(depth);
+                        }
+                    }
+                    self.start = Some(depth + 1);
+                }
                 _ => {}
             }
             self.declared = Some(depth);
@@ -415,7 +519,24 @@ impl Typed {
         let tagged = self.tagged;
         let started = self.start == Some(depth);
         let opens = std::mem::take(&mut self.opens);
+        let qualified = self.qualified;
+        let heading = self.heading.take_if(|(at, _)| *at == depth);
+        // `operator+=(size_t step)`: its parameters, and no name a query declares.
+        let operator = self.operator.take() == Some(depth) && bracket == '(';
+        // `Widget(int size)` right inside a class's body: a constructor.
+        let constructor = self
+            .first
+            .take()
+            .filter(|(_, at)| *at == depth && ended && depth > 0)
+            .filter(|_| bracket == '(' && self.classes.last() == Some(&(depth - 1)));
         self.clear();
+        // Its name is its class's, declared there; its parameters are its own.
+        if constructor.is_some() {
+            self.declared = Some(depth);
+            self.params.push(depth + 1);
+            self.start = Some(depth + 1);
+            return opened;
+        }
         if self.directive {
             // A function-like macro's parameters: `#define MAX(a, b)`, and not `#define X (1)`.
             if bracket == '(' && ended && tagged && tight {
@@ -424,7 +545,7 @@ impl Typed {
             return opened;
         }
         match bracket {
-            '(' if opens || pointed || (ended && tagged) => {
+            '(' if opens || pointed || operator || (ended && (tagged || qualified)) => {
                 if !opens {
                     self.params.push(depth + 1);
                 }
@@ -440,9 +561,14 @@ impl Typed {
             '[' if ended => self.array = Some(depth),
             '[' if started => self.attribute = Some(depth),
             '{' => {
-                if ended || std::mem::take(&mut self.tag) {
+                // A tag's body, `struct point {`, after whose `}` its declarators may follow.
+                if let Some((_, class)) = heading {
                     self.bodies.push(depth);
+                    if class {
+                        self.classes.push(depth);
+                    }
                 }
+                self.tag = false;
                 self.start = Some(depth + 1);
             }
             _ => {}
@@ -477,6 +603,10 @@ impl Typed {
         }
         self.params.retain(|at| *at <= depth);
         self.bodies.retain(|at| *at <= depth);
+        self.classes.retain(|at| *at < depth);
+        if self.heading.is_some_and(|(at, _)| at > depth) {
+            self.heading = None;
+        }
         if self.declared.is_some_and(|at| at > depth) {
             self.declared = None;
         }
@@ -492,6 +622,9 @@ impl Typed {
             // `Array(Node) nodes`: what the brackets held was the type's.
             self.end = Some(depth);
             self.after_call = true;
+        }
+        if bracket == ']' {
+            self.captured = Some(depth);
         }
         match bracket {
             ']' if self.array == Some(depth) => {
@@ -528,6 +661,7 @@ impl Typed {
         self.annotated = None;
         self.pointer = None;
         self.pointed = None;
+        self.captured = None;
         let opened = self.function(depth);
         if self.angle.is_none() {
             self.clear();

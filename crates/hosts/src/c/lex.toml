@@ -57,7 +57,7 @@ escape = '\'
 after = ["struct", "union", "enum", "define"]
 skip = [
   "typedef", "const", "volatile", "restrict", "static", "register", "inline", "extern", "_Noreturn",
-  "_Thread_local", "__restrict", "__inline", "__extension__",
+  "_Thread_local", "__restrict", "__inline", "__inline__", "__forceinline", "__extension__",
 ]
 [declare.typed]
 pointers = ["*", "**", "***", "&"]
@@ -72,6 +72,19 @@ after = "enum"
 open = "{"
 mark = "first"
 cancel = ["=", "("]
+
+# An attribute is the compiler's, not a type's: `__attribute__((unused))`, `__declspec(dllexport)`.
+[[skip]]
+word = "__attribute__"
+args = "("
+[[skip]]
+word = "__declspec"
+args = "("
+
+# The name `extern "C"` gives a linkage is no prose.
+[[skip]]
+word = "extern"
+string = true
 
 # An include path is no prose, and nor is what an `asm` holds.
 [[skip]]

@@ -36,3 +36,24 @@ int greet(int length) {
     puts(R"(raw "text" with \n)");
     return index;
 }
+
+// Names declared after their type, which no keyword names.
+namespace geometry {
+template <typename Scalar, class Allocator>
+class Canvas : public Surface {
+public:
+    Canvas(int width, int height);
+    std::vector<Scalar> points;
+    const std::string &caption() const;
+    bool operator==(const Canvas &other) const;
+private:
+    unsigned long visits = 0, misses = 0;
+};
+}  // namespace geometry
+int geometry::Canvas::measure(std::size_t limit, void (*visitor)(int depth)) {
+    for (auto &point : points) {
+        visits += 1;
+    }
+    auto handler = [&](int signal) { return signal; };
+    return 0;
+}

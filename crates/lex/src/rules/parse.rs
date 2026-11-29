@@ -151,6 +151,10 @@ impl Rules {
                         after: strings(typed.get("after"), "declare.typed.after")?,
                         before: strings(typed.get("before"), "declare.typed.before")?,
                         keywords: strings(typed.get("keywords"), "declare.typed.keywords")?,
+                        classes: strings(typed.get("classes"), "declare.typed.classes")?,
+                        templates: strings(typed.get("templates"), "declare.typed.templates")?,
+                        parameters: strings(typed.get("parameters"), "declare.typed.parameters")?,
+                        operators: strings(typed.get("operators"), "declare.typed.operators")?,
                     }),
                 },
                 scopes: Vec::new(),
@@ -348,6 +352,18 @@ impl Rules {
             }
             for word in &typed.keywords {
                 words.entry(word.clone()).or_default().primitive = true;
+            }
+            for word in &typed.classes {
+                words.entry(word.clone()).or_default().class = true;
+            }
+            for word in &typed.templates {
+                words.entry(word.clone()).or_default().template = true;
+            }
+            for word in &typed.parameters {
+                words.entry(word.clone()).or_default().parameter = true;
+            }
+            for word in &typed.operators {
+                words.entry(word.clone()).or_default().operator_name = true;
             }
         }
         if let Some(markup) = &self.markup {

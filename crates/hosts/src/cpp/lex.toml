@@ -5,7 +5,7 @@
 # Words never declared as the name after a keyword.
 reserved = [
   "break", "case", "continue", "default", "do", "else", "for", "goto", "if", "return", "sizeof",
-  "switch", "throw", "typedef", "while", "co_await", "co_return", "co_yield", "delete", "new",
+  "switch", "throw", "while", "co_await", "co_return", "co_yield", "delete", "new",
   "this", "using",
 ]
 
@@ -61,28 +61,51 @@ escape = '\'
 # Names being declared, never a use. What a type keyword leaves before the name is read past:
 # `unsigned long count`, `const char`.
 [declare]
-after = [
-  "struct", "union", "enum", "class", "concept", "define", "namespace", "int", "char", "short", "long", "float", "double", "void",
-  "bool", "_Bool", "signed", "unsigned",
-]
+after = ["struct", "union", "enum", "class", "concept", "define", "namespace"]
 skip = [
-  "int", "char", "short", "long", "float", "double", "void", "bool", "_Bool", "signed", "unsigned",
-  "const", "volatile", "restrict", "static", "register", "inline", "extern", "class", "struct",
-  "constexpr", "consteval", "constinit", "mutable", "virtual", "explicit", "friend",
+  "typedef", "const", "volatile", "restrict", "static", "register", "inline", "extern",
+  "constexpr", "consteval", "constinit", "mutable", "virtual", "explicit", "friend", "public",
+  "private", "protected", "thread_local", "typename", "class", "struct", "__inline__", "__inline",
+  "__forceinline",
 ]
 # `namespace a::b` declares each part.
 paths = ["namespace"]
+# A name after its type, `std::vector<int> items`, `const Widget &widget`, and `public:` before a
+# class's members.
+[declare.typed]
+pointers = ["*", "**", "&", "&&"]
+paths = ["::"]
+directive = "#"
+after = ["for", "catch"]
+keywords = [
+  "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "bool", "auto",
+  "wchar_t", "char8_t", "char16_t", "char32_t",
+]
+classes = ["class", "struct", "union"]
+# The parameters of a template, `template <typename T, class U>`.
+templates = ["template"]
+parameters = ["typename", "class"]
+operators = ["operator"]
 # An enum's constants.
 [[declare.scope]]
 after = "enum"
 open = "{"
 mark = "first"
+cancel = ["=", "("]
 
-# The parameters of a template, `template <typename T, class U>`.
-[[declare.list]]
-after = "template"
-mark = "keywords"
-keywords = ["typename"]
+# An attribute is the compiler's, not a type's: `__attribute__((unused))`, `__declspec(dllexport)`.
+[[skip]]
+word = "__attribute__"
+args = "("
+[[skip]]
+word = "__declspec"
+args = "("
+
+# The name `extern "C"` gives a linkage is no prose.
+[[skip]]
+word = "extern"
+string = true
+
 
 # A `using` names a namespace or a type that is declared elsewhere: `using namespace std;`.
 [[skip]]
@@ -92,6 +115,7 @@ until = ";"
 # An include path is no prose, and nor is what an `asm` holds.
 [[skip]]
 word = "include"
+after = "#"
 until = "\n"
 [[skip]]
 word = "asm"
@@ -105,6 +129,7 @@ args = "("
 # A `#pragma` holds options and messages, which the grammar reads as raw text.
 [[skip]]
 word = "pragma"
+after = "#"
 until = "\n"
 # `asm volatile (` and `__asm__ __volatile__ (`: the `(` follows `volatile`, not `asm`.
 [[skip]]

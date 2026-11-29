@@ -54,8 +54,9 @@ impl Scanner<'_> {
             let skipped = self.skip_at == Some(start);
             if skipped {
                 self.skip_at = None;
+            } else {
+                self.declarer.value(self.depth, self.out);
             }
-            self.declarer.value(self.depth, self.out);
             if (rule.whole || !rule.cut) && !skipped {
                 let end = self.string_end(rule, content, close);
                 let to = if self.bytes[..end].ends_with(close.as_bytes())

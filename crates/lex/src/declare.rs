@@ -263,15 +263,23 @@ impl<'a> Declarer<'a> {
                 typed::Role::Tag
             } else if reserved {
                 typed::Role::Reserved
-            } else if skip {
+            } else if known.is_some_and(|known| known.skip) {
+                // `private:` as much as `private int`.
                 typed::Role::Modifier
             } else {
                 typed::Role::Name
             };
-            let opens = known.is_some_and(|known| known.opens);
-            let ends = known.is_some_and(|known| known.ends);
-            let primitive = known.is_some_and(|known| known.primitive);
-            if let Some(name) = typed.word(range, role, opens, ends, primitive, depth) {
+            let said = typed::Said {
+                role,
+                opens: known.is_some_and(|known| known.opens),
+                ends: known.is_some_and(|known| known.ends),
+                primitive: known.is_some_and(|known| known.primitive),
+                class: known.is_some_and(|known| known.class),
+                template: known.is_some_and(|known| known.template),
+                parameter: known.is_some_and(|known| known.parameter),
+                operator: known.is_some_and(|known| known.operator_name),
+            };
+            if let Some(name) = typed.word(range, said, depth) {
                 self.declare(name, out);
             }
         }
