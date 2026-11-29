@@ -9,6 +9,8 @@ use std::{
 
 use orthra_engine::context::{self, Runtime, Scorer, Window};
 use orthra_project::Config;
+
+use crate::out::{self, say};
 use orthra_text::line_index::LineIndex;
 
 use orthra_project::Project;
@@ -125,7 +127,7 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
     let project = Project::discover(&roots, &engine, &config);
     if list_files {
         for (file, _) in project.documents() {
-            println!("{}", file.display());
+            say!("{}", file.display());
         }
         return ExitCode::SUCCESS;
     }
@@ -198,9 +200,11 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
             } else {
                 format!(" -> {}", fixes.join(", "))
             };
-            println!(
+            say!(
                 "{name}:{}: {}: {}{fixes}",
-                finding.position, finding.code, finding.word
+                finding.position,
+                finding.code,
+                finding.word
             );
         }
     }
@@ -282,12 +286,12 @@ fn compare(file: &Path, found: &Counts, ratchet: Ratchet) -> ExitCode {
         }
     };
     let comparison = baseline.compare(found);
-    print!("{shown}:\n{}", comparison.report());
+    out::text(format_args!("{shown}:\n{}", comparison.report()));
     let write = |why: &str| match Baseline::new(None, found.clone())
         .store(file, "orthra check --ratchet --update-baseline")
     {
         Ok(()) => {
-            println!("{why}");
+            say!("{why}");
             ExitCode::SUCCESS
         }
         Err(err) => {
@@ -302,7 +306,7 @@ fn compare(file: &Path, found: &Counts, ratchet: Ratchet) -> ExitCode {
         (Outcome::Fell, _) => write("baseline lowered"),
         (Outcome::Held, _) => ExitCode::SUCCESS,
         (Outcome::Rose, _) => {
-            println!("findings rose: fix them, or record them with --update-baseline and say why");
+            say!("findings rose: fix them, or record them with --update-baseline and say why");
             ExitCode::from(1)
         }
     }

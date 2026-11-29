@@ -19,6 +19,7 @@ use orthra_project::{Config, Project};
 use orthra_text::{TextRange, TextSize};
 
 use self::budget::BUDGETS;
+use crate::out::say;
 
 pub(crate) fn run(args: &[String]) -> ExitCode {
     if args.is_empty() {
@@ -139,7 +140,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         },
     ];
     // Where the memory went: the packs, then every language's grammar and query, then the checks.
-    println!(
+    say!(
         "orthra perf: {} languages, the slowest to load {slowest}; RSS (live heap) {:.1} ({heap_packs:.1}) MB after the packs, {:.1} ({heap_grammars:.1}) after the grammars, {:.1} ({:.1}) after the run",
         languages.len(),
         rss_packs.unwrap_or(f64::NAN),
@@ -147,7 +148,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         rss::current().map(rss::megabytes).unwrap_or(f64::NAN),
         heap_megabytes(),
     );
-    println!(
+    say!(
         "orthra perf: a keystroke in each file: p50 {:.2} ms, max {:.2} ms{}; {:.2} ms per 2 000 lines",
         in_ms(keystrokes.percentile(50)).unwrap_or_default(),
         in_ms(keystrokes.max()).unwrap_or_default(),
@@ -157,7 +158,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
             .unwrap_or_default(),
         per(keystroke)
     );
-    println!(
+    say!(
         "orthra perf: {} files, {lines} lines, {} words suggested for (p50 {:.2} ms, max {:.2} ms{})",
         documents.len(),
         suggest.len(),
@@ -171,7 +172,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     let mut verdict = Verdict::new();
     for (budget, value) in BUDGETS.iter().zip(measured) {
         let judged = verdict.judge(budget, value);
-        println!(
+        say!(
             "  {:<30} {:>9.2} {:<2}  budget {:>6.1} {:<2}  {}",
             budget.what,
             value.unwrap_or(f64::NAN),

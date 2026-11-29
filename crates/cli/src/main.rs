@@ -28,6 +28,7 @@ static HEAP: lspkit_heap::Heap = lspkit_heap::Heap;
 mod check;
 mod explain;
 mod model;
+mod out;
 mod pack;
 mod perf;
 
@@ -35,7 +36,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("--version" | "-V") => {
-            println!("orthra {}", env!("CARGO_PKG_VERSION"));
+            out::say!("orthra {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
         Some("check") => check::run(&args[1..], runtime()),

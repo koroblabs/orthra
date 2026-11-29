@@ -10,6 +10,8 @@ use orthra_engine::context::Runtime;
 use orthra_install::models::{install_model, model, models};
 use orthra_project::Config;
 
+use crate::out::say;
+
 pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCode {
     match args.first().map(String::as_str) {
         Some("list") => list(),
@@ -30,9 +32,9 @@ fn list() -> ExitCode {
             }
             _ => "not installed".to_owned(),
         };
-        println!("{name:<8} {:<36} {state}", model.install.version);
+        say!("{name:<8} {:<36} {state}", model.install.version);
         for license in model.install.licenses() {
-            println!("         {license}");
+            say!("         {license}");
         }
     }
     ExitCode::SUCCESS
@@ -93,13 +95,13 @@ fn install(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCode {
     });
     match installed {
         Ok((model, file)) => {
-            println!(
+            say!(
                 "model {name} {} installed in {}",
                 model.install.version,
                 file.display()
             );
             for license in model.install.licenses() {
-                println!("  {license}");
+                say!("  {license}");
             }
             ExitCode::SUCCESS
         }

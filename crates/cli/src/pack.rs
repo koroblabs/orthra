@@ -6,6 +6,8 @@ use std::{collections::HashMap, fs, path::PathBuf, process::ExitCode};
 use orthra_install::Install;
 use orthra_project::Config;
 
+use crate::out::say;
+
 pub(crate) fn run(args: &[String]) -> ExitCode {
     match args.first().map(String::as_str) {
         Some("list") => list(),
@@ -26,9 +28,9 @@ fn list() -> ExitCode {
             }
             _ => "not installed".to_owned(),
         };
-        println!("{tag:<8} {:<10} {state}", install.version);
+        say!("{tag:<8} {:<10} {state}", install.version);
         for license in install.licenses() {
-            println!("         {license}");
+            say!("         {license}");
         }
     }
     ExitCode::SUCCESS
@@ -95,13 +97,13 @@ fn install_from(
         packs,
     )
     .map_err(|err| err.0)?;
-    println!(
+    say!(
         "{tag} {} installed in {}",
         definition.version,
         dir.display()
     );
     for license in definition.licenses() {
-        println!("  {license}");
+        say!("  {license}");
     }
     Ok(())
 }

@@ -16,6 +16,8 @@ names the tag's version.
   compiles it to a 2.7 MB index;
 - installs a dictionary written in another encoding than UTF-8, in the one its `SET` names, which
   failed at its first letter past ASCII.
+- ends quietly when its reader goes away, as `head` does in `orthra check . | head`, with the status
+  141 a shell gives a program SIGPIPE ended: it panicked and said so on stderr.
 
 ## 0.2.1
 

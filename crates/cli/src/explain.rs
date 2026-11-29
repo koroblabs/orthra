@@ -7,6 +7,8 @@ use std::{fs, path::Path, process::ExitCode};
 use orthra_engine::{Silenced, Why};
 use orthra_project::Project;
 
+use crate::out::say;
+
 use orthra_text::{
     TextSize,
     line_index::{Encoding, LineCol, LineIndex},
@@ -52,7 +54,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     };
     if engine.language_for_path(file).is_none() {
-        println!("{file}: no host claims this file, so nothing in it is checked");
+        say!("{file}: no host claims this file, so nothing in it is checked");
         return ExitCode::SUCCESS;
     }
     // Absolute, as the ignore patterns are rooted at the project's root.
@@ -60,9 +62,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         .canonicalize()
         .unwrap_or_else(|_| Path::new(file).to_path_buf());
     if config.is_ignored(&absolute) {
-        println!(
-            "{file}: the project's orthra.toml ignores this file, so nothing in it is checked"
-        );
+        say!("{file}: the project's orthra.toml ignores this file, so nothing in it is checked");
         return ExitCode::SUCCESS;
     }
     Project::discover(std::slice::from_ref(&root), &engine, &config).learn(&mut engine);
@@ -78,30 +78,30 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     let explanation = engine
         .explain(file, &text, at)
         .expect("the host was found by path");
-    println!("{file}:{line}:{column}");
-    println!("  host       {}", explanation.host);
+    say!("{file}:{line}:{column}");
+    say!("  host       {}", explanation.host);
     let Some(span) = explanation.span else {
-        println!(
+        say!(
             "  span       none: this is not prose the host hands on (code, markup, a comment line)"
         );
         return ExitCode::SUCCESS;
     };
-    println!(
+    say!(
         "  span       {:?} {}",
         span.kind,
         range(&index, &text, span.range.start(), span.range.end())
     );
     let Some(word) = explanation.word else {
-        println!(
+        say!(
             "  word       none: segmentation made no word here (a URL, a path, a token with digits,"
         );
-        println!(
+        say!(
             "             an acronym, fewer than three letters, an escape, code in backticks, or a"
         );
-        println!("             comment line naming people, such as `Author:`)");
+        say!("             comment line naming people, such as `Author:`)");
         return ExitCode::SUCCESS;
     };
-    println!(
+    say!(
         "  word       `{}` {:?}, {:?}{}",
         word.text,
         word.word.shape,
@@ -113,7 +113,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         }
     );
     if word.answers.is_empty() {
-        println!("  packs      none enabled for its script, so it is not checked");
+        say!("  packs      none enabled for its script, so it is not checked");
     }
     for answer in &word.answers {
         let typo = answer
@@ -121,7 +121,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
             .as_ref()
             .map(|fixes| format!("; known typo -> {}", fixes.join(", ")))
             .unwrap_or_default();
-        println!(
+        say!(
             "  {:<10} {}{typo}",
             answer.tag,
             match (answer.accepts, answer.accepts_rare) {
@@ -131,7 +131,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
             }
         );
     }
-    println!(
+    say!(
         "  verdict    {:?}{}",
         word.verdict,
         match word.why {
@@ -147,7 +147,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         }
     );
     if let Some(silenced) = word.silenced {
-        println!(
+        say!(
             "  unreported {}",
             match silenced {
                 Silenced::Code =>
@@ -162,16 +162,16 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         );
     }
     match &word.finding {
-        Some(finding) if finding.fixes.is_empty() => println!("  finding    {}", finding.code.0),
-        Some(finding) => println!(
+        Some(finding) if finding.fixes.is_empty() => say!("  finding    {}", finding.code.0),
+        Some(finding) => say!(
             "  finding    {} -> {}",
             finding.code.0,
             finding.fixes.join(", ")
         ),
-        None => println!("  finding    none"),
+        None => say!("  finding    none"),
     }
     if !word.suggestions.is_empty() {
-        println!("  suggest    {}", word.suggestions.join(", "));
+        say!("  suggest    {}", word.suggestions.join(", "));
     }
     ExitCode::SUCCESS
 }
