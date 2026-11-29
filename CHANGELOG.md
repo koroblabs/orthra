@@ -11,7 +11,11 @@ names the tag's version.
 - offers every enabled pack's corrections: with both spellings of English on, `favourit` gets
   `favourite`, not only `favorite`;
 - keeps the words a project taught cspell or VS Code's Code Spell Checker: `words` and `ignoreWords`
-  in `cspell.json`, the word lists it turns on, and `cSpell.words` in `.vscode/settings.json`.
+  in `cspell.json`, the word lists it turns on, and `cSpell.words` in `.vscode/settings.json`;
+- checks Polish: `languages = ["en-US", "pl-PL"]` installs sjp.pl's dictionary on first use and
+  compiles it to a 2.7 MB index;
+- installs a dictionary written in another encoding than UTF-8, in the one its `SET` names, which
+  failed at its first letter past ASCII.
 
 ## 0.2.1
 

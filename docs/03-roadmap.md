@@ -292,7 +292,16 @@ Nothing in this phase checks a word. It builds everything that will judge the wo
   held 37 MB, the same findings, a Ukrainian word's first check in 0.02 s against 0.14, and
   corrections within two edits. UA-GEC top-1 49.1 %, top-5 67.4 %.
 - **The acceptance test of the pack seam, run for real:** a haiku agent adds pl-PL with no Rust
-  diff. If it needs one, the seam is wrong, and fixing the seam is the next task.
+  diff. If it needs one, the seam is wrong, and fixing the seam is the next task. **Run on
+  2026-11-29, and the seam was wrong twice.** An agent wrote `packs/pl-PL/` (`pack.toml`,
+  `install.toml`, `SOURCES.md`) and no Rust, and the install failed: LibreOffice's Polish dictionary
+  is `SET ISO8859-2`, and an install read every dictionary as UTF-8. An install now reads it in the
+  encoding its `SET` names and keeps it as UTF-8 (`orthra-dict`'s `encoding`). Then two tests of
+  `orthra-packs` listed every pack, so a pack added was a line in each, and two packs added at once
+  a conflict (`CLAUDE.md` §1.3); they no longer list them. What a pack still adds outside its
+  directory is its line in `COMPILED_IN`, the versions a compiled pack was built in, kept by hand on
+  purpose, and its smoke words in `corpora/packs/<tag>.txt`, which `just pack-smoke <tag>` installs
+  and checks: pl-PL accepts its ten words and refuses its ten typos.
 
 **Exit:**
 
@@ -302,7 +311,7 @@ Nothing in this phase checks a word. It builds everything that will judge the wo
   63.8 %.
 - The Ukrainian incumbent cases, 06 and 08, pass.
 - The mixed-language fixtures pass.
-- pl-PL landed as data only.
+- pl-PL landed as data only. **Met on 2026-11-29,** once the seam read a dictionary's own encoding.
 
 ---
 

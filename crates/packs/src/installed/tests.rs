@@ -50,7 +50,10 @@ fn uk_ua_is_installed_from_dict_uk_and_english_is_built_in() {
         uk.compiled_file().unwrap_or_default(),
         sources.join("\n")
     ));
-    assert_eq!(Install::tags(), ["uk-UA"]);
+    // Not every installed pack listed: a pack added is a directory, and no line here (`CLAUDE.md`
+    // §1.3).
+    assert!(Install::tags().contains(&"uk-UA"));
+    assert!(!Install::tags().contains(&"en-US"));
     assert!(Install::of("en-US").is_none(), "en-US is built in");
 }
 
@@ -113,7 +116,7 @@ fn an_installed_pack_is_read_from_its_directory_on_its_first_word() {
 /// A pack keeps its version's directory, so a new format with the same version would be read from
 /// a file of the old one, refused, and not installed again: a new format needs a new version of
 /// every compiled pack, written here.
-const COMPILED_IN: &[(u64, &str, &str)] = &[(1, "uk-UA", "6.8.6.2")];
+const COMPILED_IN: &[(u64, &str, &str)] = &[(1, "pl-PL", "2026.05.11.1"), (1, "uk-UA", "6.8.6.2")];
 
 #[test]
 fn a_new_compiled_format_comes_with_a_new_version_of_every_compiled_pack() {

@@ -1,0 +1,10 @@
+# pl-PL — sources
+
+Not built in. `orthra pack install pl-PL` fetches each file from its source and checks it by SHA-256
+before it is written to `$XDG_DATA_HOME/orthra/packs/pl-PL/<version>/`. orthra carries only the
+pack's definition: `pack.toml` and `install.toml`.
+
+| file                     | source                                                                                                                                                                                | license                                                                                                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pl_PL.aff`, `pl_PL.dic` | [LibreOffice/dictionaries](https://github.com/LibreOffice/dictionaries) at `c78220a2`, `pl_PL/`: the dictionary of [sjp.pl](https://sjp.pl/slownik/ortograf/), release 20260511       | `README_pl_PL.txt`: "licensed under GPL 2, LGPL 2.1, MPL (Mozilla Public License) 1.1, Apache 2.0 and Creative Commons Attribution 4.0 International". The files are ISO-8859-2; the thesaurus and hyphenation files there are not used. |
+| `pl_50k.txt`             | [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) at `525f9b56`, `content/2018/pl/pl_50k.txt`: 50 000 word forms from OpenSubtitles 2018, most frequent first | CC-BY-SA-4.0, the README's terms for the lists (the code is MIT)                                                                                                                                                                         |

@@ -127,10 +127,16 @@ fn en_gb_accepts_british_spelling_and_shares_english_typos_and_vocabulary() {
 #[test]
 fn a_language_without_a_built_in_pack_is_an_error_not_a_silence() {
     let err = Packs::builtin(&["en-US", "xx-XX"]).unwrap_err();
+    // The packs by the list built from `packs/`, not written out: a pack added is a directory, and
+    // no line here (`CLAUDE.md` §1.3).
     assert_eq!(
         err.0,
-        r#"no pack for "xx-XX"; the packs are ["en-GB", "en-US", "uk-UA"]"#
+        format!(
+            r#"no pack for "xx-XX"; the packs are {:?}"#,
+            crate::builtin::PACKS
+        )
     );
+    assert!(crate::builtin::PACKS.contains(&"en-US"));
     let err = Packs::builtin(&["uk-UA"]).unwrap_err();
     assert_eq!(
         err.0,

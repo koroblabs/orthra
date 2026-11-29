@@ -195,7 +195,11 @@ and `.orthra/packs/` in a project.
 
 **The acceptance test for this seam:** adding Polish should take a directory and fixtures, with no
 change to any Rust code. A haiku agent runs this test for real in Phase 4. **en-GB passed it on
-2026-11-05:** `tools/packs.py en-GB` wrote a directory, and no Rust line names it.
+2026-11-05:** `tools/packs.py en-GB` wrote a directory, and no Rust line names it. **pl-PL passed it
+on 2026-11-29,** after the seam was fixed: an install reads a dictionary in the encoding its `SET`
+names (`ISO8859-2` for Polish) and keeps it as UTF-8. An installed pack's smoke words are in
+`corpora/packs/<tag>.txt`, checked by `just pack-smoke <tag>`, since its dictionary is not in the
+repository for a test to read.
 
 ### Routing by script
 

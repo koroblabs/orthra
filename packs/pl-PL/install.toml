@@ -1,0 +1,27 @@
+# Where pl-PL's files come from, each source pinned by SHA-256, so the same orthra installs the same
+# bytes. `orthra pack install pl-PL` reads it, and so does a server or a check that finds pl-PL
+# enabled and not installed. The version is the dictionary's date and then this pack's own revision.
+version = "2026.05.11.1"
+
+# The dictionary: sjp.pl's, as LibreOffice's dictionaries repository carries it, at a fixed commit.
+# It is ISO-8859-2 (`SET ISO8859-2`).
+[[source]]
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/c78220a23be17268eb08040fdeb5f817776d520c/pl_PL/pl_PL.aff"
+sha256 = "82973651651aa930335c865b339b98db376ca3dbf3a661b70b9eeb71fdf41dca"
+license = "GPL-2.0, LGPL-2.1, MPL-1.1, Apache-2.0 and CC-BY-4.0, all five named by README_pl_PL.txt, https://sjp.pl/slownik/ortograf/"
+# The download is the file itself.
+file = "pl_PL.aff"
+
+[[source]]
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/c78220a23be17268eb08040fdeb5f817776d520c/pl_PL/pl_PL.dic"
+sha256 = "c0848440599eb88e5aca500418d5f389e562ec2c157b63dbe39d354658ffba49"
+license = "GPL-2.0, LGPL-2.1, MPL-1.1, Apache-2.0 and CC-BY-4.0, all five named by README_pl_PL.txt, https://sjp.pl/slownik/ortograf/"
+file = "pl_PL.dic"
+
+# How often each word is written, to put the likeliest correction first: 50 000 word forms from
+# OpenSubtitles 2018.
+[[source]]
+url = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018/pl/pl_50k.txt"
+sha256 = "50bf8d30d1ed4f5cedceb3e40e74d793ec6bec0f16d9f3dd0a2c9e313402e10f"
+license = "CC-BY-SA-4.0, https://github.com/hermitdave/FrequencyWords (from OpenSubtitles 2018)"
+file = "pl_50k.txt"

@@ -1,0 +1,18 @@
+# pl-PL: installed, not built in. Its dictionary is sjp.pl's, which its README says is "licensed
+# under GPL 2, LGPL 2.1, MPL (Mozilla Public License) 1.1, Apache 2.0 and Creative Commons
+# Attribution 4.0 International", so orthra does not carry it: `install.toml` says where it is
+# fetched from and what it must hash to.
+tag = "pl-PL"
+script = "Latn"
+# Compiled when it is installed: sjp.pl's stems and suffixes expanded to the forms they make, an
+# FST of 2.7 MB, and corrections within two edits of a word (`orthra-dict`'s `compiled`). A check
+# that reads it peaks at 18 MB where en-US alone peaks at 12, and 24 once it has asked for
+# corrections and read the frequencies (2026-11-29, `orthra check --isolated`).
+dictionary = { compiled = "pl_PL" }
+# Word forms by how often they are written, most often first: the order corrections are offered in.
+frequency = "pl_50k.txt"
+# Polish has no apostrophe inside a word, and the dictionary has no hyphenated entry and sets no
+# WORDCHARS: `biało-czerwony` is two words, each checked alone. So there is no `word-internal` and
+# nothing to `normalize`.
+# A comment line that starts with one of these and a colon names people, not prose.
+name-labels = ["autor", "autorzy"]

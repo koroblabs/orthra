@@ -76,6 +76,27 @@ ua-gec-orthra:
     cargo build --release -p orthra-cli
     python3 -I tools/ua-gec.py orthra
 
+[doc("An installed pack's smoke test (CLAUDE.md §8.1), on corpora/packs/<tag>.txt: every word of its first line accepted, every word of its second refused. Installs the pack into .cache/xdg first; its dictionary is not in the repository, so this is no cargo test.")]
+pack-smoke tag:
+    #!/usr/bin/env bash
+    set -u
+    cargo build --release -p orthra-cli || exit 1
+    export XDG_DATA_HOME="$PWD/.cache/xdg"
+    orthra=./target/release/orthra
+    file=corpora/packs/{{tag}}.txt
+    if ! "$orthra" pack list | rg "^{{tag}}\s+\S+\s+installed" > /dev/null; then
+        "$orthra" pack install {{tag}} || exit 1
+    fi
+    out=$("$orthra" check --isolated --lang {{tag}} --suggest 3 "$file" 2>&1)
+    printf '%s\n' "$out"
+    good=$(printf '%s\n' "$out" | rg -c "^$file:1:")
+    bad=$(printf '%s\n' "$out" | rg -c "^$file:2:")
+    want=$(sed -n 2p "$file" | wc -w)
+    if [ "${good:-0}" -ne 0 ] || [ "${bad:-0}" -ne "$want" ]; then
+        echo "pack-smoke {{tag}}: ${good:-0} of the first line's words refused, ${bad:-0} of the second line's $want"
+        exit 1
+    fi
+
 [doc("Score orthra on the typo sample. Builds the release binary first.")]
 typo-orthra:
     cargo build --release -p orthra-cli
