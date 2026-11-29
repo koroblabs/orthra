@@ -67,12 +67,13 @@ impl NameLabels {
     /// colon, or a line word, or that is a few words and an email. The walk reads the text between
     /// words once, so it costs nothing per word beyond a look at that gap, and a line is read only
     /// from its first word.
+    /// Which words it dropped, by their place before: empty when it dropped none.
     pub(crate) fn drop_named_lines(
         &self,
         text: &str,
         words: &mut Vec<Word>,
         places: &mut Vec<SpanKind>,
-    ) {
+    ) -> Vec<bool> {
         // Empty until a word is dropped, which most documents never do.
         let mut dropped: Vec<bool> = Vec::new();
         let mut previous_end = 0;
@@ -116,12 +117,13 @@ impl NameLabels {
             }
         }
         if dropped.is_empty() {
-            return;
+            return dropped;
         }
         let mut flags = dropped.iter();
         words.retain(|_| !flags.next().is_some_and(|dropped| *dropped));
         let mut flags = dropped.iter();
         places.retain(|_| !flags.next().is_some_and(|dropped| *dropped));
+        dropped
     }
 
     /// Whether `word` is the first word of a label, ignoring case.

@@ -275,6 +275,40 @@ fn go_through_every_dimension() {
     );
 }
 
+/// A page of plain text is one span: an edit inside it segments again only the lines it touches,
+/// and moves the words after them (`kept.rs`).
+#[test]
+fn a_page_of_plain_text_edited_inside_its_one_span() {
+    check(
+        r#"
+        //- /notes/journal.txt
+        Monday: we recieved the parts and seperated them.
+        Tuesday: nothing occured, so the `qzxRender()` code waited.
+        Wednesday: the team adressed the backlog,
+        and wrote teh report before lunch.
+        Thursday: definately done.
+        "#,
+        &[
+            ("nothing occured", "nothing much occured\nat all"),
+            ("adressed", "addressed"),
+            ("lunch.", "lunch, then\nseperated again."),
+        ],
+        expect![[r#"
+            > Monday: we recieved the parts and seperated them.
+                         ^^^^^^^^ known-typo -> received
+                                                ^^^^^^^^^ known-typo -> separated
+            > Tuesday: nothing occured, so the `qzxRender()` code waited.
+                               ^^^^^^^ known-typo -> occurred
+            > Wednesday: the team adressed the backlog,
+                                  ^^^^^^^^ known-typo -> addressed
+            > and wrote teh report before lunch.
+                        ^^^ known-typo -> the
+            > Thursday: definately done.
+                        ^^^^^^^^^^ known-typo -> definitely
+        "#]],
+    );
+}
+
 #[test]
 fn html_through_every_dimension() {
     check_engines(

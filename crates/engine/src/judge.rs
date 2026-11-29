@@ -201,6 +201,11 @@ impl Directives {
         directives
     }
 
+    /// Whether the file has none.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.words.is_empty() && self.lines.is_empty()
+    }
+
     /// Whether `range` is inside a directive, or the line after an `ignore-next-line`.
     fn covers(&self, range: TextRange) -> bool {
         self.lines

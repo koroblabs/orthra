@@ -38,6 +38,7 @@ mod passage;
 #[cfg(test)]
 mod tests;
 mod tool_output;
+mod verdicts;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EngineError(pub String);
@@ -70,6 +71,9 @@ pub struct Engine {
     words: FxHashSet<Box<str>>,
     /// The languages enabled whose packs are to be installed: see [`Engine::with_installed`].
     missing: Vec<String>,
+    /// Renewed whenever what this engine accepts changes: an open document's kept verdicts are
+    /// taken only from a check under the same stamp (`verdicts.rs`).
+    stamp: u64,
 }
 
 impl Engine {
@@ -95,12 +99,14 @@ impl Engine {
     /// The same engine, reading each language that has lexical rules with the lexer, its rules
     /// measured or not (`Hosts::lexical`): `--engine lex`.
     pub fn read_by_lexer(&mut self) {
+        self.stamp = verdicts::fresh_stamp();
         self.hosts = Arc::new(Hosts::lexical());
     }
 
     /// The same engine, reading each language that has a grammar with tree-sitter
     /// (`Hosts::tree_sitter`): the engine the lexer is measured against, `--engine tree-sitter`.
     pub fn read_by_tree_sitter(&mut self) {
+        self.stamp = verdicts::fresh_stamp();
         self.hosts = Arc::new(Hosts::tree_sitter());
     }
 
@@ -150,12 +156,14 @@ impl Engine {
             declared: Arc::default(),
             words: FxHashSet::default(),
             missing: Vec::new(),
+            stamp: verdicts::fresh_stamp(),
         }
     }
 
     /// The words files' words, in place of any given before: a words file that changed is read
     /// again whole. They are checked before the verdict cache, so nothing cached goes stale.
     pub fn set_words<'w>(&mut self, words: impl IntoIterator<Item = &'w str>) {
+        self.stamp = verdicts::fresh_stamp();
         let packs = &self.packs;
         self.words = words
             .into_iter()
@@ -264,6 +272,7 @@ impl Engine {
             host_words: Arc::clone(&self.host_words),
             words: self.words.clone(),
             missing: self.missing.clone(),
+            stamp: verdicts::fresh_stamp(),
         }
     }
 
@@ -301,28 +310,26 @@ impl Engine {
         if tool_output::says_generated(text) {
             return Vec::new();
         }
-        let Some((host, words, places)) = self.words(language_id, text, parsed) else {
-            return Vec::new();
+        let (host, words, places, kept) = match parsed {
+            Some(parsed) => {
+                let Some((host, words, places, origins)) =
+                    self.words_kept(language_id, text, parsed)
+                else {
+                    return Vec::new();
+                };
+                (host, words, places, Some((parsed, origins)))
+            }
+            None => {
+                let Some((host, words, places)) = self.words(language_id, text) else {
+                    return Vec::new();
+                };
+                (host, words, places, None)
+            }
         };
         let local = judge::local_declarations(text, &words, &places);
         let directives = Directives::read(text, &self.packs);
-        let judge = Judge {
-            packs: &self.packs,
-            words_files: &self.words,
-            directives: &directives,
-            host_words: self.host_words.get(host),
-            local: &local,
-            declared: &self.declared,
-        };
-        let lexicon = &mut self.lexicon;
-        let (verdicts, listed): (Vec<Verdict>, Vec<bool>) = words
-            .iter()
-            .zip(&places)
-            .map(|(word, place)| {
-                let (verdict, why) = judge.verdict(lexicon, text, word, *place);
-                (verdict, why.is_listed())
-            })
-            .unzip();
+        let (verdicts, listed) =
+            self.verdicts(text, host, &words, &places, local, &directives, kept);
         let packs = &self.packs;
 
         let facts = DocFacts {
@@ -349,6 +356,7 @@ impl Engine {
     /// words in every other document. Call it for every file of the project before checking, and
     /// again when a file changes.
     pub fn learn(&mut self, language_id: &str, text: &str) {
+        self.stamp = verdicts::fresh_stamp();
         let mut declared = Declared(std::mem::take(Arc::make_mut(&mut self.declared)));
         self.declarations(language_id, text, &mut declared);
         *Arc::make_mut(&mut self.declared) = declared.0;
@@ -358,7 +366,7 @@ impl Engine {
     /// shared engine, so that a project's files can be read on several threads at once and what
     /// each declares handed to [`Engine::declare`] after.
     pub fn declarations(&self, language_id: &str, text: &str, into: &mut Declared) {
-        let Some((_, words, places)) = self.words(language_id, text, None) else {
+        let Some((_, words, places)) = self.words(language_id, text) else {
             return;
         };
         for (word, place) in words.iter().zip(&places) {
@@ -380,6 +388,7 @@ impl Engine {
 
     /// Learns what [`Engine::declarations`] read.
     pub fn declare(&mut self, declared: Declared) {
+        self.stamp = verdicts::fresh_stamp();
         let into = Arc::make_mut(&mut self.declared);
         if into.is_empty() {
             *into = declared.0;
@@ -391,6 +400,7 @@ impl Engine {
     /// Declares a name from the project's manifest: its package or a dependency. `tower-lsp-server`
     /// declares `tower`, `lsp` and `server`; `phrost` declares `phrost`.
     pub fn declare_name(&mut self, name: &str) {
+        self.stamp = verdicts::fresh_stamp();
         for part in name
             .split(|c: char| !c.is_alphanumeric())
             .filter(|part| part.chars().count() >= 3)
@@ -404,7 +414,6 @@ impl Engine {
         &self,
         language_id: &str,
         text: &str,
-        parsed: Option<&mut Parsed>,
     ) -> Option<(&'static str, Vec<Word>, Vec<SpanKind>)> {
         let host = self.hosts.for_language(language_id)?;
         if tool_output::written_by_a_tool(text) {
@@ -416,13 +425,6 @@ impl Engine {
             backslash_escapes: host.conventions().backslash_escapes,
             doubled_escapes: host.conventions().doubled_escapes,
         };
-        if let Some(parsed) = parsed {
-            host.spans_reusing(text, &mut parsed.host, &mut spans);
-            let (mut words, mut places) = parsed.words(text, &spans, host.id(), &rules);
-            self.name_labels
-                .drop_named_lines(text, &mut words, &mut places);
-            return Some((host.id(), words, places));
-        }
         host.spans(text, &mut spans);
         let mut words: Vec<Word> = Vec::new();
         orthra_segment::words(
@@ -443,6 +445,45 @@ impl Engine {
         self.name_labels
             .drop_named_lines(text, &mut words, &mut places);
         Some((host.id(), words, places))
+    }
+
+    /// [`Engine::words`] of an open document, through what its last check kept: its parse and its
+    /// words, told of every edit since. With each word, where it came from (`verdicts.rs`).
+    fn words_kept(
+        &self,
+        language_id: &str,
+        text: &str,
+        parsed: &mut Parsed,
+    ) -> Option<(&'static str, Vec<Word>, Vec<SpanKind>, verdicts::Origins)> {
+        let host = self.hosts.for_language(language_id)?;
+        if tool_output::written_by_a_tool(text) {
+            return None;
+        }
+        let rules = Rules {
+            word_internal: &self.word_internal,
+            backslash_escapes: host.conventions().backslash_escapes,
+            doubled_escapes: host.conventions().doubled_escapes,
+        };
+        let mut spans = Vec::new();
+        host.spans_reusing(text, &mut parsed.host, &mut spans);
+        let (mut words, mut places, mut old) = parsed.words(text, &spans, host.id(), &rules);
+        let kept = words.len();
+        let mut new: Vec<u32> = (0..u32::try_from(kept).unwrap_or(u32::MAX)).collect();
+        let dropped = self
+            .name_labels
+            .drop_named_lines(text, &mut words, &mut places);
+        if !dropped.is_empty() {
+            let mut flags = dropped.iter();
+            old.retain(|_| !flags.next().is_some_and(|dropped| *dropped));
+            let mut flags = dropped.iter();
+            new.retain(|_| !flags.next().is_some_and(|dropped| *dropped));
+        }
+        Some((
+            host.id(),
+            words,
+            places,
+            verdicts::Origins { old, new, kept },
+        ))
     }
 
     /// Everything the engine decided about the word at `at` in the file at `path`, for `orthra
@@ -467,7 +508,7 @@ impl Engine {
             return Some(explanation);
         }
         // The words as a check reads them, so that the verdict below is the check's.
-        let (_, words, places) = self.words(language_id, text, None)?;
+        let (_, words, places) = self.words(language_id, text)?;
         let Some(i) = words
             .iter()
             .position(|word| word.range.contains_inclusive(at))
@@ -539,6 +580,7 @@ impl Engine {
 
     /// Forgets every verdict, as a change to config, word files or packs must.
     pub fn bump_epoch(&mut self) {
+        self.stamp = verdicts::fresh_stamp();
         self.lexicon.bump_epoch();
     }
 
