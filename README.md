@@ -75,7 +75,7 @@ Things that are never words are never checked:
 
 **Formats:**
 
-- **Prose:** plain text, Markdown, reStructuredText and Git commit messages.
+- **Prose:** plain text, Markdown, reStructuredText, LaTeX and Git commit messages.
 - **Code:** Rust, TypeScript and TSX, JavaScript and JSX, Python, Go, PHP, Java, Kotlin, Scala,
   Groovy, Swift, Objective-C, C, C++, C#, F#, Dart, Zig, Ruby, Lua, Elixir, Erlang, Haskell, OCaml,
   Elm, R, Julia, PowerShell, shell scripts and SQL.

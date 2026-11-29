@@ -18,11 +18,11 @@ Phases 0 to 3 are done, and 0.1.0 is the first release: `orthra serve` runs in Z
 (2026-11-29), and its dictionary-size setting is not built. Phases 4 and 5 are done in part: uk-UA
 is installed on first use and compiled to an FST, and the context tier, opt-in, reorders an asked
 word's corrections with a model in the process and rewrites a sentence through an endpoint on the
-machine. orthra checks words in 57 hosts: prose (plain text, Markdown, reStructuredText, commit
-messages), thirty programming languages, the web's (HTML, Twig, Blade, Vue, Svelte, CSS, SCSS,
-LESS), data and configuration (TOML, YAML, JSON, XML, Protocol Buffers, GraphQL, Nix, HCL, INI,
-properties) and builds (Make, CMake, Dockerfile), listed in the README, in the editor and from the
-command line (`orthra check`, `explain`, `perf`). Every number in §3 and in `docs/02-testing.md`
+machine. orthra checks words in 58 hosts: prose (plain text, Markdown, reStructuredText, LaTeX,
+commit messages), thirty programming languages, the web's (HTML, Twig, Blade, Vue, Svelte, CSS,
+SCSS, LESS), data and configuration (TOML, YAML, JSON, XML, Protocol Buffers, GraphQL, Nix, HCL,
+INI, properties) and builds (Make, CMake, Dockerfile), listed in the README, in the editor and from
+the command line (`orthra check`, `explain`, `perf`). Every number in §3 and in `docs/02-testing.md`
 level 9 is measured, with its date. On the zero corpus orthra is 16 to 23 times quieter than
 codebook on the same files, and `just zero` ratchets its counts so they only go down. What is still
 a target says so.
