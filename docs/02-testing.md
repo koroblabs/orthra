@@ -559,6 +559,12 @@ which is not. A planted rise fails it; a planted slack is lowered and written ba
   findings and hidden 5 of the 1 111 typos caught; asked where code joins words, they took 59 and
   hid none.
 
+  **0.2.1 as released fell by one typo in prose, which its notes missed** (found 2026-11-29). The
+  rule that reads a variable's name as a name, added after the figures above, takes
+  `console.$YOURCOPMANY.openshift.com`'s placeholder in an AsciiDoc page, and `$forground` in SCSS:
+  code 82.2 %, prose 80.4 → 80.2 % flagged, top-1 unchanged. Both are a variable's name, which the
+  rule means to leave alone; the release notes said recall did not fall, and for prose it did.
+
   phrost's pin then moved to its public `v0.1.0`, since the commit it named had been squashed out of
   phrost's history and no checkout could fetch it: at `v0.1.0`, 391 unknown words and 35 known
   typos, which `just zero` holds it to from here.
