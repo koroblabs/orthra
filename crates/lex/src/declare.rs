@@ -3,15 +3,17 @@
 //! hold, the names of a list up to its `;`, and a variable assigned to.
 
 use orthra_text::TextRange;
+use rustc_hash::FxHashMap;
 
 use crate::{
     Kind, Token,
-    rules::{Declare, Mark},
+    rules::{Declare, Mark, Word},
 };
 
 pub(crate) struct Declarer<'a> {
     rules: &'a Declare,
-    reserved: &'a [Box<str>],
+    /// What each word the rules name is to them.
+    words: &'a FxHashMap<Box<str>, Word>,
     /// After a keyword of `after`, waiting for the name it declares.
     pending: Pending,
     /// A pattern's name, declared unless what follows makes it a constructor: `let Some(x)`.
@@ -80,10 +82,10 @@ enum Last {
 }
 
 impl<'a> Declarer<'a> {
-    pub(crate) fn new(rules: &'a Declare, reserved: &'a [Box<str>]) -> Declarer<'a> {
+    pub(crate) fn new(rules: &'a Declare, words: &'a FxHashMap<Box<str>, Word>) -> Declarer<'a> {
         Declarer {
             rules,
-            reserved,
+            words,
             pending: Pending::None,
             held: None,
             pattern: false,
@@ -93,10 +95,6 @@ impl<'a> Declarer<'a> {
             lists: Vec::new(),
             last: Last::Nothing,
         }
-    }
-
-    fn is_reserved(&self, word: &str) -> bool {
-        self.reserved.iter().any(|reserved| &**reserved == word)
     }
 
     fn declare(range: TextRange, out: &mut Vec<Token>) {
@@ -117,7 +115,10 @@ impl<'a> Declarer<'a> {
         if let Some(held) = self.held.take() {
             Self::declare(held, out);
         }
-        let reserved = !variable && self.is_reserved(word);
+        // One lookup a word: most words are no keyword of any rule.
+        let known = if variable { None } else { self.words.get(word) };
+        let reserved = known.is_some_and(|known| known.reserved);
+        let skip = known.is_some_and(|known| known.skip);
         // A keyword after `::` or `->` is a name: `Foo::class`.
         let accessed = matches!(self.last, Last::Mark { access: true });
         self.last = Last::Word {
@@ -135,7 +136,7 @@ impl<'a> Declarer<'a> {
         }
         self.path = None;
         if self.pending == Pending::Name {
-            if !variable && self.rules.skip.iter().any(|skip| &**skip == word) {
+            if skip {
                 return;
             }
             self.pending = Pending::None;
@@ -160,7 +161,7 @@ impl<'a> Declarer<'a> {
                 Mark::Variables if variable => declared = true,
                 Mark::First if frame.first => {
                     // `|mut total|`: read past to the name.
-                    if !variable && self.rules.skip.iter().any(|skip| &**skip == word) {
+                    if skip {
                         continue;
                     }
                     frame.first = false;
@@ -189,33 +190,30 @@ impl<'a> Declarer<'a> {
         if variable || accessed {
             return;
         }
-        if self.rules.after.iter().any(|after| &**after == word) {
-            if self.rules.paths.iter().any(|path| &**path == word) {
+        let Some(known) = known else {
+            return;
+        };
+        if known.after {
+            if known.path {
                 self.path = Some(depth);
             } else {
                 self.pending = Pending::Name;
-                self.pattern = self.rules.patterns.iter().any(|pattern| &**pattern == word);
+                self.pattern = known.pattern;
             }
-        } else if self
-            .rules
-            .after
-            .iter()
-            .any(|after| after.strip_suffix('!') == Some(word))
-        {
+        } else if known.bang {
             self.pending = Pending::Bang;
             self.pattern = false;
         }
-        for (scope, rule) in self.rules.scopes.iter().enumerate() {
-            if &*rule.after == word {
-                self.waiting.push(Waiting {
-                    scope,
-                    depth,
-                    angle: 0,
-                });
-            }
+        for &scope in &known.scopes {
+            self.waiting.push(Waiting {
+                scope,
+                depth,
+                angle: 0,
+            });
         }
-        for list in &self.rules.lists {
-            if &*list.after == word {
+        for &index in &known.lists {
+            let list = &self.rules.lists[index];
+            {
                 self.lists.push(Frame {
                     mark: list.mark.clone(),
                     depth,

@@ -75,6 +75,8 @@ expect-test = "1.5.1"
 # Pinned with `=`, like every engine that decides what a file contains (`CLAUDE.md` §8.1).
 pulldown-cmark = { version = "=0.13.6", default-features = false }
 rustc-hash = "2"
+# Searching bytes for what ends a comment or a string, as ripgrep does: the lexer's inner loops.
+memchr = "2"
 # The SHA-256 an installed pack's archive is checked against, and the archive itself: only the
 # deflate reader, in pure Rust, and none of the formats no pack uses.
 sha2 = "0.11.1"

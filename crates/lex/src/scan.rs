@@ -2,12 +2,13 @@
 //! names it declares, and what is skipped, by its language's [`Rules`]. Code between them is read
 //! a word and a mark at a time, for the brackets and the declarations.
 
+use memchr::memmem;
 use orthra_text::{TextRange, TextSize};
 
 use crate::{
     Kind, Token,
     declare::Declarer,
-    rules::{Interpolation, Rules, StringRule},
+    rules::{Interpolation, Rules, Starts, StringRule},
 };
 
 pub(crate) struct Scanner<'a> {
@@ -38,7 +39,7 @@ impl<'a> Scanner<'a> {
             rules,
             at: 0,
             depth: 0,
-            declarer: Declarer::new(&rules.declare, &rules.reserved),
+            declarer: Declarer::new(&rules.declare, &rules.words),
             test: None,
             out,
         }
@@ -62,22 +63,36 @@ impl<'a> Scanner<'a> {
                 outside = false;
                 continue;
             }
-            if let Some(rule) = &self.rules.outside
-                && self.text[self.at..].starts_with(&*rule.close)
-            {
-                self.at += rule.close.len();
-                outside = true;
-                continue;
-            }
             let byte = self.bytes[self.at];
             if byte.is_ascii_whitespace() {
                 self.at += 1;
+                while self.bytes.get(self.at).is_some_and(u8::is_ascii_whitespace) {
+                    self.at += 1;
+                }
                 continue;
             }
-            if self.test_marker() || self.comment() || self.heredoc() || self.string() {
-                continue;
+            // Most bytes start nothing a rule reads, and are passed without asking one.
+            let starts = self.rules.first[usize::from(byte)];
+            if starts != 0 {
+                if starts & Starts::CLOSE != 0
+                    && let Some(rule) = &self.rules.outside
+                    && self.text[self.at..].starts_with(&*rule.close)
+                {
+                    self.at += rule.close.len();
+                    outside = true;
+                    continue;
+                }
+                if (starts & Starts::TEST != 0 && self.test_marker())
+                    || (starts & Starts::COMMENT != 0 && self.comment())
+                    || (starts & Starts::HEREDOC != 0 && self.heredoc())
+                    || (starts & Starts::STRING != 0 && self.string())
+                    || (starts & Starts::CHAR != 0 && self.character())
+                {
+                    continue;
+                }
             }
-            if self.character() {
+            if byte.is_ascii_alphabetic() || byte == b'_' {
+                self.word();
                 continue;
             }
             let c = self.char_at(self.at);
@@ -132,10 +147,22 @@ impl<'a> Scanner<'a> {
     }
 
     fn word_end(&self, from: usize) -> usize {
-        self.text[from..]
-            .char_indices()
-            .find(|(_, c)| !is_word(*c))
-            .map_or(self.bytes.len(), |(i, _)| from + i)
+        let mut at = from;
+        while let Some(&byte) = self.bytes.get(at) {
+            if byte < 0x80 {
+                if !(byte.is_ascii_alphanumeric() || byte == b'_') {
+                    return at;
+                }
+                at += 1;
+                continue;
+            }
+            let c = self.char_at(at);
+            if !is_word(c) {
+                return at;
+            }
+            at += c.len_utf8();
+        }
+        at
     }
 
     fn test_marker(&mut self) -> bool {
@@ -169,8 +196,7 @@ impl<'a> Scanner<'a> {
         let body = start + rule.open.len();
         let end = match &rule.close {
             None => {
-                let line = self.text[body..]
-                    .find('\n')
+                let line = memchr::memchr(b'\n', &self.bytes[body..])
                     .map_or(self.bytes.len(), |i| body + i);
                 rule.ends
                     .iter()
@@ -182,10 +208,10 @@ impl<'a> Scanner<'a> {
                 let mut depth = 1usize;
                 let mut at = body;
                 loop {
-                    let rest = &self.text[at..];
-                    let next_close = rest.find(&**close);
+                    let rest = &self.bytes[at..];
+                    let next_close = memmem::find(rest, close.as_bytes());
                     let next_open = if rule.nested {
-                        rest.find(&*rule.open)
+                        memmem::find(rest, rule.open.as_bytes())
                     } else {
                         None
                     };
@@ -214,70 +240,69 @@ impl<'a> Scanner<'a> {
 
     fn string(&mut self) -> bool {
         let rules = self.rules;
-        for rule in &rules.strings {
-            let prefixes = std::iter::once("").chain(rule.prefixes.iter().map(|p| &**p));
-            for prefix in prefixes {
-                let rest = &self.text[self.at..];
-                if !rest.starts_with(prefix) || !rest[prefix.len()..].starts_with(&*rule.open) {
-                    continue;
-                }
-                let worded = format!("{prefix}{}", rule.open).starts_with(is_word);
-                if worded && self.after_word(self.at) {
-                    continue;
-                }
-                let mut content = self.at + prefix.len() + rule.open.len();
-                let close = match rule.raw {
-                    Some((repeat, quote)) => {
-                        let hashes = self.text[content..]
-                            .chars()
-                            .take_while(|c| *c == repeat)
-                            .count();
-                        let after = content + hashes * repeat.len_utf8();
-                        if !self.text[after..].starts_with(quote) {
-                            continue;
-                        }
-                        content = after + quote.len_utf8();
-                        let mut close = quote.to_string();
-                        close.extend(std::iter::repeat_n(repeat, hashes));
-                        Close::Raw(close)
-                    }
-                    None => Close::Text(rule.close.clone()),
-                };
-                let start = self.at;
-                self.declarer.value(self.out);
-                self.at = self.content(rule, content, close);
-                if rule.skip {
-                    self.out.retain(|token| {
-                        !(token.kind == Kind::String && token.range.start() >= to_size(start))
-                    });
-                    self.push(start, self.at, Kind::Skip);
-                }
-                return true;
+        for (opener, index, _) in &rules.openers {
+            if !self.bytes[self.at..].starts_with(opener.as_bytes()) {
+                continue;
             }
+            // A prefix or a raw string's `r` opens one only at the start of a word.
+            if opener.starts_with(is_word) && self.after_word(self.at) {
+                continue;
+            }
+            let rule = &rules.strings[*index];
+            let mut content = self.at + opener.len();
+            let raw_close;
+            let close: &str = match rule.raw {
+                Some((repeat, quote)) => {
+                    let hashes = self.text[content..]
+                        .chars()
+                        .take_while(|c| *c == repeat)
+                        .count();
+                    let after = content + hashes * repeat.len_utf8();
+                    if !self.text[after..].starts_with(quote) {
+                        continue;
+                    }
+                    content = after + quote.len_utf8();
+                    let mut close = quote.to_string();
+                    close.extend(std::iter::repeat_n(repeat, hashes));
+                    raw_close = close;
+                    &raw_close
+                }
+                None => &rule.close,
+            };
+            let start = self.at;
+            self.declarer.value(self.out);
+            self.at = self.content(rule, content, close);
+            if rule.skip {
+                self.out.retain(|token| {
+                    !(token.kind == Kind::String && token.range.start() >= to_size(start))
+                });
+                self.push(start, self.at, Kind::Skip);
+            }
+            return true;
         }
         false
     }
 
     /// The text of a string from `from` to its `close`, cut around escapes and interpolations;
-    /// where it ends, after the close.
-    fn content(&mut self, rule: &StringRule, from: usize, close: Close) -> usize {
-        let raw = matches!(close, Close::Raw(_));
+    /// where it ends, after the close. Only the bytes that can start one of those are looked at:
+    /// the rest is passed by `memchr`.
+    fn content(&mut self, rule: &StringRule, from: usize, close: &str) -> usize {
+        let raw = rule.raw.is_some();
         let mut piece = from;
         let mut at = from;
         while at < self.bytes.len() {
-            let rest = &self.text[at..];
-            let closing = match &close {
-                Close::Raw(text) => text.as_str(),
-                Close::Text(text) => &**text,
+            let Some(next) = self.next_stop(at, &rule.stops) else {
+                break;
             };
-            if rest.starts_with(closing) {
+            at = next;
+            if self.bytes[at..].starts_with(close.as_bytes()) {
                 self.push(piece, at, Kind::String);
-                return at + closing.len();
+                return at + close.len();
             }
             let c = self.char_at(at);
             if !raw && Some(c) == rule.escape {
                 if !self.is_escape(at, &rule.escapes) {
-                    // A backslash and what follows, as written: `'\d+'` in PHP.
+                    // A backslash and what follows, as written: `'\\d+'` in PHP.
                     at += c.len_utf8();
                     continue;
                 }
@@ -296,6 +321,19 @@ impl<'a> Scanner<'a> {
         }
         self.push(piece, self.bytes.len(), Kind::String);
         self.bytes.len()
+    }
+
+    /// The next of `stops` at or after `at`.
+    fn next_stop(&self, at: usize, stops: &[u8]) -> Option<usize> {
+        let rest = &self.bytes[at..];
+        let found = match *stops {
+            [] => None,
+            [a] => memchr::memchr(a, rest),
+            [a, b] => memchr::memchr2(a, b, rest),
+            [a, b, c] => memchr::memchr3(a, b, c, rest),
+            _ => rest.iter().position(|byte| stops.contains(byte)),
+        };
+        found.map(|i| at + i)
     }
 
     /// Whether the escape character at `at` makes an escape: what follows it is one of `escapes`,
@@ -480,6 +518,7 @@ impl<'a> Scanner<'a> {
                 prefixes: Vec::new(),
                 interpolate: rule.interpolate.clone(),
                 skip: false,
+                stops: Vec::new(),
             };
             self.content_until(&string, body, body_end);
         }
@@ -564,7 +603,12 @@ impl<'a> Scanner<'a> {
         }
         let word = &self.text[start..end];
         let rules = self.rules;
-        if let Some(rule) = rules.skips.iter().find(|rule| &*rule.word == word) {
+        if let Some(rule) = rules
+            .words
+            .get(word)
+            .and_then(|known| known.skip_rule)
+            .map(|index| &rules.skips[index])
+        {
             let mut at = end;
             at += self.text[at..]
                 .chars()
@@ -675,11 +719,6 @@ impl<'a> Scanner<'a> {
             }
         }
     }
-}
-
-enum Close {
-    Text(Box<str>),
-    Raw(String),
 }
 
 /// What runs together into one mark: `::`, `->`, `=>`, `==`.

@@ -183,12 +183,15 @@ rules:
   macro's arguments, which tree-sitter does not parse. 297 of composer's 309 PHP files do; the rest
   declare a variable assigned by reference, `$row = &$rows[0]`, which tree-sitter calls another
   expression.
-- **Faster cold:** a check per 2 000 lines on the VM went from 17.0 to 5.5–5.9 ms on composer, 13.9
-  to 5.0–5.2 on ripgrep, 11.1 to 4.6 on phrost and 5.9 to 3.0 on helix, every one inside its 10. RSS
-  is 1.5 to 2.3 MB less.
-- **Slower keystrokes, for now:** it reads a document whole on each, where tree-sitter reparses what
-  changed: keystroke p95 on ripgrep from 1.6 to 2.4–2.6 ms, over its 2. Lexing again from a restart
-  point before the edit, as editors' highlighters do, comes before it reads by default.
+- **Faster, cold and on a keystroke:** it reads 112 MB/s of helix's Rust and 147 MB/s of composer's
+  PHP, by a table of what each first byte may start (a letter or a space asks no rule), its strings'
+  openers made once, one lookup a word for what the rules make of it, and `memchr` to the end of a
+  comment or to the next byte a string can stop at. Before those, 19 and 22 MB/s. A check per 2 000
+  lines on the VM went from 16.8 to 3.6–3.7 ms on composer, 13.8 to 3.1–3.2 on ripgrep, 11.2 to 3.05
+  on phrost and 5.9 to 2.25 on helix; a keystroke's p95, reading the document whole, from 0.91 to
+  0.58 ms, 1.56 to 1.05, 1.07 to 0.58 and 1.19 to 0.73, below tree-sitter's reparse of what changed;
+  RSS 1.5 to 1.8 MB less. A restart point before an edit would cut a keystroke in a large file
+  further.
 - **Languages inside languages are the next part of its design:** a region another language's rules
   read, PHP's HTML, a page's `<script>` and `<style>`, which neither engine reads today.
 

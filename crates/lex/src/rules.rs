@@ -74,6 +74,7 @@
 //! marker = "#[test]"                     # the item after it, to the end of its `{...}`, is test code
 //! ```
 
+use rustc_hash::FxHashMap;
 use toml::{Table, Value};
 
 /// A language's rules, ready to scan with.
@@ -91,6 +92,46 @@ pub struct Rules {
     pub(crate) declare: Declare,
     pub(crate) skips: Vec<SkipRule>,
     pub(crate) tests: Vec<Box<str>>,
+    /// What may start at each first byte ([`Starts`]): a byte that starts nothing, a letter or a
+    /// space, is passed without asking any rule.
+    pub(crate) first: Vec<u8>,
+    /// Each string's openers with its prefixes, `b"` and `br#"`, longest first: the opener, the
+    /// rule, and the prefix's length.
+    pub(crate) openers: Vec<(Box<str>, usize, usize)>,
+    /// What each word the rules name is to them, looked up once a word.
+    pub(crate) words: FxHashMap<Box<str>, Word>,
+}
+
+/// The bits of [`Rules::first`].
+pub(crate) struct Starts;
+
+impl Starts {
+    pub(crate) const COMMENT: u8 = 1;
+    pub(crate) const STRING: u8 = 2;
+    pub(crate) const HEREDOC: u8 = 4;
+    pub(crate) const CHAR: u8 = 8;
+    pub(crate) const TEST: u8 = 16;
+    pub(crate) const CLOSE: u8 = 32;
+}
+
+/// What a word is to a language's rules.
+#[derive(Debug, Default, Clone)]
+pub(crate) struct Word {
+    pub(crate) reserved: bool,
+    /// Read past between a keyword and its name: `mut`.
+    pub(crate) skip: bool,
+    /// The next name is declared.
+    pub(crate) after: bool,
+    /// Every part of the name that follows is declared.
+    pub(crate) path: bool,
+    /// The name after it is a pattern's.
+    pub(crate) pattern: bool,
+    /// A keyword written with a `!` after it: `macro_rules!`.
+    pub(crate) bang: bool,
+    pub(crate) scopes: Vec<usize>,
+    pub(crate) lists: Vec<usize>,
+    /// The skip rule it starts.
+    pub(crate) skip_rule: Option<usize>,
 }
 
 #[derive(Debug)]
@@ -121,6 +162,33 @@ pub(crate) struct StringRule {
     pub(crate) prefixes: Vec<Box<str>>,
     pub(crate) interpolate: Vec<Interpolation>,
     pub(crate) skip: bool,
+    /// The bytes its content is searched for: what starts its close, its escape and its
+    /// interpolations.
+    pub(crate) stops: Vec<u8>,
+}
+
+impl StringRule {
+    /// The bytes [`StringRule::stops`] holds, for these parts.
+    pub(crate) fn stops_of(
+        close: &str,
+        escape: Option<char>,
+        interpolate: &[Interpolation],
+    ) -> Vec<u8> {
+        let mut stops: Vec<u8> = close.bytes().take(1).collect();
+        let mut first = |text: &str| stops.extend(text.bytes().take(1));
+        if let Some(escape) = escape {
+            first(escape.encode_utf8(&mut [0; 4]));
+        }
+        for interpolation in interpolate {
+            match interpolation {
+                Interpolation::Variable(sign) => first(sign.encode_utf8(&mut [0; 4])),
+                Interpolation::Block(open) => first(open),
+            }
+        }
+        stops.sort_unstable();
+        stops.dedup();
+        stops
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -241,16 +309,24 @@ impl Rules {
                 )),
                 None => None,
             };
+            let close =
+                text_of(string.get("close"), "string.close")?.unwrap_or_else(|| open.clone());
+            let escape = char_of(string.get("escape"), "string.escape")?;
+            let interpolate = interpolations(string.get("interpolate"))?;
+            let stops = match raw {
+                Some((_, quote)) => StringRule::stops_of(quote.encode_utf8(&mut [0; 4]), None, &[]),
+                None => StringRule::stops_of(&close, escape, &interpolate),
+            };
             rules.strings.push(StringRule {
-                close: text_of(string.get("close"), "string.close")?
-                    .unwrap_or_else(|| open.clone()),
+                close,
                 open,
                 raw,
-                escape: char_of(string.get("escape"), "string.escape")?,
+                escape,
                 escapes: text_of(string.get("escapes"), "string.escapes")?.unwrap_or_default(),
                 prefixes: strings(string.get("prefixes"), "string.prefixes")?,
-                interpolate: interpolations(string.get("interpolate"))?,
+                interpolate,
                 skip: flag(string.get("skip"), "string.skip")?,
+                stops,
             });
         }
         rules
@@ -323,7 +399,88 @@ impl Rules {
                 .tests
                 .push(text_of(test.get("marker"), "test.marker")?.ok_or("a test has no `marker`")?);
         }
+        rules.index();
         Ok(rules)
+    }
+
+    /// What the scanner looks up instead of asking every rule: the first bytes, the openers and
+    /// the words.
+    fn index(&mut self) {
+        let mut first = vec![0u8; 256];
+        let mut mark = |text: &str, bit: u8| {
+            if let Some(byte) = text.bytes().next() {
+                first[usize::from(byte)] |= bit;
+            }
+        };
+        for rule in &self.comments {
+            mark(&rule.open, Starts::COMMENT);
+        }
+        let mut openers = Vec::new();
+        for (index, rule) in self.strings.iter().enumerate() {
+            for prefix in std::iter::once("").chain(rule.prefixes.iter().map(|p| &**p)) {
+                openers.push((
+                    format!("{prefix}{}", rule.open).into_boxed_str(),
+                    index,
+                    prefix.len(),
+                ));
+            }
+        }
+        openers.sort_by_key(|(opener, _, _)| std::cmp::Reverse(opener.len()));
+        for (opener, _, _) in &openers {
+            mark(opener, Starts::STRING);
+        }
+        for rule in &self.heredocs {
+            mark(&rule.open, Starts::HEREDOC);
+        }
+        for rule in &self.chars {
+            mark(rule.quote.encode_utf8(&mut [0; 4]), Starts::CHAR);
+        }
+        for marker in &self.tests {
+            mark(marker, Starts::TEST);
+        }
+        if let Some(outside) = &self.outside {
+            mark(&outside.close, Starts::CLOSE);
+        }
+        let mut words: FxHashMap<Box<str>, Word> = FxHashMap::default();
+        let declare = &self.declare;
+        for word in &self.reserved {
+            words.entry(word.clone()).or_default().reserved = true;
+        }
+        for word in &declare.skip {
+            words.entry(word.clone()).or_default().skip = true;
+        }
+        for word in &declare.after {
+            match word.strip_suffix('!') {
+                Some(bare) => words.entry(bare.into()).or_default().bang = true,
+                None => words.entry(word.clone()).or_default().after = true,
+            }
+        }
+        for word in &declare.paths {
+            words.entry(word.clone()).or_default().path = true;
+        }
+        for word in &declare.patterns {
+            words.entry(word.clone()).or_default().pattern = true;
+        }
+        for (index, scope) in declare.scopes.iter().enumerate() {
+            words
+                .entry(scope.after.clone())
+                .or_default()
+                .scopes
+                .push(index);
+        }
+        for (index, list) in declare.lists.iter().enumerate() {
+            words
+                .entry(list.after.clone())
+                .or_default()
+                .lists
+                .push(index);
+        }
+        for (index, skip) in self.skips.iter().enumerate() {
+            words.entry(skip.word.clone()).or_default().skip_rule = Some(index);
+        }
+        self.first = first;
+        self.openers = openers;
+        self.words = words;
     }
 }
 
