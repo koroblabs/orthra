@@ -124,6 +124,8 @@ Everything is optional.
     `cSpell.words` in `.vscode/settings.json`.
 - **One file:** a comment `orthra: ignore word another` makes those words fine in that file.
 - **One line:** a comment `orthra: ignore-next-line` above a line makes every word of it fine.
+- **cspell's comments** count the same: `cspell:ignore` and `cspell:words` (and `spell-checker:`),
+  `cspell:disable-next-line`, `cspell:disable-line`, and `cspell:disable` up to `cspell:enable`.
 - **Code actions** on a finding: change it, or change every same finding in the file at once; add
   the word to the project's words or yours; ignore it in the file, or ignore its line.
 - **Every exact fix at once:** a known typo's only correction, and a word in one script, applied

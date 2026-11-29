@@ -232,7 +232,10 @@ Nothing in this phase checks a word. It builds everything that will judge the wo
   `dictionaryDefinitions` names and `dictionaries` turns on, and `cSpell.words` and
   `cSpell.ignoreWords` from `.vscode/settings.json`, are its words, so a project moving from cspell
   or VS Code's Code Spell Checker keeps what it taught it. A server watches them. cspell's YAML and
-  JavaScript configurations are not read: one more parser before anyone has asked for it.
+  JavaScript configurations are not read: one more parser before anyone has asked for it. Its
+  comments are read as orthra's (`judge.rs`): `cspell:ignore` and `cspell:words` list a file's
+  words, `cspell:disable-next-line` and `cspell:disable-line` ignore a line, and `cspell:disable`
+  everything up to `cspell:enable`.
 
 **Exit:**
 

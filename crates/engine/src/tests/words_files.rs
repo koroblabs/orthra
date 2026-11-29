@@ -148,3 +148,38 @@ fn a_listed_word_matches_either_apostrophe() {
     "#]]
     .assert_eq(&Annotation::render(text, &annotations));
 }
+
+/// cspell's directives, for a project that moved from it: `cspell:ignore` and `cspell:words` list
+/// words for the whole file, ignoring case and a space after the colon; `cspell:disable-next-line`
+/// and `cspell:disable-line` ignore a line; `cspell:disable` ignores up to `cspell:enable`. The
+/// directive's own line is no prose.
+#[test]
+fn cspell_s_directives_are_read_as_orthra_s() {
+    let text = "// cspell:ignore qzxv\n// cSpell: words Qzxva\n// Teh qzxv qzxva qzxvb.\n\
+// cspell:disable-next-line\n// Teh qzxvc.\n// Teh qzxvd. // spell-checker:disable-line\n\
+// cspell:disable\n// Teh qzxve.\n// cspell:enable\n// Teh qzxvf.\nfn f() {}\n";
+    let mut engine = Engine::with_packs(packs());
+    let annotations: Vec<Annotation> = engine
+        .check("rust", text)
+        .iter()
+        .map(|finding| Annotation::new(finding.range, finding.code.0))
+        .collect();
+    expect![[r#"
+        > // cspell:ignore qzxv
+        > // cSpell: words Qzxva
+        > // Teh qzxv qzxva qzxvb.
+             ^^^ known-typo
+                            ^^^^^ unknown-word
+        > // cspell:disable-next-line
+        > // Teh qzxvc.
+        > // Teh qzxvd. // spell-checker:disable-line
+        > // cspell:disable
+        > // Teh qzxve.
+        > // cspell:enable
+        > // Teh qzxvf.
+             ^^^ known-typo
+                 ^^^^^ unknown-word
+        > fn f() {}
+    "#]]
+    .assert_eq(&Annotation::render(text, &annotations));
+}

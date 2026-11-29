@@ -169,9 +169,14 @@ pub(crate) fn listed_form(packs: &Packs, word: &str) -> Box<str> {
         .into_boxed_str()
 }
 
+/// cspell's markers, as Code Spell Checker writes them in a comment, matched ignoring case and a
+/// space allowed after the colon: `cSpell: ignore`.
+const CSPELL: &[&str] = &["cspell:", "spell-checker:", "spellchecker:"];
+
 impl Directives {
     pub(crate) fn read(text: &str, packs: &Packs) -> Directives {
         let mut directives = Directives::default();
+        directives.read_cspell(text, packs);
         // Most files have none, and are read past with one search.
         for (at, _) in text.match_indices(IGNORE_DIRECTIVE) {
             let rest = &text[at + IGNORE_DIRECTIVE.len()..];
@@ -201,6 +206,64 @@ impl Directives {
         directives
     }
 
+    /// What cspell's directives say, for a project that moved from it: `cspell:ignore` and
+    /// `cspell:words` list words, `cspell:disable-next-line` and `cspell:disable-line` ignore a
+    /// line, and `cspell:disable` ignores everything up to the next `cspell:enable`. Most files
+    /// have none, and are read past with one search for what every marker holds.
+    fn read_cspell(&mut self, text: &str, packs: &Packs) {
+        let mut disabled: Option<usize> = None;
+        for (found, _) in text.match_indices("pell") {
+            let Some((at, rest)) = CSPELL.iter().find_map(|marker| {
+                // `pell` is the third byte of `spell`, so the marker starts before it.
+                let start = found.checked_sub(marker.find("pell")?)?;
+                let candidate = text.get(start..start + marker.len())?;
+                candidate
+                    .eq_ignore_ascii_case(marker)
+                    .then(|| (start, text[start + marker.len()..].trim_start_matches(' ')))
+            }) else {
+                continue;
+            };
+            let line_end = rest
+                .find('\n')
+                .map_or(text.len(), |i| text.len() - rest.len() + i);
+            let line = &text[text.len() - rest.len()..line_end];
+            let span = span_of;
+            let word = line.split_whitespace().next().unwrap_or_default();
+            let lower = word.to_ascii_lowercase();
+            self.lines.extend(span(at, line_end));
+            match lower.as_str() {
+                "ignore" | "words" | "ignorewords" => self.words.extend(
+                    line[word.len()..]
+                        .split(|c: char| c.is_whitespace() || c == ',')
+                        .map(|word| word.trim_matches(|c: char| !c.is_alphanumeric()))
+                        .filter(|word| word.chars().any(char::is_alphabetic))
+                        .map(|word| listed_form(packs, word)),
+                ),
+                "disable-next-line" => {
+                    let next = (line_end + 1).min(text.len());
+                    let next_end = text[next..].find('\n').map_or(text.len(), |i| next + i);
+                    self.lines.extend(span(next, next_end));
+                }
+                "disable-line" => {
+                    let start = text[..at].rfind('\n').map_or(0, |i| i + 1);
+                    self.lines.extend(span(start, line_end));
+                }
+                "disable" => {
+                    disabled.get_or_insert(at);
+                }
+                "enable" => {
+                    if let Some(from) = disabled.take() {
+                        self.lines.extend(span(from, line_end));
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let Some(from) = disabled {
+            self.lines.extend(span_of(from, text.len()));
+        }
+    }
+
     /// Whether the file has none.
     pub(crate) fn is_empty(&self) -> bool {
         self.words.is_empty() && self.lines.is_empty()
@@ -212,6 +275,10 @@ impl Directives {
             .iter()
             .any(|(start, end)| *start <= range.start() && range.end() <= *end)
     }
+}
+
+fn span_of(from: usize, to: usize) -> Option<(TextSize, TextSize)> {
+    Some((TextSize::try_from(from).ok()?, TextSize::try_from(to).ok()?))
 }
 
 /// A word as a pack reads it: `didn\'t`, segmented from a single-quoted string, is `didn't`.
