@@ -72,6 +72,9 @@ impl Scanner<'_, '_> {
                 };
                 let kind = if doc && self.ends_statement(end) {
                     Kind::Doc
+                } else if self.declarer.in_directive() {
+                    // `#define AUTHORS "R. Ierusalimschy"`: a directive's string is a value.
+                    Kind::Value
                 } else {
                     rule.kind()
                 };
@@ -85,7 +88,16 @@ impl Scanner<'_, '_> {
                 return true;
             }
             let (found, suspended) = (self.out.len(), self.suspended.len());
+            let directive = self.declarer.in_directive();
             self.at = self.content(*index, content, close);
+            // `#define PATH "/usr/" "lib"`: a directive's string is a value.
+            if directive {
+                for token in &mut self.out[found..] {
+                    if token.kind == Kind::String {
+                        token.kind = Kind::Value;
+                    }
+                }
+            }
             // A doc read whole, its interpolations none.
             if doc && self.suspended.len() == suspended && self.ends_statement(self.at) {
                 for token in &mut self.out[found..] {

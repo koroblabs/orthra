@@ -13,6 +13,8 @@ local function greet(person, times)
 end
 
 local count
+local first, second = 1, 2
+local ok, err = pcall(greet, "x")
 local plain = "A plain string with words"
 
 function shout(text, ...)

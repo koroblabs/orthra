@@ -7,6 +7,7 @@ use super::{Closed, Declarer, Event, Frame, Last, Pending, Tentative};
 
 impl Declarer<'_> {
     pub(crate) fn open(&mut self, bracket: char, depth: u32, tight: bool, out: &mut Vec<Token>) {
+        self.settle_qualifier(out);
         if let (Some(statement), Some(rules)) = (&mut self.statement, &self.rules.statements) {
             statement.open(rules, bracket, depth);
         }
@@ -148,6 +149,7 @@ impl Declarer<'_> {
 
     /// A literal: a number, a string, a character. What follows it is not a closure's `|`.
     pub(crate) fn value(&mut self, depth: u32, out: &mut Vec<Token>) {
+        self.settle_qualifier(out);
         if let Some(statement) = &mut self.statement {
             statement.value(depth);
         }
@@ -184,6 +186,7 @@ impl Declarer<'_> {
     }
 
     pub(crate) fn close(&mut self, bracket: char, depth: u32, out: &mut Vec<Token>) {
+        self.settle_qualifier(out);
         if let Some(statement) = &mut self.statement {
             statement.close(depth);
         }

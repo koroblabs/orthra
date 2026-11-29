@@ -30,6 +30,8 @@ pub(super) struct Said {
     pub(super) parameter: bool,
     /// What follows it up to its `(` is an operator's name: `operator+=`.
     pub(super) operator: bool,
+    /// It begins with a capital letter.
+    pub(super) capital: bool,
 }
 
 /// What a word is to a type.
@@ -134,6 +136,8 @@ pub(super) struct Typed {
     constructors: bool,
     /// A declaration's type parameters are declared, `class Box<T>`, as C#'s query declares them.
     type_parameters: bool,
+    /// A type begins capitalized, or with one of `keywords`: Groovy's.
+    capitalized: bool,
     /// A name held through its generics, `Collect<K>(`, and whether a parameter's name is next
     /// in them: after their `<` or a `,`.
     held: Option<(TextRange, u32)>,
@@ -146,6 +150,7 @@ impl Typed {
             start: Some(0),
             constructors: rules.constructors,
             type_parameters: rules.type_parameters,
+            capitalized: rules.capitalized,
             ..Typed::default()
         }
     }
@@ -193,6 +198,7 @@ impl Typed {
             template,
             parameter,
             operator,
+            capital,
         } = said;
         self.closed = false;
         self.primitive = primitive;
@@ -312,6 +318,10 @@ impl Typed {
         }
         if self.start == Some(depth) {
             self.start = None;
+            // `println message` is a call, where a type is written capitalized: Groovy's.
+            if self.capitalized && !capital && !primitive {
+                return opened;
+            }
             self.end = Some(depth);
             self.after_call = false;
             self.first = Some((range, depth));

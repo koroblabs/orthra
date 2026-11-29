@@ -122,6 +122,9 @@
 //!                                        # and after a return type's `):`
 //! rest = "..."                           # a parameter's name follows it: `...rest`
 //! postfix = ["!"]                        # marks that end a type as a word does: `String!`
+//! qualified = [".", "::"]                # marks after a keyword's name that make it a
+//!                                        # qualifier's: the name after the last is declared,
+//!                                        # `function M.greet`, `def self.run`
 //! arrow = "=>"                           # a name right before it is a parameter, `x => x`, and so
 //!                                        # are the names in the `(...)` before it, or before a body
 //!                                        # when a name comes first: a method's `area(scale) {`
@@ -146,6 +149,8 @@
 //! constructors = true                    # a constructor's name is declared, `Widget(int size)`
 //! type_parameters = true                 # a declaration's type parameters are declared,
 //!                                        # `class Box<T>`, `Collect<K>(`
+//! capitalized = true                     # a type begins capitalized or with one of `keywords`:
+//!                                        # `println message` is a call, Groovy's
 //! suffixes = ["?"]                       # marks written against a type that it goes on past:
 //!                                        # `int? count`, and not a ternary's spaced `?`
 //!
@@ -525,6 +530,9 @@ pub(crate) struct Declare {
     /// Marks written after a type that end it as a word does: GraphQL's `String!`, after which a
     /// newline ends a member.
     pub(crate) postfix: Vec<Box<str>>,
+    /// Marks after a keyword's name that make it a qualifier's: the name after the last is the
+    /// keyword's, `function M.greet`, `def self.run`, `class Rack::Builder`.
+    pub(crate) qualified: Vec<Box<str>>,
     pub(crate) typed: Option<Typed>,
     pub(crate) statements: Option<Statements>,
     pub(crate) scopes: Vec<Scope>,
@@ -572,6 +580,7 @@ pub(crate) struct Typed {
     pub(crate) constructors: bool,
     pub(crate) type_parameters: bool,
     pub(crate) suffixes: Vec<Box<str>>,
+    pub(crate) capitalized: bool,
 }
 
 #[derive(Debug)]

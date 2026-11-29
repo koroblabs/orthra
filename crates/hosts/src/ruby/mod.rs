@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -55,5 +55,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `"Content-Type"`, `"HTTP_HOST"`, `"rack.input"`: a string of one token in Ruby is a key, a
     // header or a name. A message has spaces.
     one_token_strings_are_values: true,
-    lex: None,
+    lex: Some(Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.rb"),
+        replaces: false,
+    }),
 });

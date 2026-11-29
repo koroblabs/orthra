@@ -428,7 +428,8 @@ impl<'r, 't> Scanner<'r, 't> {
                     })
             })
         {
-            // Any word's rule, an annotation's: the word is read as one, its arguments skipped.
+            // Any word's rule, an annotation's: the word is read as one, once, and its
+            // arguments skipped.
             if &*rule.word == "*" {
                 self.declarer.word(
                     self.range(start, end),
@@ -439,6 +440,23 @@ impl<'r, 't> Scanner<'r, 't> {
                     false,
                     self.out,
                 );
+                let at = end
+                    + self.text[end..]
+                        .bytes()
+                        .take_while(|byte| matches!(byte, b' ' | b'\t'))
+                        .count();
+                if let Some(open) = rule.args.filter(|open| self.text[at..].starts_with(*open)) {
+                    let close = match open {
+                        '(' => ')',
+                        '[' => ']',
+                        _ => '}',
+                    };
+                    let skipped = self.balanced(at + open.len_utf8(), open, close);
+                    self.push(at, skipped, Kind::Skip);
+                    self.at = skipped;
+                    self.value_ended = true;
+                }
+                return;
             }
             let mut at = end;
             at += self.text[at..]

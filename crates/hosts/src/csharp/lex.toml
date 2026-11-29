@@ -2,12 +2,21 @@
 # as rules. Comments, XML docs, the text of strings, and the names a file declares. A name written
 # after a type, `User user` or `List<int> numbers`, has no keyword before it, and is only found
 # here after a built-in type with nothing between.
+#
+# What it cannot read, and the grammar does: the second type parameter of a class, `Map<TKey,
+# TValue>`; a name an interface's member is implemented under, `void IList.Insert(...)`, whose
+# parameters are read; a local declared right after a `case` label; `using var file`, which the
+# `using (` of the other form needs reserved; a comparison operator's parameters.
 
 reserved = [
   "as", "base", "break", "case", "catch", "checked", "continue", "default", "do", "else", "false",
   "finally", "fixed", "for", "foreach", "goto", "if", "is", "lock", "namespace", "new", "null",
-  "return", "sizeof", "stackalloc", "switch", "this", "throw", "true", "try", "typeof",
-  "unchecked", "using", "when", "where", "while", "yield", "await", "operator",
+  "return", "sizeof", "stackalloc", "switch", "throw", "true", "try", "typeof",
+  "unchecked", "using", "when", "where", "while", "yield", "await",
+  # An accessor, `get => _value;`, is no lambda's parameter.
+  "get", "set", "init",
+  # A directive's words, `#endif`, are no enum member's name.
+  "elif", "endif", "region", "endregion", "pragma", "define", "undef",
 ]
 
 # An XML doc is `///` or `/** */`; `/**/` is an empty comment. The grammar reads each `///` line as
@@ -27,22 +36,32 @@ open = "/*"
 close = "*/"
 
 # The text of a string, in pieces between its escapes. A raw string has no escapes. An interpolated
-# string is read whole, `{name}` and all: an interpolation's `{` cannot be written as a rule. A
-# verbatim string, `@"..."`, is read between its quotes, and its doubled quote closes it and opens
-# another.
+# string is cut around its `{name}` and the code inside runs as code; `{{` is a brace of the text,
+# and `{count:N2}` ends its code at the `:`. A verbatim string, `@"..."`, is one span, its doubled
+# quote one of its characters, as the grammar reads it.
 [[string]]
 open = '$@"'
 close = '"'
+doubled = true
+interpolate = ["{"]
+spec = ":"
 [[string]]
 open = '@$"'
 close = '"'
+doubled = true
+interpolate = ["{"]
+spec = ":"
 [[string]]
 open = '$"'
 close = '"'
 escape = '\'
+interpolate = ["{"]
+spec = ":"
 [[string]]
 open = '@"'
 close = '"'
+whole = true
+doubled = true
 [[string]]
 open = '"""'
 [[string]]
@@ -61,6 +80,9 @@ skip = [
   "public", "private", "protected", "internal", "static", "readonly", "const", "abstract",
   "virtual", "override", "sealed", "async", "extern", "unsafe", "volatile", "partial", "required",
   "ref", "out", "params", "in", "delegate", "event", "implicit", "explicit", "scoped", "file",
+  # `public new string Name`, `record struct Point`, an extension method's `this Type source`, and
+  # a conversion operator's `implicit operator Target(Source value)`.
+  "new", "struct", "class", "this", "operator",
 ]
 # A lambda's parameters, `item => item.Name`, `(a, b) => a + b`.
 arrow = "=>"
@@ -70,6 +92,8 @@ arrow = "=>"
 pointers = ["*", "[]"]
 suffixes = ["?"]
 paths = ["."]
+# A `#region` line between members is no type.
+directive = "#"
 after = ["for", "foreach", "catch", "using", "fixed", "lock"]
 before = ["in"]
 keywords = [

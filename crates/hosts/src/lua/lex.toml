@@ -26,13 +26,16 @@ close = "]]"
 [[comment]]
 open = "--"
 
-# The text of a string, without its quotes; a long string `[[ ]]` has no escapes.
+# The text of a string, without its quotes, its escapes in it: tree-sitter-lua keeps them in a
+# string's content, and segmentation knows them (`mod.rs`). A long string `[[ ]]` has none.
 [[string]]
 open = '"'
 escape = '\'
+cut = false
 [[string]]
 open = "'"
 escape = '\'
+cut = false
 [[string]]
 open = "[[" 
 close = "]]"
@@ -51,7 +54,17 @@ args = "("
 # Names being declared, never a use: `function name`, `local name` and the parameters.
 [declare]
 after = ["function", "local"]
+# `function M.setup()`, `function obj:run()`: the last name is the one declared.
+qualified = [".", ":"]
+# A newline after a value or a name ends a statement, and with it a `local a, b` that has no `=`.
+[declare.statements]
+ends = "values"
 [[declare.scope]]
 after = "function"
 open = "("
 mark = "first"
+# `local ok, err = ...`: every name before the `=` is declared, and no value after it.
+[[declare.list]]
+after = "local"
+mark = "first"
+until = "="

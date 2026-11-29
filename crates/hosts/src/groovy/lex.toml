@@ -57,7 +57,14 @@ skip = [
 ]
 # A name after its type, `List<String> names`, `String... args`, a method's and its parameters,
 # `Exception exception = null`, `void evaluate()`, after modifiers and annotations.
+# A newline after a value ends a statement, as a `;` does: `Exception error = null` and then
+# `String name = "x"` on the next line.
+[declare.statements]
+ends = "values"
+
 [declare.typed]
+# A type is written capitalized: `println message` is a call, `String message` a declaration.
+capitalized = true
 pointers = ["..."]
 paths = ["."]
 annotation = "@"

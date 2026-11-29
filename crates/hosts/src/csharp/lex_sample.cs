@@ -18,6 +18,8 @@ public class Greeter
         Console.WriteLine("Hello\nworld");
         Console.WriteLine("recieve this");
         Console.WriteLine($"Counted greetings today");
+        Console.WriteLine($"Total {length:N2} greetings and {Name} done");
+        Console.WriteLine(@"A ""verbatim"" string\path here");
         Console.WriteLine("""
             A raw string
             with quotes inside.

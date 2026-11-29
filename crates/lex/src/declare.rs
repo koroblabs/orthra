@@ -60,6 +60,10 @@ pub(crate) struct Declarer<'a> {
     pending: Pending,
     /// A pattern's name, declared unless what follows makes it a constructor: `let Some(x)`.
     held: Option<TextRange>,
+    /// A keyword's name, its depth, and whether it is a keyword itself, declared unless a mark of
+    /// `qualified` follows it: then the name after the mark is the keyword's, `function M.greet`,
+    /// `def self.run`.
+    qualifier: Option<(TextRange, u32, bool)>,
     /// Whether the keyword pending is one of `patterns`.
     pattern: bool,
     /// Declaring the parts of a path, at this depth: `namespace App\Models`.
@@ -286,6 +290,7 @@ impl<'a> Declarer<'a> {
             language,
             pending: Pending::None,
             held: None,
+            qualifier: None,
             pattern: false,
             path: None,
             waiting: Vec::new(),
@@ -368,6 +373,7 @@ impl<'a> Declarer<'a> {
         {
             self.declare(held, out);
         }
+        self.settle_qualifier(out);
         // `{ ... } as const`: what follows the object makes it an expression's.
         self.settle_keys(known.is_some_and(|known| known.type_start), out);
         self.settle(Event::Word, depth, out);
@@ -416,6 +422,7 @@ impl<'a> Declarer<'a> {
                 template: known.is_some_and(|known| known.template),
                 parameter: known.is_some_and(|known| known.parameter),
                 operator: known.is_some_and(|known| known.operator_name),
+                capital: word.starts_with(char::is_uppercase),
             };
             if let Some(name) = typed.word(range, said, depth) {
                 self.declare(name, out);
@@ -448,6 +455,16 @@ impl<'a> Declarer<'a> {
                 return;
             }
             self.pending = Pending::None;
+            // `def self.run`, `class Rack::Builder`: the name may be a qualifier's; a keyword
+            // that names its own, `local function greet`, is none.
+            let keyword = known.is_some_and(|known| known.after || !known.scopes.is_empty());
+            if !self.rules.qualified.is_empty() && !self.pattern && !variable && !keyword {
+                for waiting in self.waiting.iter_mut().filter(|w| w.depth == depth) {
+                    waiting.named |= !reserved;
+                }
+                self.qualifier = Some((range, depth, reserved));
+                return;
+            }
             if !reserved {
                 // A list's first name is its keyword's: `let a = 1, b = 2`.
                 for list in self.lists.iter_mut().filter(|list| list.depth == depth) {
@@ -594,11 +611,22 @@ impl<'a> Declarer<'a> {
         }
     }
 
+    /// The keyword's name held as a qualifier's, declared now that no mark of `qualified`
+    /// followed it; a keyword is none.
+    fn settle_qualifier(&mut self, out: &mut Vec<Token>) {
+        if let Some((range, _, reserved)) = self.qualifier.take()
+            && !reserved
+        {
+            self.declare(range, out);
+        }
+    }
+
     /// The end of the code: a pattern's name still held is declared, and an object's keys.
     pub(crate) fn finish(&mut self, out: &mut Vec<Token>) {
         if let Some(held) = self.held.take() {
             self.declare(held, out);
         }
+        self.settle_qualifier(out);
         self.settle_keys(false, out);
     }
 }

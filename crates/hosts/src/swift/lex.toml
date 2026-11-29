@@ -5,11 +5,11 @@
 reserved = [
   "actor", "as", "associatedtype", "async", "await", "break", "case", "catch", "class", "continue",
   "default", "defer", "deinit", "do", "else", "enum", "extension", "fallthrough", "false",
-  "fileprivate", "final", "for", "func", "guard", "if", "import", "in", "indirect", "init",
-  "inout", "internal", "is", "lazy", "let", "mutating", "nil", "nonmutating", "open", "operator",
+  "fileprivate", "final", "func", "guard", "if", "import", "indirect", "init",
+  "inout", "internal", "is", "let", "mutating", "nil", "nonmutating", "open", "operator",
   "override", "private", "protocol", "public", "repeat", "rethrows", "return", "self", "Self",
   "static", "struct", "subscript", "super", "switch", "throw", "throws", "true", "try",
-  "typealias", "var", "where", "while",
+  "typealias", "var", "where", "while", "_",
 ]
 
 # `///` and `/** */` are doc comments; `////`, `/**/` and `/***` are plain ones. Block comments
@@ -31,38 +31,134 @@ open = "/*"
 close = "*/"
 nested = true
 
-# The text of a string, in pieces between its escapes. A raw string, `#"..."#`, has none.
+# The text of a string, in pieces between its escapes and its `\(name)` interpolations. A raw
+# string, `#"..."#`, has none and is one span.
 [[string]]
 open = '"""'
 escape = '\'
+interpolate = ["\\("]
 [[string]]
 open = '"'
 escape = '\'
+interpolate = ["\\("]
+# One span with its delimiters, as the grammar gives it.
 [[string]]
-open = "#"
-raw = "#"
-quote = '"'
+open = '#"'
+close = '"#'
+whole = true
+[[string]]
+open = '##"'
+close = '"##'
+whole = true
 
-# An attribute names something, `@available(*, deprecated, message: "foo")`: not text.
+# An attribute names something and passes options, `@available(*, deprecated, message: "foo")`,
+# `@Option(help: "How many")`: not text. The grammar skips every attribute; a rule names each
+# one whose arguments the lexer would read otherwise, after its `@`.
 [[skip]]
 word = "available"
 args = "("
+after = "@"
 [[skip]]
 word = "objc"
 args = "("
+after = "@"
 [[skip]]
 word = "_silgen_name"
 args = "("
+after = "@"
 [[skip]]
 word = "_cdecl"
 args = "("
+after = "@"
 [[skip]]
 word = "backDeployed"
 args = "("
+after = "@"
+[[skip]]
+word = "Option"
+args = "("
+after = "@"
+[[skip]]
+word = "Argument"
+args = "("
+after = "@"
+[[skip]]
+word = "Flag"
+args = "("
+after = "@"
+[[skip]]
+word = "OptionGroup"
+args = "("
+after = "@"
+[[skip]]
+word = "Test"
+args = "("
+after = "@"
+[[skip]]
+word = "Suite"
+args = "("
+after = "@"
+[[skip]]
+word = "_spi"
+args = "("
+after = "@"
+[[skip]]
+word = "_specialize"
+args = "("
+after = "@"
+[[skip]]
+word = "_semantics"
+args = "("
+after = "@"
+[[skip]]
+word = "_originallyDefinedIn"
+args = "("
+after = "@"
+[[skip]]
+word = "_effects"
+args = "("
+after = "@"
+[[skip]]
+word = "freestanding"
+args = "("
+after = "@"
+[[skip]]
+word = "attached"
+args = "("
+after = "@"
+[[skip]]
+word = "Environment"
+args = "("
+after = "@"
+[[skip]]
+word = "AppStorage"
+args = "("
+after = "@"
+[[skip]]
+word = "SceneStorage"
+args = "("
+after = "@"
+[[skip]]
+word = "UIApplicationDelegateAdaptor"
+args = "("
+after = "@"
+[[skip]]
+word = "NSApplicationDelegateAdaptor"
+args = "("
+after = "@"
+[[skip]]
+word = "IBSegueAction"
+args = "("
+after = "@"
+[[skip]]
+word = "propertyWrapper"
+args = "("
+after = "@"
 
 # Names being declared, never a use. An extension's name is the extended type's, so `extension` is
 # not here.
 [declare]
+skip = ["case", "await", "?"]
 after = [
   "class", "actor", "struct", "enum", "protocol", "typealias", "associatedtype", "func", "let",
   "var", "for",
@@ -74,11 +170,26 @@ open = "("
 mark = "named"
 generics = true
 [[declare.scope]]
+after = "func"
+open = "("
+mark = "params"
+generics = true
+[[declare.scope]]
 after = "init"
 open = "("
 mark = "named"
 generics = true
-# An enum's cases.
+[[declare.scope]]
+after = "init"
+open = "("
+mark = "params"
+generics = true
+# An enum's cases, `case bachelor, graduate`: `case` is read past to the first, and each `,` begins
+# the next.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "first"
 [[declare.scope]]
 after = "enum"
 open = "{"

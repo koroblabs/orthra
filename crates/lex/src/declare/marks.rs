@@ -68,6 +68,16 @@ impl Declarer<'_> {
             Pending::Name if skip_mark => {}
             _ => self.pending = Pending::None,
         }
+        // `function M.greet`: the name was a qualifier's, and the keyword's is still to come.
+        match self.qualifier {
+            Some((_, at, _))
+                if at == depth && self.rules.qualified.iter().any(|q| &**q == mark) =>
+            {
+                self.qualifier = None;
+                self.pending = Pending::Name;
+            }
+            _ => self.settle_qualifier(out),
+        }
         if self.path == Some(depth) && matches!(mark, "\\" | "::") {
             return;
         }

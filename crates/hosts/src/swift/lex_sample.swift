@@ -7,11 +7,13 @@ import Foundation
 public struct Greeter: Sendable {
     // A plain comment.
     public var count: Int = 0
+    @Option(help: "Skipped like any attribute")
+    var times: Int = 1
 
     /** Builds one. */
     public init(extra: Int) {}
 
-    func greet(person: String) -> String {
+    func greet(person: String, for target: String) -> String {
         let message = "Hello\nworld and more"
         let hello = "Hello, \(person) here"
         let raw = #"raw text"#
@@ -27,7 +29,8 @@ public struct Greeter: Sendable {
     }
 }
 
-enum Mode { case fast }
+enum Mode { case fast, slow
+    case medium }
 typealias Alias = Int
 protocol Driver { associatedtype Wheel }
 extension Greeter { var shout: String { "" } }

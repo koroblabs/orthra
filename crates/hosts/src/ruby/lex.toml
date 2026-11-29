@@ -1,6 +1,18 @@
 # Where prose is in Ruby, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Heredoc bodies are not captured by the query and the lexer cannot say that: no rule
-# for them is written here.
+# as rules. Not yet read by default (`replaces: false` in `mod.rs`), for what the format cannot say:
+#   - a heredoc's body, which tree-sitter does not capture: `<<~RUBY` ... `RUBY` has no rule that
+#     reads it past, and read as code it declares names and opens strings of its own;
+#   - `def self.run`, whose `run` tree-sitter declares: the lexer has no rule for the last name of
+#     a path joined by `.`;
+#   - `$'`, `$"` and `?"`, which are no quotes, and a regular expression over several lines.
+
+# A name may end in `?` or `!`: `def empty?`, `merge!`. It is never one that holds a `@` or `$`:
+# those marks are outside a name, and `@name = 1` declares nothing.
+identifier = "?!"
+
+# A `/` where a value begins opens a regular expression, `x =~ /a(b/`: after a mark, or after one of
+# these words. Its text is no prose and its brackets no code's.
+regex = { after = ["if", "unless", "and", "or", "not", "when", "return", "while", "until", "elsif", "puts", "then"] }
 
 reserved = [
   "alias", "and", "begin", "break", "case", "class", "def", "defined?", "do", "else", "elsif",
@@ -10,7 +22,11 @@ reserved = [
 ]
 
 # A comment line that starts a YARD tag is a doc comment. The interpreter line and the magic
-# comments tools read (`# frozen_string_literal: true`) are no prose.
+# comments tools read (`# frozen_string_literal: true`) are no prose: `directives`.
+directives = [
+  "!", "-*-", "frozen_string_literal:", "typed:", "encoding:", "coding:", "warn_indent:",
+  "shareable_constant_value:", ":nodoc:", ":stopdoc:", ":nocov:",
+]
 [[comment]]
 open = "# @"
 doc = true
@@ -19,11 +35,14 @@ open = "#@"
 doc = true
 [[comment]]
 open = "#"
-not = [
-  "#!", "# -*-", "#-*-", "# frozen_string_literal:", "#frozen_string_literal:", "# typed:",
-  "# encoding:", "# coding:", "# warn_indent:", "# shareable_constant_value:", "# :nodoc:",
-  "# :stopdoc:", "# :nocov:",
-]
+not = ["#   "]
+# An indented comment is a verbatim block, in RDoc, YARD and Markdown alike: `#   "foo".indent(2)`
+# is an example, and nothing in it is prose. Read past, to its line's end, as a string that is
+# skipped: the rules have no comment to skip.
+[[string]]
+open = "#   "
+close = "\n"
+skip = true
 
 # The text of a string, in pieces between its escapes and its `#{interpolation}`.
 [[string]]
@@ -34,6 +53,7 @@ interpolate = ["#{"]
 open = "'"
 escape = '\'
 escapes = "\\'"
+cut = false
 [[string]]
 open = "%Q("
 close = ")"
@@ -44,6 +64,7 @@ open = "%q("
 close = ")"
 escape = '\'
 escapes = "\\)"
+cut = false
 [[string]]
 open = "%("
 close = ")"
@@ -79,12 +100,40 @@ until = "\n"
 [[skip]]
 word = "require_relative"
 until = "\n"
+[[skip]]
+word = "load"
+until = "\n"
 
-# Names being declared, never a use: a method, a class, a module, and a method's parameters.
+# Names being declared, never a use: a method, a class, a module, and a method's parameters. A
+# statement's names: `total = 0`, `a, b = pair`, `a = b = 0`; a newline outside brackets ends one.
 [declare]
 after = ["def", "class", "module"]
+# `def self.run`, `class Rack::Builder`: the last name is the one declared.
+qualified = [".", "::"]
+# A symbol's `:` is read past, for the lists below.
+skip = [":", "*", "**", "&"]
 closure = "|"
+[declare.statements]
+ends = "lines"
+assign = ["=", "||=", "&&=", "+=", "-=", "*=", "/="]
+blocks = ["{", "("]
+heads = ["if", "unless", "while", "until", "elsif"]
 [[declare.scope]]
 after = "def"
 open = "("
+mark = "params"
+# `attr_accessor :name, :other` declares readers and writers by their symbols; `autoload :Name,
+# "path"` the constant, and its path is skipped.
+[[declare.list]]
+after = "attr_reader"
 mark = "first"
+[[declare.list]]
+after = "attr_writer"
+mark = "first"
+[[declare.list]]
+after = "attr_accessor"
+mark = "first"
+[[declare.list]]
+after = "autoload"
+mark = "first"
+strings = true

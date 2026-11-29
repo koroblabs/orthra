@@ -144,6 +144,7 @@ impl Rules {
                 arrow: text_of(declare.get("arrow"), "declare.arrow")?,
                 rest: text_of(declare.get("rest"), "declare.rest")?,
                 postfix: strings(declare.get("postfix"), "declare.postfix")?,
+                qualified: strings(declare.get("qualified"), "declare.qualified")?,
                 typed: match declare.get("typed") {
                     None => None,
                     Some(typed) => Some(Typed {
@@ -167,6 +168,7 @@ impl Rules {
                             "declare.typed.type_parameters",
                         )?,
                         suffixes: strings(typed.get("suffixes"), "declare.typed.suffixes")?,
+                        capitalized: flag(typed.get("capitalized"), "declare.typed.capitalized")?,
                     }),
                 },
                 statements: match declare.get("statements") {

@@ -52,23 +52,36 @@ prefixes = ["L", "u", "U", "u8"]
 quote = "'"
 escape = '\'
 
-# Names being declared, never a use. A class is named where `@interface` declares it, not where it
-# reopens as a category, `@interface Greeter (Extras)`: a name that a bracket follows is dropped.
+# Names being declared, never a use: a name after its type, `NSString *name`, `int count`, a C
+# function's and its parameters'. A class is named where `@interface` declares it.
 [declare]
-after = [
-  "interface", "protocol", "struct", "union", "enum", "define", "int", "char", "short", "long",
-  "float", "double", "void", "bool", "BOOL", "_Bool", "signed", "unsigned",
-]
+after = ["interface", "protocol", "struct", "union", "enum", "define"]
 skip = [
-  "int", "char", "short", "long", "float", "double", "void", "bool", "BOOL", "_Bool", "signed",
-  "unsigned", "const", "volatile", "static", "register", "inline", "extern",
+  "typedef", "const", "volatile", "restrict", "static", "register", "inline", "extern",
+  "__strong", "__weak", "__unsafe_unretained", "__autoreleasing", "__block", "nonnull", "nullable",
+  "_Nullable", "_Nonnull", "_Null_unspecified", "__nullable", "__nonnull", "__kindof", "NS_NOESCAPE",
 ]
-patterns = ["interface"]
+[declare.typed]
+pointers = ["*", "**", "***", "&", "^"]
+before = ["in"]
+directive = "#"
+annotation = "@"
+after = ["for"]
+keywords = [
+  "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "bool", "BOOL",
+  "_Bool",
+]
+# A category's name, `@interface Greeter (Extras)`.
+[[declare.scope]]
+after = "interface"
+open = "("
+mark = "first"
 # An enum's constants.
 [[declare.scope]]
 after = "enum"
 open = "{"
 mark = "first"
+cancel = ["=", "("]
 
 # An include or import path is no prose.
 [[skip]]

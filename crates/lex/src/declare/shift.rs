@@ -25,6 +25,9 @@ impl Declarer<'_> {
         if let Some(held) = &mut self.held {
             moved(held);
         }
+        if let Some((range, _, _)) = &mut self.qualifier {
+            moved(range);
+        }
         if let Some(member) = &mut self.member {
             moved(&mut member.range);
         }

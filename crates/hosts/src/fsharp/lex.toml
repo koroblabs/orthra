@@ -42,11 +42,15 @@ skip = true
 open = '$@"'
 close = '"'
 skip = true
+# A string and a triple-quoted one are read whole, quotes and escapes in the span, as the grammar
+# gives them no content node.
 [[string]]
 open = '"""'
+whole = true
 [[string]]
 open = '"'
 escape = '\'
+whole = true
 
 # `'a'` is a character, and `'a` a type variable.
 [[char]]

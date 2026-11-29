@@ -25,6 +25,11 @@ impl Declarer<'_> {
 
     /// A newline at `depth`, which ends a member after a value: `size = 1` and then `area()`; a
     /// class's member alone on its line is a field, `static instances`.
+    /// Whether the code read is a directive's line, `#define`, whose strings are values.
+    pub(crate) fn in_directive(&self) -> bool {
+        self.typed.as_ref().is_some_and(typed::Typed::reads_lines)
+    }
+
     /// A newline that a `\\` continues does not end a statement.
     pub(crate) fn newline(&mut self, depth: u32, continued: bool, out: &mut Vec<Token>) {
         if let Some(typed) = &mut self.typed {
