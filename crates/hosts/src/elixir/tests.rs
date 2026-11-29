@@ -68,7 +68,7 @@ end
                               ^^^ value
                                   ^^^ value
             >   @attr "value"
-                       ^^^^^ string
+                       ^^^^^ value
             > end
         "#]],
     );

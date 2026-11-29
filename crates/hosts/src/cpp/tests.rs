@@ -115,8 +115,8 @@ std::string Greeter::greet(const Person &person, int *length) const {
                                ^^^^^^ value
             >     std::string message = "Hello\nworld";
                               ^^^^^^^ declaration
-                                         ^^^^^ value
-                                                ^^^^^ value
+                                         ^^^^^ string
+                                                ^^^^^ string
             >     for (const auto &item : names) {
                                    ^^^^ declaration
             >         std::cout << item << "%s: %d\n";

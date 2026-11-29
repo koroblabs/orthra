@@ -48,7 +48,7 @@ pkgs.stdenv.mkDerivation {
             >   greet = name: "Hello ${name}, welcome\n";
                 ^^^^^ declaration
                         ^^^^ declaration
-                               ^^^^^ value
+                               ^^^^^ string
                                             ^^^^^^^^^ string
             > in
             > pkgs.stdenv.mkDerivation {
@@ -60,8 +60,8 @@ pkgs.stdenv.mkDerivation {
                 ^^^ declaration
             >     url = "https://example.com/greeter-${version}.tar.gz";
                   ^^^ declaration
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ value
-                                                               ^^^^^^^ value
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ string
+                                                               ^^^^^^^ string
             >     hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
                   ^^^^ declaration
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ value

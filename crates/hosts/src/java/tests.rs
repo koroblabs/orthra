@@ -127,7 +127,7 @@ public final class Greeter<T> implements Runnable {
             >         String message = "Dear " + name + "\nwelcome";
                              ^^^^^^^ declaration
                                         ^^^^ value
-                                                           ^^^^^^^ value
+                                                           ^^^^^^^ string
             >         char quote = '\'';
                            ^^^^^ declaration
             >         String block = """
@@ -135,7 +135,7 @@ public final class Greeter<T> implements Runnable {
             >             A text block,
                           ^^^^^^^^^^^^^ string (+1 lines)
             >             over two lines.\tTabbed
-                                           ^^^^^^ value
+                                           ^^^^^^ string
             >             """;
             >         for (String item : extra) {
                                   ^^^^ declaration

@@ -95,8 +95,8 @@ int greet(greeter_t *person, size_t length) {
                   ^^^^^^^^^^^^ comment
             >     char message[16] = "Hello\nworld";
                        ^^^^^^^ declaration
-                                      ^^^^^ value
-                                             ^^^^^ value
+                                      ^^^^^ string
+                                             ^^^^^ string
             >     printf("%s: %d\n", person->name, total);
                           ^^^^^^ string
             >     FILE *file = fopen("greet.txt", "rb"); // NOLINT(cert-err33-c)

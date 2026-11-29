@@ -286,6 +286,9 @@ pub(crate) struct Captured {
     what: Found,
     /// The pattern that captured it: of two at the same range, the earlier pattern's wins.
     pattern: u32,
+    /// A piece of a string between escapes or substitutions, `Hello` of `"Hello\nworld"`, which
+    /// is never a string of one token whatever its own text.
+    piece: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -400,6 +403,8 @@ impl Loaded {
                         range,
                         what,
                         pattern: found_match.pattern_index as u32,
+                        piece: what == Found::Span(SpanKind::String)
+                            && Self::piece(text, capture.node.byte_range()),
                     });
                 }
             }
@@ -525,11 +530,11 @@ impl Loaded {
                 Found::Span(kind) => Some(kind),
                 Found::Skip | Found::Test => None,
             };
-            (capture.range, kind)
+            (capture.range, kind, capture.piece)
         });
         let mut covered = TextSize::from(0);
         let mut in_fence = false;
-        for (range, kind) in found {
+        for (range, kind, piece) in found {
             if range.start() < covered {
                 continue;
             }
@@ -539,7 +544,9 @@ impl Loaded {
                 Some(SpanKind::String) if tests.iter().any(|test| test.contains_range(range)) => {}
                 Some(SpanKind::DocComment) => self.doc_lines(text, range, &mut in_fence, out),
                 Some(SpanKind::String)
-                    if self.one_token_strings_are_values && Self::one_token(&text[range]) =>
+                    if self.one_token_strings_are_values
+                        && !piece
+                        && Self::one_token(&text[range]) =>
                 {
                     in_fence = false;
                     out.push(Span {
@@ -567,6 +574,24 @@ impl Loaded {
                 }
             }
         }
+    }
+
+    /// Whether the node at `range` of `text` is a piece of a string the query captures between its
+    /// escapes and substitutions, and not all of it: an escape or a substitution ends just before
+    /// it, `\n` or `${name}`, or starts just after it. A grammar that captures a string whole,
+    /// TOML's or YAML's, has a quote or a delimiter there instead.
+    fn piece(text: &str, range: std::ops::Range<usize>) -> bool {
+        let (before, after) = (&text[..range.start], &text[range.end..]);
+        let escape_before = {
+            let mut back = before.chars().rev();
+            back.next().is_some() && back.next() == Some('\\')
+        };
+        let substitution_after = after.starts_with(['\\', '{'])
+            || after.starts_with("#{")
+            || after
+                .strip_prefix('$')
+                .is_some_and(|rest| rest.starts_with(|c: char| c == '{' || c.is_alphabetic()));
+        escape_before || before.ends_with('}') || substitution_after
     }
 
     /// Whether a string is one token: no space in it, written or escaped. `"Hello\nworld"` is two.

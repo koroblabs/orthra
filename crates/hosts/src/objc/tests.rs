@@ -110,8 +110,8 @@ static NSString *const kGreetKey = @"greetKey";
                            ^ declaration
             >     NSString *s = @"Hello\nworld";
                             ^ declaration
-                                  ^^^^^ value
-                                         ^^^^^ value
+                                  ^^^^^ string
+                                         ^^^^^ string
             >     NSLog(@"recieve %@", s);
                           ^^^^^^^^^^ string
             >     char *c = "plain";

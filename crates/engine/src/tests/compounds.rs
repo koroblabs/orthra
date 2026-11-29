@@ -9,7 +9,8 @@ use crate::Engine;
 
 #[test]
 fn two_words_joined_are_a_word_only_where_code_joins_words() {
-    let text = "// Run this everytime the statuscode changes.\nfn f() {\n    let a = (\"feedbacks\", \"sectionmissing\");\n}\n";
+    // Strings of more than one token, which are text: a string of one is a value.
+    let text = "// Run this everytime the statuscode changes.\nfn f() {\n    let a = (\"no feedbacks\", \"a sectionmissing key\");\n}\n";
     let mut engine = Engine::with_packs(packs());
     let annotations: Vec<Annotation> = engine
         .check("rust", text)
@@ -21,8 +22,8 @@ fn two_words_joined_are_a_word_only_where_code_joins_words() {
                       ^^^^^^^^^ unknown-word
                                     ^^^^^^^^^^ unknown-word
         > fn f() {
-        >     let a = ("feedbacks", "sectionmissing");
-                        ^^^^^^^^^ unknown-word
+        >     let a = ("no feedbacks", "a sectionmissing key");
+                           ^^^^^^^^^ unknown-word
         > }
     "#]]
     .assert_eq(&Annotation::render(text, &annotations));

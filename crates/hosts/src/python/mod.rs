@@ -27,5 +27,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     test_files: &["test_*.py", "*_test.py", "conftest.py"],
     generated_files: &["*_pb2.py", "*_pb2_grpc.py", "*_pb2.pyi"],
     doc_tags: DocTags::NONE,
-    one_token_strings_are_values: false,
+    one_token_strings_are_values: true,
 });

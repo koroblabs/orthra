@@ -50,8 +50,8 @@ Base.show(io::IO, p::Point) = print(io, "kept")
                        ^^^^^ declaration
             >     msg = "Hello\nworld, $person"
                   ^^^ declaration
-                         ^^^^^ value
-                                ^^^^^^ value
+                         ^^^^^ string
+                                ^^^^^^ string
             >     pattern = r"not text"
                   ^^^^^^^ declaration
             >     return msg

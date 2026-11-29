@@ -117,13 +117,32 @@ export function Banner({ title }) {
                               ^^^^^^ declaration
             >   return (
             >     <h1 className="banner">
-                                 ^^^^^^ string
+                                 ^^^^^^ value
             >       Welcome to the {title} page
                     ^^^^^^^^^^^^^^ string
                                            ^^^^ string
             >     </h1>
             >   );
             > }
+        "#]],
+    );
+}
+
+/// A string of one token is a value, and a piece of a template beside a substitution is text
+/// whatever its own length: `Welcome,` of `` `Welcome, ${name}` ``.
+#[test]
+fn a_string_of_one_token_is_a_value_and_a_template_piece_is_text() {
+    check(
+        "/src/keys.js",
+        r#"const keys = ["ready", `Welcome, ${name}`, `${count}items`];
+"#,
+        expect![[r#"
+            javascript
+            > const keys = ["ready", `Welcome, ${name}`, `${count}items`];
+                    ^^^^ declaration
+                             ^^^^^ value
+                                      ^^^^^^^^ string
+                                                                  ^^^^^ string
         "#]],
     );
 }

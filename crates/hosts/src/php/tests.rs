@@ -72,7 +72,7 @@ final class Greeter
             > {
             >     private const PREFIX = 'Hello, ';
                                 ^^^^^^ declaration
-                                          ^^^^^^ string
+                                          ^^^^^^ value
             >
             >     private int $count = 0;
                                ^^^^^ declaration
@@ -150,12 +150,12 @@ function listing(array $items): array
                                        ^^^ declaration
                                                 ^^^ declaration
             >   <li><?= $row['label'] ?></li>
-                              ^^^^^ string
+                              ^^^^^ value
             > <?php endforeach; ?>
             > <?php
             > #[Route('/users', name: 'user_list')]
-                       ^^^^^^ string
-                                       ^^^^^^^^^ string
+                       ^^^^^^ value
+                                       ^^^^^^^^^ value
             > function listing(array $items): array
                        ^^^^^^^ declaration
                                       ^^^^^ declaration

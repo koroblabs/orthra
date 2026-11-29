@@ -65,7 +65,7 @@ enum Color { RED, GREEN }
                                                              ^^^ value
             >         def message = "Hello\n$name and ${count + 1} there"
                           ^^^^^^^ declaration
-                                     ^^^^^ value
+                                     ^^^^^ string
                                             ^^^^^^^^^ string
                                                                    ^^^^^ string
             >         def raw = '''raw text'''

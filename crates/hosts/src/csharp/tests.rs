@@ -80,8 +80,8 @@ public delegate void Handler(int arg);
             >     {
             >         var message = "Hello\nworld";
                           ^^^^^^^ declaration
-                                     ^^^^^ value
-                                            ^^^^^ value
+                                     ^^^^^ string
+                                            ^^^^^ string
             >         string verb = @"verb\batim ""x""";
                              ^^^^ declaration
                                     ^^^^^^^^^^^^^^^^^^^ string
@@ -90,9 +90,9 @@ public delegate void Handler(int arg);
                                       ^^^^^^^^ string
             >         string interp = $"Hi {person}, you are {times:N2} old";
                              ^^^^^^ declaration
-                                        ^^ value
+                                        ^^ string
                                                    ^^^^^^^^^ string
-                                                                        ^^^ value
+                                                                        ^^^ string
             >         foreach (var item in new[] { 1 }) { int inner = item; }
                                    ^^^^ declaration
                                                               ^^^^^ declaration

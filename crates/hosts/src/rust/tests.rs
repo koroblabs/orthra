@@ -204,3 +204,28 @@ fn platform() -> &'static str {
         "#]],
     );
 }
+
+/// A string of one token is a value, held to known typos as code is: a key, a name, a target. A
+/// string with a space in it, or an escape that makes one, is text.
+#[test]
+fn a_string_of_one_token_is_a_value() {
+    check(
+        "/src/keys.rs",
+        r#"fn keys() -> [&'static str; 4] {
+    ["endsession", "x86_64-unknown-linux-gnu", "Hello, world", "Hello\nworld"]
+}
+"#,
+        expect![[r#"
+            rust
+            > fn keys() -> [&'static str; 4] {
+                 ^^^^ declaration
+            >     ["endsession", "x86_64-unknown-linux-gnu", "Hello, world", "Hello\nworld"]
+                    ^^^^^^^^^^ value
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^ value
+                                                              ^^^^^^^^^^^^ string
+                                                                              ^^^^^ string
+                                                                                     ^^^^^ string
+            > }
+        "#]],
+    );
+}

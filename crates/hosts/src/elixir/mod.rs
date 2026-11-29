@@ -30,5 +30,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // Zed reads `mix.lock` as Elixir, and it is the lock mix writes: names and hashes.
     generated_files: &["mix.lock"],
     doc_tags: DocTags::NONE,
-    one_token_strings_are_values: false,
+    one_token_strings_are_values: true,
 });

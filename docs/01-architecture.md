@@ -133,10 +133,17 @@ checked. That is deterministic and quiet. The config can map a language id to an
 - `@skip` claims a range for nothing: TS module paths, PHP's `require` paths and shell commands;
 - `@test` marks test code whose strings are data: Rust's `#[cfg(test)] mod` and `#[test] fn`.
 
-A data format's grammar can say that a string of one token is a value (`SpanKind::Value`): a name, a
-version or a path, held to known typos like code. TOML's `"derive"` and `"source.ocaml"` are values,
-and its text has spaces. Code hosts leave it off until it is measured for them: there, a one-word
-string can be a label someone reads.
+A grammar can say that a string of one token is a value (`SpanKind::Value`): a name, a version or a
+path, held to known typos like code. TOML's `"derive"` and `"source.ocaml"` are values, and its text
+has spaces. **Measured for code on 2026-11-29 and taken** for Rust, Python, JavaScript, TypeScript,
+Go, PHP, Swift, Elixir, Zig, F#, Erlang and Elm, as the hosts added since had it: the zero corpus
+lost 190 of its 1 120 findings (phrost 390 unknown words to 278, ripgrep 106 to 76, composer 103 to
+83, helix 307 to 283), all keys and names (`"endsession"`, `"dirsep"`, `"byline-noterm-nonumber"`),
+and the typo sample lost no typo. A one-word label someone reads is still held to known typos. Dart
+keeps it off: its grammar ends a piece of a string at a quote of the other kind, and `'say "hi"'`
+would be two values. A piece between escapes or substitutions is never one token, whatever its own
+text: `Hello` of `"Hello\nworld"`, `Welcome,` of `` `Welcome, ${name}` ``. That was wrong in every
+host that had it, C, Java and Kotlin among them, whose queries capture strings in pieces.
 
 Doc comments are Markdown, and their fenced examples are dropped. Their tags are the host's data
 (`DocTags`): PHPDoc's `@author`, `@since` and `@see` lines are not prose, and the type after

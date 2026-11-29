@@ -84,13 +84,13 @@ typealias Handler = (Int) -> Unit
                                   ^^^^^^ declaration
             >         val message = "Hello\n$name, ${first + 1} there"
                           ^^^^^^^ declaration
-                                     ^^^^^ value
-                                            ^ value
-                                             ^^^^^ value
-                                                                ^^^^^ value
+                                     ^^^^^ string
+                                            ^ string
+                                             ^^^^^ string
+                                                                ^^^^^ string
             >         val raw = """raw $second text"""
                           ^^^ declaration
-                                   ^^^ value
+                                   ^^^ string
                                                ^^^^ value
             >         val coordinate = "com.squareup.okio"
                           ^^^^^^^^^^ declaration

@@ -55,7 +55,7 @@ round_trip_test() -> "Hello teh world".
             >     Msg = "Hello\n",
                         ^^^^^^^^^ string
             >     io:format("~s~n", [Name]),
-                            ^^^^^^ string
+                            ^^^^^^ value
             >     #person{name = Name}, ?MAX, foo:bar(Msg), atom_value, <<"permessage-deflate">>.
                                                                           ^^^^^^^^^^^^^^^^^^^^ value
             > other(A, B) when A > B -> ok;

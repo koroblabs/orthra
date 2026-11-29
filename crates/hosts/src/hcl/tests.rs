@@ -71,8 +71,8 @@ output "bucket_arn" {
             > locals {
             >   bucket_name = "my-${var.region}-logs"
                 ^^^^^^^^^^^ declaration
-                               ^^^ value
-                                               ^^^^^ value
+                               ^^^ string
+                                               ^^^^^ string
             >   tags        = { Name = "shared logs" }
                 ^^^^ declaration
                                         ^^^^^^^^^^^ string

@@ -58,7 +58,7 @@ let Thing = 3
                           ^^^^^^^^ declaration
             >         let tri = """triple"""
                           ^^^ declaration
-                                ^^^^^^^^^^^^ string
+                                ^^^^^^^^^^^^ value
             >         let interp = $"Hi {person}"
                           ^^^^^^ declaration
             >         // line comment
@@ -66,7 +66,7 @@ let Thing = 3
             >         (* block comment *)
                       ^^^^^^^^^^^^^^^^^^^ comment
             >         printfn "%s" message
-                              ^^^^ string
+                              ^^^^ value
             >         message
             >
             > type Color =

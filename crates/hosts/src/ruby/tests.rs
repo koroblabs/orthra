@@ -106,9 +106,9 @@ TEXT
                                                                                       ^^^^^ declaration
             >       text = "Hello\nworld #{name} occured"
                     ^^^^ declaration
-                            ^^^^^ value
-                                   ^^^^^ value
-                                                 ^^^^^^^ value
+                            ^^^^^ string
+                                   ^^^^^ string
+                                                 ^^^^^^^ string
             >       first, second = rest
                     ^^^^^ declaration
                            ^^^^^^ declaration

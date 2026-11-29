@@ -82,7 +82,7 @@ extension Greeter { var shout: String { "" } }
                           ^^^^^^^ declaration
                                      ^^^^^ string
                                             ^^^^^^ string
-                                                             ^^^^ string
+                                                             ^^^^ value
             >         let raw = #"raw text"#
                           ^^^ declaration
                                 ^^^^^^^^^^^^ string

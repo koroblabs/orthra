@@ -144,10 +144,10 @@ fn zon_manifest_is_read_by_the_zig_host() {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^ comment
             >     .name = .greeter,
             >     .version = "0.1.0",
-                              ^^^^^ string
+                              ^^^^^ value
             >     .paths = .{ "build.zig", "src" },
-                               ^^^^^^^^^ string
-                                            ^^^ string
+                               ^^^^^^^^^ value
+                                            ^^^ value
             > }
         "#]],
     );

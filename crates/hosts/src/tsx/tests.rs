@@ -23,7 +23,7 @@ export function Banner({ title }: Props) {
                               ^^^^^^ declaration
             >   return (
             >     <h1 className="banner">
-                                 ^^^^^^ string
+                                 ^^^^^^ value
             >       Welcome to the {title} page
                     ^^^^^^^^^^^^^^ string
                                            ^^^^ string

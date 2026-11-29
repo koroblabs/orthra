@@ -28,7 +28,7 @@ echo "frtc-probe" "Hello, $USER"
                    ^^^^^^^^^^^^^^^ string
             > echo "frtc-probe" "Hello, $USER"
                     ^^^^^^^^^^ value
-                                 ^^^^^^ value
+                                 ^^^^^^ string
         "#]],
     );
 }
@@ -74,7 +74,7 @@ greet --no-verify teh_flag
                       ^^^^^^ declaration
             >   echo "Hello\nworld, ${person}!"
                       ^^^^^^^^^^^^^ string
-                                             ^ value
+                                             ^ string
             >   printf 'Done %s\n' "$(date)"
                        ^^^^^^^^^^^ value
             >   for file in *.txt; do
