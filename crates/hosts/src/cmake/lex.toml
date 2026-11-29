@@ -2,9 +2,11 @@
 # tree-sitter, as rules. Comments, line and bracket, and the name `function` and `macro` declare.
 # Strings are read past. See the report on what is not expressible.
 
-# `#[[ ... ]]`, and `#[=[ ... ]=]` with as many `=` as the writer likes; `#[` alone is a line.
+# `#[[ ... ]]`, and `#[=[ ... ]=]` with as many `=` as the writer likes: written out for 0 to 4 and
+# for the 71 that CMake's own modules open their documentation with (`#[====...====[.rst:`). `#[`
+# alone is a line comment.
 [[comment]]
-open = "#[[" 
+open = "#[["
 close = "]]"
 [[comment]]
 open = "#[=["
@@ -16,7 +18,87 @@ close = "]==]"
 open = "#[===["
 close = "]===]"
 [[comment]]
+open = "#[====["
+close = "]====]"
+[[comment]]
+open = "#[=======================================================================["
+close = "]=======================================================================]"
+[[comment]]
 open = "#"
+
+# The text of a message: `message(STATUS "Found it")`, the quoted argument after the mode. A
+# quoted argument is a value or a name anywhere else, and read past: the rules cannot say "in
+# `message(`" for a string on its own line, so those are read past too.
+[[string]]
+open = 'message(STATUS "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(FATAL_ERROR "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(WARNING "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(AUTHOR_WARNING "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(SEND_ERROR "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(DEPRECATION "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(NOTICE "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(VERBOSE "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(DEBUG "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(TRACE "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(CHECK_START "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(CHECK_PASS "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message(CHECK_FAIL "'
+close = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = 'message("'
+close = '"'
+escape = '\'
+interpolate = ["${"]
 
 # A quoted argument is text for `message` and a few keywords only, and a value elsewhere.
 [[string]]
@@ -42,5 +124,16 @@ open = "("
 mark = "first"
 [[declare.scope]]
 after = "macro"
+open = "("
+mark = "first"
+# The variable `set(NAME ...)` and `option(NAME ...)` define: the first argument. tree-sitter leaves
+# out CMake's own, `CMAKE_CXX_STANDARD`, which is a use of somebody else's API: the vocabulary
+# holds their words.
+[[declare.scope]]
+after = "set"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "option"
 open = "("
 mark = "first"

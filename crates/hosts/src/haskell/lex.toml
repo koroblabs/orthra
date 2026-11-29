@@ -65,6 +65,7 @@ skip = true
 [[string]]
 open = '"'
 escape = '\'
+whole = true
 
 # `'a'` and `'\n'` are characters, and a name may end in a prime: `go'`.
 [[char]]

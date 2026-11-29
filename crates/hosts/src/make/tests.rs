@@ -41,7 +41,7 @@ endif
             > endef
             >
             > $(info Hello wrold from $(CC))
-                     ^^^^^^^^^^^^^^^^^^^^^^ string
+                     ^^^^^^^^^^^^^^^^ string
             > $(error Missing thing)
                       ^^^^^^^^^^^^^ string
             > ifeq ($(X),yes)

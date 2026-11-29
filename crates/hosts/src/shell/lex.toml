@@ -12,16 +12,50 @@ variable = "$"
 open = "#"
 not = ["#!"]
 
-# The text of a double-quoted string, in the pieces around `$var` and `${...}`.
+# `${name#prefix}`, `${#name}` and `${name//a/b}` are parameter expansions: read past, so the `#`
+# in one is no comment. A `${` in code is read as a string for this and nothing else.
+[[string]]
+open = "${"
+close = "}"
+skip = true
+
+# `$# ` is the argument count, and no comment: read past with the space after it, which also reads
+# past the word that follows, `-gt`.
+[[string]]
+open = "$# "
+close = " "
+skip = true
+# An escaped quote opens none: `eval echo \"$name\"`.
+[[string]]
+open = '\"'
+skip = true
+[[string]]
+open = "\\'"
+skip = true
+
+# The text of a double-quoted string, in the pieces around `$var`, `${...}` and `$(...)`.
 [[string]]
 open = '"'
 escape = '\'
-interpolate = ["$", "${"]
-# A single-quoted string is raw text, nearly always a program for another command; read past.
+cut = false
+interpolate = ["$", "${", "$("]
+# `$'...'`: text with escapes in it, `$'\t'`.
+[[string]]
+open = "$'"
+close = "'"
+escape = '\'
+whole = true
+# A single-quoted string is raw text, nearly always a program for another command: a value, held
+# to known typos.
 [[string]]
 open = "'"
-skip = true
+value = true
+whole = true
 
 # Names being declared, never a use: a function, a variable declared, a loop's variable.
 [declare]
 after = ["function", "local", "export", "readonly", "declare", "typeset", "for"]
+
+[declare.statements]
+ends = "lines"
+assign = ["="]

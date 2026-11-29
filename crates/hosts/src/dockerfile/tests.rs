@@ -24,18 +24,15 @@ WORKDIR /app
               ^^^^^^^^^^^^^^^^ comment
             > ARG VERSION=1.0
                   ^^^^^^^ declaration
-                          ^^^ value
             > FROM golang:${VERSION} AS builder
                                         ^^^^^^^ declaration
             > LABEL org.opencontainers.image.description="Does thing wrold" maintainer="me"
-                                                         ^^^^^^^^^^^^^^^^^^ string
+                                                          ^^^^^^^^^^^^^^^^ string
             > LABEL description="Another one"
-                                ^^^^^^^^^^^^^ string
+                                 ^^^^^^^^^^^ string
             > ENV FOO=bar BAZ="qux quux"
                   ^^^ declaration
-                      ^^^ value
                           ^^^ declaration
-                              ^^^^^^^^^^ value
             > WORKDIR /app
         "#]],
     );

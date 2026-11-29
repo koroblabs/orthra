@@ -15,3 +15,9 @@ endef
 # The last comment.
 
 # And one more comment.
+
+CC := gcc
+CFLAGS += -O2
+override LDFLAGS = -lm
+export PREFIX ?= /usr
+$(info Building everything here)

@@ -1,9 +1,46 @@
 # Where prose is in a makefile, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments and the name `define` declares. See the report on what is not
-# expressible: assignments, messages.
+# tree-sitter, as rules. Comments, the messages a makefile prints, and the names it declares.
+identifier = "-./"
 
 [[comment]]
 open = "#"
 
+# A quoted string in a recipe is the shell's: `@echo "#define BIT(x) (1 << (x))"` holds no comment.
+[[string]]
+open = '"'
+escape = '\'
+skip = true
+[[string]]
+open = "'"
+skip = true
+# An escaped quote opens none: `-DNAME=\"$(VALUE)\"` passes its quotes on to the compiler.
+[[string]]
+open = '\"'
+skip = true
+[[string]]
+open = "\\'"
+skip = true
+
+# The messages a makefile prints for the people who run it: `$(info Building all)`, up to the
+# bracket that closes it, past a `$(reference)` in it.
+[[string]]
+open = "$(info "
+close = ")"
+interpolate = ["$(", "${"]
+[[string]]
+open = "$(warning "
+close = ")"
+interpolate = ["$(", "${"]
+[[string]]
+open = "$(error "
+close = ")"
+interpolate = ["$(", "${"]
+
+# A variable is declared where it is assigned, `export` and `override` included, and so is the name
+# `define` opens. A reference, `$(CC)`, is a use. A `\` ends a line with the statement.
 [declare]
 after = ["define"]
+[declare.statements]
+ends = "lines"
+assign = ["=", ":=", "::=", ":::=", "?=", "+=", "!="]
+heads = ["export", "override", "private"]

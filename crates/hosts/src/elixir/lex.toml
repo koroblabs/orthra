@@ -2,6 +2,11 @@
 # tree-sitter, as rules. Comments, docs, the text of strings and `~s` sigils, and the names a file
 # declares.
 
+# A function name may end in `?` or `!`: `valid?`, `fetch!`. A `.` joins the parts of a module's
+# name, `Plug.Conn`, which the grammar reads as one name and so does the lexer: a path the
+# declarer follows only by `::` or `\\`, and would carry on past `do` to the next word.
+identifier = "?!."
+
 reserved = ["after", "and", "catch", "do", "else", "end", "fn", "false", "in", "nil", "not", "or", "rescue", "true", "when"]
 
 [[comment]]
@@ -38,10 +43,12 @@ doc = true
 [[string]]
 open = '"""'
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = '"'
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = "'''"
@@ -51,57 +58,81 @@ open = "'"
 escape = '\'
 skip = true
 
+# A quoted atom, `:"get_#{name}"`, is a name, and tree-sitter reads none of it.
+[[string]]
+open = ':"'
+close = '"'
+escape = '\'
+interpolate = ["#{"]
+value = true
+[[string]]
+open = ":'"
+close = "'"
+escape = '\'
+interpolate = ["#{"]
+value = true
+
 # `~s` is a string, `~S` one with no escapes; the other sigils, a regex, a word list or a template,
 # are code, and are read past.
 [[string]]
 open = '~s"""'
 close = '"""'
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = "~s'''"
 close = "'''"
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = "~s("
 close = ")"
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = "~s["
 close = "]"
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = "~s{"
 close = "}"
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = "~s<"
 close = ">"
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = "~s/"
 close = "/"
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = "~s|"
 close = "|"
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = '~s"'
 close = '"'
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = "~s'"
 close = "'"
 escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
 interpolate = ["#{"]
 [[string]]
 open = '~S"""'
@@ -138,483 +169,933 @@ close = "'"
 [[string]]
 open = '~r"""'
 close = '"""'
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~r'''"
 close = "'''"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~r("
 close = ")"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~r["
 close = "]"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~r{"
 close = "}"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~r<"
 close = ">"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~r/"
 close = "/"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~r|"
 close = "|"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = '~r"'
 close = '"'
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~r'"
 close = "'"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = '~p"""'
+close = '"""'
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~p'''"
+close = "'''"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~p("
+close = ")"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~p["
+close = "]"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~p{"
+close = "}"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~p<"
+close = ">"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~p/"
+close = "/"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~p|"
+close = "|"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = '~p"'
+close = '"'
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~p'"
+close = "'"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = '~P"""'
+close = '"""'
+value = true
+[[string]]
+open = "~P'''"
+close = "'''"
+value = true
+[[string]]
+open = "~P("
+close = ")"
+value = true
+[[string]]
+open = "~P["
+close = "]"
+value = true
+[[string]]
+open = "~P{"
+close = "}"
+value = true
+[[string]]
+open = "~P<"
+close = ">"
+value = true
+[[string]]
+open = "~P/"
+close = "/"
+value = true
+[[string]]
+open = "~P|"
+close = "|"
+value = true
+[[string]]
+open = '~P"'
+close = '"'
+value = true
+[[string]]
+open = "~P'"
+close = "'"
+value = true
+[[string]]
+open = '~L"""'
+close = '"""'
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~L'''"
+close = "'''"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~L("
+close = ")"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~L["
+close = "]"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~L{"
+close = "}"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~L<"
+close = ">"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~L/"
+close = "/"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~L|"
+close = "|"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = '~L"'
+close = '"'
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~L'"
+close = "'"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = '~E"""'
+close = '"""'
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~E'''"
+close = "'''"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~E("
+close = ")"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~E["
+close = "]"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~E{"
+close = "}"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~E<"
+close = ">"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~E/"
+close = "/"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~E|"
+close = "|"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = '~E"'
+close = '"'
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = "~E'"
+close = "'"
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
+[[string]]
+open = '~F"""'
+close = '"""'
+value = true
+[[string]]
+open = "~F'''"
+close = "'''"
+value = true
+[[string]]
+open = "~F("
+close = ")"
+value = true
+[[string]]
+open = "~F["
+close = "]"
+value = true
+[[string]]
+open = "~F{"
+close = "}"
+value = true
+[[string]]
+open = "~F<"
+close = ">"
+value = true
+[[string]]
+open = "~F/"
+close = "/"
+value = true
+[[string]]
+open = "~F|"
+close = "|"
+value = true
+[[string]]
+open = '~F"'
+close = '"'
+value = true
+[[string]]
+open = "~F'"
+close = "'"
+value = true
+[[string]]
+open = '~V"""'
+close = '"""'
+value = true
+[[string]]
+open = "~V'''"
+close = "'''"
+value = true
+[[string]]
+open = "~V("
+close = ")"
+value = true
+[[string]]
+open = "~V["
+close = "]"
+value = true
+[[string]]
+open = "~V{"
+close = "}"
+value = true
+[[string]]
+open = "~V<"
+close = ">"
+value = true
+[[string]]
+open = "~V/"
+close = "/"
+value = true
+[[string]]
+open = "~V|"
+close = "|"
+value = true
+[[string]]
+open = '~V"'
+close = '"'
+value = true
+[[string]]
+open = "~V'"
+close = "'"
+value = true
 [[string]]
 open = '~R"""'
 close = '"""'
-skip = true
+value = true
 [[string]]
 open = "~R'''"
 close = "'''"
-skip = true
+value = true
 [[string]]
 open = "~R("
 close = ")"
-skip = true
+value = true
 [[string]]
 open = "~R["
 close = "]"
-skip = true
+value = true
 [[string]]
 open = "~R{"
 close = "}"
-skip = true
+value = true
 [[string]]
 open = "~R<"
 close = ">"
-skip = true
+value = true
 [[string]]
 open = "~R/"
 close = "/"
-skip = true
+value = true
 [[string]]
 open = "~R|"
 close = "|"
-skip = true
+value = true
 [[string]]
 open = '~R"'
 close = '"'
-skip = true
+value = true
 [[string]]
 open = "~R'"
 close = "'"
-skip = true
+value = true
 [[string]]
 open = '~w"""'
 close = '"""'
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~w'''"
 close = "'''"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~w("
 close = ")"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~w["
 close = "]"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~w{"
 close = "}"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~w<"
 close = ">"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~w/"
 close = "/"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~w|"
 close = "|"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = '~w"'
 close = '"'
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~w'"
 close = "'"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = '~W"""'
 close = '"""'
-skip = true
+value = true
 [[string]]
 open = "~W'''"
 close = "'''"
-skip = true
+value = true
 [[string]]
 open = "~W("
 close = ")"
-skip = true
+value = true
 [[string]]
 open = "~W["
 close = "]"
-skip = true
+value = true
 [[string]]
 open = "~W{"
 close = "}"
-skip = true
+value = true
 [[string]]
 open = "~W<"
 close = ">"
-skip = true
+value = true
 [[string]]
 open = "~W/"
 close = "/"
-skip = true
+value = true
 [[string]]
 open = "~W|"
 close = "|"
-skip = true
+value = true
 [[string]]
 open = '~W"'
 close = '"'
-skip = true
+value = true
 [[string]]
 open = "~W'"
 close = "'"
-skip = true
+value = true
 [[string]]
 open = '~c"""'
 close = '"""'
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~c'''"
 close = "'''"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~c("
 close = ")"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~c["
 close = "]"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~c{"
 close = "}"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~c<"
 close = ">"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~c/"
 close = "/"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~c|"
 close = "|"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = '~c"'
 close = '"'
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~c'"
 close = "'"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = '~C"""'
 close = '"""'
-skip = true
+value = true
 [[string]]
 open = "~C'''"
 close = "'''"
-skip = true
+value = true
 [[string]]
 open = "~C("
 close = ")"
-skip = true
+value = true
 [[string]]
 open = "~C["
 close = "]"
-skip = true
+value = true
 [[string]]
 open = "~C{"
 close = "}"
-skip = true
+value = true
 [[string]]
 open = "~C<"
 close = ">"
-skip = true
+value = true
 [[string]]
 open = "~C/"
 close = "/"
-skip = true
+value = true
 [[string]]
 open = "~C|"
 close = "|"
-skip = true
+value = true
 [[string]]
 open = '~C"'
 close = '"'
-skip = true
+value = true
 [[string]]
 open = "~C'"
 close = "'"
-skip = true
+value = true
 [[string]]
 open = '~D"""'
 close = '"""'
-skip = true
+value = true
 [[string]]
 open = "~D'''"
 close = "'''"
-skip = true
+value = true
 [[string]]
 open = "~D("
 close = ")"
-skip = true
+value = true
 [[string]]
 open = "~D["
 close = "]"
-skip = true
+value = true
 [[string]]
 open = "~D{"
 close = "}"
-skip = true
+value = true
 [[string]]
 open = "~D<"
 close = ">"
-skip = true
+value = true
 [[string]]
 open = "~D/"
 close = "/"
-skip = true
+value = true
 [[string]]
 open = "~D|"
 close = "|"
-skip = true
+value = true
 [[string]]
 open = '~D"'
 close = '"'
-skip = true
+value = true
 [[string]]
 open = "~D'"
 close = "'"
-skip = true
+value = true
 [[string]]
 open = '~H"""'
 close = '"""'
-skip = true
+value = true
 [[string]]
 open = "~H'''"
 close = "'''"
-skip = true
+value = true
 [[string]]
 open = "~H("
 close = ")"
-skip = true
+value = true
 [[string]]
 open = "~H["
 close = "]"
-skip = true
+value = true
 [[string]]
 open = "~H{"
 close = "}"
-skip = true
+value = true
 [[string]]
 open = "~H<"
 close = ">"
-skip = true
+value = true
 [[string]]
 open = "~H/"
 close = "/"
-skip = true
+value = true
 [[string]]
 open = "~H|"
 close = "|"
-skip = true
+value = true
 [[string]]
 open = '~H"'
 close = '"'
-skip = true
+value = true
 [[string]]
 open = "~H'"
 close = "'"
-skip = true
+value = true
 [[string]]
 open = '~N"""'
 close = '"""'
-skip = true
+value = true
 [[string]]
 open = "~N'''"
 close = "'''"
-skip = true
+value = true
 [[string]]
 open = "~N("
 close = ")"
-skip = true
+value = true
 [[string]]
 open = "~N["
 close = "]"
-skip = true
+value = true
 [[string]]
 open = "~N{"
 close = "}"
-skip = true
+value = true
 [[string]]
 open = "~N<"
 close = ">"
-skip = true
+value = true
 [[string]]
 open = "~N/"
 close = "/"
-skip = true
+value = true
 [[string]]
 open = "~N|"
 close = "|"
-skip = true
+value = true
 [[string]]
 open = '~N"'
 close = '"'
-skip = true
+value = true
 [[string]]
 open = "~N'"
 close = "'"
-skip = true
+value = true
 [[string]]
 open = '~T"""'
 close = '"""'
-skip = true
+value = true
 [[string]]
 open = "~T'''"
 close = "'''"
-skip = true
+value = true
 [[string]]
 open = "~T("
 close = ")"
-skip = true
+value = true
 [[string]]
 open = "~T["
 close = "]"
-skip = true
+value = true
 [[string]]
 open = "~T{"
 close = "}"
-skip = true
+value = true
 [[string]]
 open = "~T<"
 close = ">"
-skip = true
+value = true
 [[string]]
 open = "~T/"
 close = "/"
-skip = true
+value = true
 [[string]]
 open = "~T|"
 close = "|"
-skip = true
+value = true
 [[string]]
 open = '~T"'
 close = '"'
-skip = true
+value = true
 [[string]]
 open = "~T'"
 close = "'"
-skip = true
+value = true
 [[string]]
 open = '~U"""'
 close = '"""'
-skip = true
+value = true
 [[string]]
 open = "~U'''"
 close = "'''"
-skip = true
+value = true
 [[string]]
 open = "~U("
 close = ")"
-skip = true
+value = true
 [[string]]
 open = "~U["
 close = "]"
-skip = true
+value = true
 [[string]]
 open = "~U{"
 close = "}"
-skip = true
+value = true
 [[string]]
 open = "~U<"
 close = ">"
-skip = true
+value = true
 [[string]]
 open = "~U/"
 close = "/"
-skip = true
+value = true
 [[string]]
 open = "~U|"
 close = "|"
-skip = true
+value = true
 [[string]]
 open = '~U"'
 close = '"'
-skip = true
+value = true
 [[string]]
 open = "~U'"
 close = "'"
-skip = true
+value = true
 [[string]]
 open = '~e"""'
 close = '"""'
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~e'''"
 close = "'''"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~e("
 close = ")"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~e["
 close = "]"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~e{"
 close = "}"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~e<"
 close = ">"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~e/"
 close = "/"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~e|"
 close = "|"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = '~e"'
 close = '"'
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 [[string]]
 open = "~e'"
 close = "'"
-skip = true
+escape = '\'
+escapes = "\\\"'#0abdefnrstuvxU{}()[]<>|/ "
+interpolate = ["#{"]
+value = true
 
 # Names being declared, never a use: a function, a macro, a guard or a protocol by its keyword, and
 # a function's parameters, plain or with a default.
@@ -626,28 +1107,28 @@ after = [
 [[declare.scope]]
 after = "def"
 open = "("
-mark = "first"
+mark = "params"
 [[declare.scope]]
 after = "defp"
 open = "("
-mark = "first"
+mark = "params"
 [[declare.scope]]
 after = "defmacro"
 open = "("
-mark = "first"
+mark = "params"
 [[declare.scope]]
 after = "defmacrop"
 open = "("
-mark = "first"
+mark = "params"
 [[declare.scope]]
 after = "defguard"
 open = "("
-mark = "first"
+mark = "params"
 [[declare.scope]]
 after = "defguardp"
 open = "("
-mark = "first"
+mark = "params"
 [[declare.scope]]
 after = "defdelegate"
 open = "("
-mark = "first"
+mark = "params"

@@ -1,11 +1,59 @@
 # Where prose is in a Dockerfile, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, not the parser directives, and the stage name `AS` declares.
-# See the report on what is not expressible: labels, `ARG` and `ENV`.
+# tree-sitter, as rules. Comments, not the parser directives, and the names `ARG`, `ENV` and the
+# stage `AS` declare. `RUN`, `CMD`, `ENTRYPOINT` and `HEALTHCHECK` are shell, and not read.
 
 # A parser directive is a setting, `# syntax=docker/dockerfile:1`, and no comment.
 [[comment]]
 open = "#"
 not = ["# syntax=", "#syntax=", "# escape=", "#escape=", "# check=", "#check="]
 
+# The prose of an image's metadata: `LABEL description="..."` and the OCI annotations, whose keys
+# end in the same words. The quoted value is text; a key is any of them in any `LABEL`.
+[[string]]
+open = 'description="'
+close = '"'
+[[string]]
+open = "description='"
+close = "'"
+[[string]]
+open = 'title="'
+close = '"'
+[[string]]
+open = "title='"
+close = "'"
+[[string]]
+open = 'summary="'
+close = '"'
+[[string]]
+open = "summary='"
+close = "'"
+
+# A quoted string, and a `${...}`, in a `RUN` is the shell's: a `#` in one, `"$#"` or
+# `${version#v}`, is no comment.
+[[string]]
+open = '"'
+escape = '\'
+skip = true
+[[string]]
+open = "'"
+skip = true
+[[string]]
+open = "${"
+close = "}"
+skip = true
+
+# Instructions are case-insensitive: `FROM x AS name`, `from x as name`. An `ENV` declares every
+# name it assigns, `ENV FOO=bar BAZ="qux"`, to its line's end, a `\` continuing it.
 [declare]
-after = ["AS", "as"]
+after = ["ARG", "arg", "Arg", "AS", "as", "As"]
+[declare.statements]
+ends = "lines"
+[[declare.list]]
+after = "ENV"
+mark = "assigned"
+[[declare.list]]
+after = "env"
+mark = "assigned"
+[[declare.list]]
+after = "Env"
+mark = "assigned"

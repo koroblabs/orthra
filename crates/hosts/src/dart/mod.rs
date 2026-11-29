@@ -46,5 +46,7 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     ],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: false,
+    // `lex.toml` waits on the engine for a raw string of an escape alone, `r'raw \n text'`,
+    // which tree-sitter reads as no span.
     lex: None,
 });

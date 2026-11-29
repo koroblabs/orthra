@@ -14,3 +14,5 @@ function GetThing {
 class Widget : Base {
   [string]$Label
 }
+$count = 3
+Write-Output 'A plain message here'

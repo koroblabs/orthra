@@ -1,27 +1,67 @@
 # Where prose is in PowerShell, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Only comments and declarations: a string is one token to the grammar,
-# quotes and `$variables` inside the node, and the lexer's strings are the text between quotes.
+# tree-sitter, as rules. A string is one token to the grammar, quotes and `$variables` inside the
+# node, held to known typos when it holds a `$variable`, a `$(...)` or a backtick, and spell-checked
+# when it holds none. The lexer cuts a double-quoted string around its `$variables` instead, so the
+# text between them is spell-checked, which is the one place it reads more.
 
 reserved = [
   "begin", "break", "catch", "class", "continue", "data", "do", "dynamicparam", "else", "elseif",
   "end", "enum", "exit", "filter", "finally", "for", "foreach", "from", "function", "if", "in",
-  "param", "process", "return", "switch", "throw", "trap", "try", "until", "using", "var", "while",
+  "param", "process", "return", "switch", "throw", "trap", "try", "until", "using", "var", "while", "true", "false", "null",
 ]
 variable = "$"
+# `Get-Item`, `global:prompt` and `$script:IsLinuxOS` are one name each.
+identifier = "-:"
 
 [[comment]]
 open = "<#"
 close = "#>"
+# `#Requires -Version 3.0` names modules and versions: no prose, and read as code.
 [[comment]]
 open = "#"
+not = ["#Requires", "#requires", "#REQUIRES"]
+
+# A here-string is a program or a document in another format: a value, held to known typos, whole.
+[[string]]
+open = '@"'
+close = '"@'
+value = true
+whole = true
+[[string]]
+open = "@'"
+close = "'@"
+value = true
+whole = true
+# A double-quoted string's text, in the pieces around `$name` and `$(...)`; a backtick escapes.
+[[string]]
+open = '"'
+escape = '`'
+doubled = true
+value = true
+interpolate = ["$", "${", "$("]
+# A single-quoted string is verbatim, and `''` is a quote in it.
+[[string]]
+open = "'"
+doubled = true
+whole = true
 
 # Names being declared, never a use: a function, a class, an enum, a variable assigned, and a
-# function's parameters.
+# function's parameters. PowerShell's keywords are case-insensitive, and written `Function`, `Param`
+# and `function` all the same.
 [declare]
-after = ["function", "class", "enum"]
+after = ["function", "Function", "FUNCTION", "class", "Class", "enum", "Enum"]
 assign = true
+# `$total = 0` declares `$total`.
 [[declare.scope]]
 after = "param"
+open = "("
+mark = "variables"
+[[declare.scope]]
+after = "Param"
+open = "("
+mark = "variables"
+[[declare.scope]]
+after = "PARAM"
 open = "("
 mark = "variables"
 [[declare.scope]]
@@ -29,6 +69,18 @@ after = "function"
 open = "("
 mark = "variables"
 [[declare.scope]]
+after = "Function"
+open = "("
+mark = "variables"
+[[declare.scope]]
+after = "FUNCTION"
+open = "("
+mark = "variables"
+[[declare.scope]]
 after = "class"
+open = "{"
+mark = "variables"
+[[declare.scope]]
+after = "Class"
 open = "{"
 mark = "variables"

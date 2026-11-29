@@ -3,12 +3,15 @@
 # written after a type, `String name` or `List<int> numbers`, has no keyword before it, and is only
 # found here after `var` or a built-in type with nothing between.
 
+# A name may hold a `$`, `get$name`, which generated code uses.
+identifier = "$"
+
 reserved = [
-  "abstract", "as", "assert", "async", "await", "base", "break", "case", "catch", "class", "const",
-  "continue", "default", "do", "else", "enum", "export", "extends", "extension", "external",
-  "factory", "false", "final", "finally", "for", "if", "implements", "import", "in", "interface",
-  "is", "late", "library", "mixin", "new", "null", "on", "part", "required", "return", "sealed",
-  "static", "super", "switch", "this", "throw", "true", "try", "typedef", "var", "while", "with",
+  "as", "assert", "await", "break", "case", "catch", "class", "continue",
+  "default", "do", "else", "enum", "export", "extends", "extension", "false",
+  "finally", "for", "if", "implements", "import", "in", "is", "library",
+  "mixin", "new", "null", "on", "part", "return", "super", "switch",
+  "this", "throw", "true", "try", "typedef", "while", "with",
   "yield",
 ]
 
@@ -34,19 +37,19 @@ nested = true
 [[string]]
 open = "r'''"
 close = "'''"
-skip = true
+value = true
 [[string]]
 open = 'r"""'
 close = '"""'
-skip = true
+value = true
 [[string]]
 open = "r'"
 close = "'"
-skip = true
+value = true
 [[string]]
 open = 'r"'
 close = '"'
-skip = true
+value = true
 [[string]]
 open = "'''"
 escape = '\'
@@ -64,16 +67,29 @@ open = '"'
 escape = '\'
 interpolate = ["$", "${"]
 
-# Names being declared, never a use. `var` and a built-in type before a name are read past; a name
-# after any other type is not found.
+# Names being declared, never a use: a type's, and a name after its type, `String name`,
+# `final count = 0`, `void run(int times)`, a parameter's or a field's. `get` and `set` read past
+# before the name they declare.
 [declare]
-after = [
-  "class", "mixin", "extension", "enum", "typedef", "get", "set", "var", "void", "int", "double",
-  "bool", "num", "dynamic",
-]
+after = ["class", "mixin", "extension", "enum", "typedef"]
 skip = [
-  "var", "void", "int", "double", "bool", "num", "dynamic", "class", "get", "set", "Function",
+  "abstract", "base", "sealed", "interface", "const", "static", "external",
+  "covariant", "required", "factory", "async", "get", "set",
 ]
+[declare.typed]
+paths = ["."]
+suffixes = ["?"]
+before = ["in"]
+annotation = "@"
+after = ["for", "catch"]
+keywords = ["Function", "final", "late", "void", "int", "double", "bool", "num", "dynamic"]
+classes = ["class", "mixin", "extension", "enum"]
+# `const limit = 3`: a name before `=`, which a type would not make a constructor of: `const Text()`.
+[declare.statements]
+assign = ["="]
+blocks = ["{"]
+heads = ["const"]
+
 # An enum's entries.
 [[declare.scope]]
 after = "enum"
@@ -93,3 +109,49 @@ until = ";"
 [[skip]]
 word = "library"
 until = ";"
+
+# An annotation holds a name or a tool's setting, no text: `@Deprecated('Use other')`.
+[[skip]]
+word = "Deprecated"
+after = "@"
+args = "("
+[[skip]]
+word = "pragma"
+after = "@"
+args = "("
+[[skip]]
+word = "JsonKey"
+after = "@"
+args = "("
+[[skip]]
+word = "JsonSerializable"
+after = "@"
+args = "("
+[[skip]]
+word = "JsonEnum"
+after = "@"
+args = "("
+[[skip]]
+word = "Since"
+after = "@"
+args = "("
+[[skip]]
+word = "TypedGoRoute"
+after = "@"
+args = "("
+[[skip]]
+word = "TypedShellRoute"
+after = "@"
+args = "("
+[[skip]]
+word = "TypedStatefulShellRoute"
+after = "@"
+args = "("
+[[skip]]
+word = "TypedStatefulShellBranch"
+after = "@"
+args = "("
+[[skip]]
+word = "TypedRelativeGoRoute"
+after = "@"
+args = "("

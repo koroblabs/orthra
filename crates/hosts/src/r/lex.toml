@@ -1,6 +1,9 @@
 # Where prose is in R, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
 # as rules.
 
+# A name may hold a `.`, `my.data`.
+identifier = "."
+
 reserved = [
   "break", "else", "FALSE", "for", "function", "if", "in", "Inf", "NA", "NaN", "next", "NULL",
   "repeat", "TRUE", "while",
@@ -16,9 +19,11 @@ open = "#"
 [[string]]
 open = '"'
 escape = '\'
+cut = false
 [[string]]
 open = "'"
 escape = '\'
+cut = false
 # R 4's raw strings, `r"(...)"`.
 [[string]]
 open = 'r"('
@@ -49,8 +54,23 @@ args = "("
 [[skip]]
 word = "source"
 args = "("
+[[skip]]
+word = "sys.source"
+args = "("
+[[skip]]
+word = "file.path"
+args = "("
+[[skip]]
+word = "system.file"
+args = "("
 
-# Names being declared, never a use: a function's parameters.
+# Names being declared, never a use: what `<-`, `<<-` and `=` assign to, `total <- 0`, and a
+# function's parameters. `df$col <- 1` and `names(x) <- y` set somebody else's, and no name is
+# declared.
+[declare.statements]
+ends = "values"
+assign = ["<-", "<<-", "="]
+blocks = ["{"]
 [[declare.scope]]
 after = "function"
 open = "("

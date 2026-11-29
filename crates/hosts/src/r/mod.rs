@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -69,5 +69,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     },
     // `"mpg"`, `"%Y-%m-%d"`, `"data.frame"`: a string of one token is a column, a format or a class.
     one_token_strings_are_values: true,
-    lex: None,
+    lex: Some(Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.R"),
+        replaces: false,
+    }),
 });

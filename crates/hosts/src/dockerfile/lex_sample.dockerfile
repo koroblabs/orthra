@@ -9,3 +9,4 @@ RUN go build ./...
 FROM scratch as runtime
 COPY --from=builder /app /app
 # The last comment.
+ARG VERSION

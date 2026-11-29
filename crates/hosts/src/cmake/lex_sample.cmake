@@ -11,3 +11,5 @@ endfunction()
 
 macro(shout)
 endmacro()
+set(WIDGET_COUNT 3)
+message(STATUS "Configuring the widgets")

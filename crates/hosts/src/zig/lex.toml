@@ -27,11 +27,13 @@ open = '"'
 escape = '\'
 
 # A multiline string, `\\` at the start of each line, holds source code, a format or data as often
-# as text: tree-sitter holds it to known typos only (`@value`); read past here.
+# as text: tree-sitter holds it to known typos only (`@value`), all its lines as one span; here each
+# line is one.
 [[string]]
 open = "\\\\"
 close = "\n"
-skip = true
+whole = true
+value = true
 
 # `'a'` and `'\n'` are characters.
 [[char]]
@@ -72,6 +74,9 @@ args = "("
 # an enum or a union, and a parameter.
 [declare]
 after = ["const", "var", "fn"]
+# A `const` right after `]` or `*` is a pointer's qualifier, `[]const u8`, `*const Ast`, and declares
+# nothing.
+types = ["]", "*"]
 [[declare.scope]]
 after = "fn"
 open = "("

@@ -31,5 +31,7 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     generated_files: &["mix.lock"],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: true,
+    // `lex.toml` waits on the engine for a doc's quotes, `@doc "Short doc."`, sigils' text, and
+    // keywords' atoms, `do:`.
     lex: None,
 });
