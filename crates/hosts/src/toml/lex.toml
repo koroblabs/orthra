@@ -1,0 +1,16 @@
+# Where prose is in TOML, for the lexer (`orthra-lex`): comments and the text of strings. A basic
+# string's `\n` is an escape; a literal string has none.
+
+[[comment]]
+open = "#"
+
+[[string]]
+open = '"""'
+escape = '\'
+[[string]]
+open = "'''"
+[[string]]
+open = '"'
+escape = '\'
+[[string]]
+open = "'"

@@ -1,0 +1,12 @@
+// A JSONC comment about the package
+{
+  /* A block comment
+     over two lines */
+  "name": "sample project",
+  "description": "Reads the configuration\nand reports mistakes",
+  "keywords": ["spelling", "a quiet checker"],
+  "version": "1.0.0",
+  "count": 3,
+  "scripts": { "build": "cargo build" },
+  "nested": { "title": "A nested sentence here", "flag": true }
+}

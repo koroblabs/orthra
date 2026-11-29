@@ -1,0 +1,90 @@
+# Where prose is in Ruby, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Heredoc bodies are not captured by the query and the lexer cannot say that: no rule
+# for them is written here.
+
+reserved = [
+  "alias", "and", "begin", "break", "case", "class", "def", "defined?", "do", "else", "elsif",
+  "end", "ensure", "false", "for", "if", "in", "module", "next", "nil", "not", "or", "redo",
+  "rescue", "retry", "return", "self", "super", "then", "true", "undef", "unless", "until", "when",
+  "while", "yield",
+]
+
+# A comment line that starts a YARD tag is a doc comment. The interpreter line and the magic
+# comments tools read (`# frozen_string_literal: true`) are no prose.
+[[comment]]
+open = "# @"
+doc = true
+[[comment]]
+open = "#@"
+doc = true
+[[comment]]
+open = "#"
+not = [
+  "#!", "# -*-", "#-*-", "# frozen_string_literal:", "#frozen_string_literal:", "# typed:",
+  "# encoding:", "# coding:", "# warn_indent:", "# shareable_constant_value:", "# :nodoc:",
+  "# :stopdoc:", "# :nocov:",
+]
+
+# The text of a string, in pieces between its escapes and its `#{interpolation}`.
+[[string]]
+open = '"'
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = "'"
+escape = '\'
+escapes = "\\'"
+[[string]]
+open = "%Q("
+close = ")"
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = "%q("
+close = ")"
+escape = '\'
+escapes = "\\)"
+[[string]]
+open = "%("
+close = ")"
+escape = '\'
+interpolate = ["#{"]
+# Not strings of this rule: a symbol, a regular expression, a `%w[]` word list and a command.
+[[string]]
+open = ':"'
+close = '"'
+escape = '\'
+skip = true
+[[string]]
+open = "%w["
+close = "]"
+skip = true
+[[string]]
+open = "%i["
+close = "]"
+skip = true
+[[string]]
+open = "%r{"
+close = "}"
+skip = true
+[[string]]
+open = "`"
+escape = '\'
+skip = true
+
+# A path that is loaded is not text.
+[[skip]]
+word = "require"
+until = "\n"
+[[skip]]
+word = "require_relative"
+until = "\n"
+
+# Names being declared, never a use: a method, a class, a module, and a method's parameters.
+[declare]
+after = ["def", "class", "module"]
+closure = "|"
+[[declare.scope]]
+after = "def"
+open = "("
+mark = "first"

@@ -1,0 +1,653 @@
+# Where prose is in Elixir, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Comments, docs, the text of strings and `~s` sigils, and the names a file
+# declares.
+
+reserved = ["after", "and", "catch", "do", "else", "end", "fn", "false", "in", "nil", "not", "or", "rescue", "true", "when"]
+
+[[comment]]
+open = "#"
+
+# The Markdown of `@doc`, `@moduledoc` and `@typedoc`, a heredoc or a string.
+[[comment]]
+open = "@doc \"\"\"\n"
+close = '"""'
+doc = true
+[[comment]]
+open = '@doc "'
+close = '"'
+doc = true
+[[comment]]
+open = "@moduledoc \"\"\"\n"
+close = '"""'
+doc = true
+[[comment]]
+open = '@moduledoc "'
+close = '"'
+doc = true
+[[comment]]
+open = "@typedoc \"\"\"\n"
+close = '"""'
+doc = true
+[[comment]]
+open = '@typedoc "'
+close = '"'
+doc = true
+
+# The text of a string, without its quotes, between its escapes and its interpolations. A charlist
+# is no string, and is read past.
+[[string]]
+open = '"""'
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = '"'
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = "'''"
+skip = true
+[[string]]
+open = "'"
+escape = '\'
+skip = true
+
+# `~s` is a string, `~S` one with no escapes; the other sigils, a regex, a word list or a template,
+# are code, and are read past.
+[[string]]
+open = '~s"""'
+close = '"""'
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = "~s'''"
+close = "'''"
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = "~s("
+close = ")"
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = "~s["
+close = "]"
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = "~s{"
+close = "}"
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = "~s<"
+close = ">"
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = "~s/"
+close = "/"
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = "~s|"
+close = "|"
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = '~s"'
+close = '"'
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = "~s'"
+close = "'"
+escape = '\'
+interpolate = ["#{"]
+[[string]]
+open = '~S"""'
+close = '"""'
+[[string]]
+open = "~S'''"
+close = "'''"
+[[string]]
+open = "~S("
+close = ")"
+[[string]]
+open = "~S["
+close = "]"
+[[string]]
+open = "~S{"
+close = "}"
+[[string]]
+open = "~S<"
+close = ">"
+[[string]]
+open = "~S/"
+close = "/"
+[[string]]
+open = "~S|"
+close = "|"
+[[string]]
+open = '~S"'
+close = '"'
+[[string]]
+open = "~S'"
+close = "'"
+
+# A regex, a word list, a date or a template: code, and none of it is text.
+[[string]]
+open = '~r"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~r'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~r("
+close = ")"
+skip = true
+[[string]]
+open = "~r["
+close = "]"
+skip = true
+[[string]]
+open = "~r{"
+close = "}"
+skip = true
+[[string]]
+open = "~r<"
+close = ">"
+skip = true
+[[string]]
+open = "~r/"
+close = "/"
+skip = true
+[[string]]
+open = "~r|"
+close = "|"
+skip = true
+[[string]]
+open = '~r"'
+close = '"'
+skip = true
+[[string]]
+open = "~r'"
+close = "'"
+skip = true
+[[string]]
+open = '~R"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~R'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~R("
+close = ")"
+skip = true
+[[string]]
+open = "~R["
+close = "]"
+skip = true
+[[string]]
+open = "~R{"
+close = "}"
+skip = true
+[[string]]
+open = "~R<"
+close = ">"
+skip = true
+[[string]]
+open = "~R/"
+close = "/"
+skip = true
+[[string]]
+open = "~R|"
+close = "|"
+skip = true
+[[string]]
+open = '~R"'
+close = '"'
+skip = true
+[[string]]
+open = "~R'"
+close = "'"
+skip = true
+[[string]]
+open = '~w"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~w'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~w("
+close = ")"
+skip = true
+[[string]]
+open = "~w["
+close = "]"
+skip = true
+[[string]]
+open = "~w{"
+close = "}"
+skip = true
+[[string]]
+open = "~w<"
+close = ">"
+skip = true
+[[string]]
+open = "~w/"
+close = "/"
+skip = true
+[[string]]
+open = "~w|"
+close = "|"
+skip = true
+[[string]]
+open = '~w"'
+close = '"'
+skip = true
+[[string]]
+open = "~w'"
+close = "'"
+skip = true
+[[string]]
+open = '~W"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~W'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~W("
+close = ")"
+skip = true
+[[string]]
+open = "~W["
+close = "]"
+skip = true
+[[string]]
+open = "~W{"
+close = "}"
+skip = true
+[[string]]
+open = "~W<"
+close = ">"
+skip = true
+[[string]]
+open = "~W/"
+close = "/"
+skip = true
+[[string]]
+open = "~W|"
+close = "|"
+skip = true
+[[string]]
+open = '~W"'
+close = '"'
+skip = true
+[[string]]
+open = "~W'"
+close = "'"
+skip = true
+[[string]]
+open = '~c"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~c'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~c("
+close = ")"
+skip = true
+[[string]]
+open = "~c["
+close = "]"
+skip = true
+[[string]]
+open = "~c{"
+close = "}"
+skip = true
+[[string]]
+open = "~c<"
+close = ">"
+skip = true
+[[string]]
+open = "~c/"
+close = "/"
+skip = true
+[[string]]
+open = "~c|"
+close = "|"
+skip = true
+[[string]]
+open = '~c"'
+close = '"'
+skip = true
+[[string]]
+open = "~c'"
+close = "'"
+skip = true
+[[string]]
+open = '~C"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~C'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~C("
+close = ")"
+skip = true
+[[string]]
+open = "~C["
+close = "]"
+skip = true
+[[string]]
+open = "~C{"
+close = "}"
+skip = true
+[[string]]
+open = "~C<"
+close = ">"
+skip = true
+[[string]]
+open = "~C/"
+close = "/"
+skip = true
+[[string]]
+open = "~C|"
+close = "|"
+skip = true
+[[string]]
+open = '~C"'
+close = '"'
+skip = true
+[[string]]
+open = "~C'"
+close = "'"
+skip = true
+[[string]]
+open = '~D"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~D'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~D("
+close = ")"
+skip = true
+[[string]]
+open = "~D["
+close = "]"
+skip = true
+[[string]]
+open = "~D{"
+close = "}"
+skip = true
+[[string]]
+open = "~D<"
+close = ">"
+skip = true
+[[string]]
+open = "~D/"
+close = "/"
+skip = true
+[[string]]
+open = "~D|"
+close = "|"
+skip = true
+[[string]]
+open = '~D"'
+close = '"'
+skip = true
+[[string]]
+open = "~D'"
+close = "'"
+skip = true
+[[string]]
+open = '~H"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~H'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~H("
+close = ")"
+skip = true
+[[string]]
+open = "~H["
+close = "]"
+skip = true
+[[string]]
+open = "~H{"
+close = "}"
+skip = true
+[[string]]
+open = "~H<"
+close = ">"
+skip = true
+[[string]]
+open = "~H/"
+close = "/"
+skip = true
+[[string]]
+open = "~H|"
+close = "|"
+skip = true
+[[string]]
+open = '~H"'
+close = '"'
+skip = true
+[[string]]
+open = "~H'"
+close = "'"
+skip = true
+[[string]]
+open = '~N"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~N'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~N("
+close = ")"
+skip = true
+[[string]]
+open = "~N["
+close = "]"
+skip = true
+[[string]]
+open = "~N{"
+close = "}"
+skip = true
+[[string]]
+open = "~N<"
+close = ">"
+skip = true
+[[string]]
+open = "~N/"
+close = "/"
+skip = true
+[[string]]
+open = "~N|"
+close = "|"
+skip = true
+[[string]]
+open = '~N"'
+close = '"'
+skip = true
+[[string]]
+open = "~N'"
+close = "'"
+skip = true
+[[string]]
+open = '~T"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~T'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~T("
+close = ")"
+skip = true
+[[string]]
+open = "~T["
+close = "]"
+skip = true
+[[string]]
+open = "~T{"
+close = "}"
+skip = true
+[[string]]
+open = "~T<"
+close = ">"
+skip = true
+[[string]]
+open = "~T/"
+close = "/"
+skip = true
+[[string]]
+open = "~T|"
+close = "|"
+skip = true
+[[string]]
+open = '~T"'
+close = '"'
+skip = true
+[[string]]
+open = "~T'"
+close = "'"
+skip = true
+[[string]]
+open = '~U"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~U'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~U("
+close = ")"
+skip = true
+[[string]]
+open = "~U["
+close = "]"
+skip = true
+[[string]]
+open = "~U{"
+close = "}"
+skip = true
+[[string]]
+open = "~U<"
+close = ">"
+skip = true
+[[string]]
+open = "~U/"
+close = "/"
+skip = true
+[[string]]
+open = "~U|"
+close = "|"
+skip = true
+[[string]]
+open = '~U"'
+close = '"'
+skip = true
+[[string]]
+open = "~U'"
+close = "'"
+skip = true
+[[string]]
+open = '~e"""'
+close = '"""'
+skip = true
+[[string]]
+open = "~e'''"
+close = "'''"
+skip = true
+[[string]]
+open = "~e("
+close = ")"
+skip = true
+[[string]]
+open = "~e["
+close = "]"
+skip = true
+[[string]]
+open = "~e{"
+close = "}"
+skip = true
+[[string]]
+open = "~e<"
+close = ">"
+skip = true
+[[string]]
+open = "~e/"
+close = "/"
+skip = true
+[[string]]
+open = "~e|"
+close = "|"
+skip = true
+[[string]]
+open = '~e"'
+close = '"'
+skip = true
+[[string]]
+open = "~e'"
+close = "'"
+skip = true
+
+# Names being declared, never a use: a function, a macro, a guard or a protocol by its keyword, and
+# a function's parameters, plain or with a default.
+[declare]
+after = [
+  "def", "defp", "defmacro", "defmacrop", "defguard", "defguardp", "defdelegate", "defmodule",
+  "defprotocol",
+]
+[[declare.scope]]
+after = "def"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "defp"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "defmacro"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "defmacrop"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "defguard"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "defguardp"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "defdelegate"
+open = "("
+mark = "first"

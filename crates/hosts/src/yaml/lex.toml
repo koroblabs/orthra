@@ -1,0 +1,11 @@
+# Where prose is in YAML, for the lexer (`orthra-lex`): comments and quoted strings. Plain and
+# block scalars, and the keys, have no delimiters the rules can read.
+
+[[comment]]
+open = "#"
+
+[[string]]
+open = '"'
+escape = '\'
+[[string]]
+open = "'"

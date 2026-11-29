@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!-- Seperates the build. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <artifactId>maven-compiler-plugin</artifactId>
+  <version>3.11.0</version>
+  <name>Apache Maven Compiler Plugin</name>
+  <description>Compiles the sources. Fish &amp; chips.</description>
+  <mixed>Use <b>this</b> one</mixed>
+  <developer><name>A Person</name></developer>
+  <script><![CDATA[ var recieve = 1; ]]></script>
+  <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">
+    <TextView android:id="@+id/greeting" android:text="Hello wrold" android:hint="Type here" />
+    <Button android:contentDescription="Sends the form" android:onClick="send" />
+  </LinearLayout>
+</project>

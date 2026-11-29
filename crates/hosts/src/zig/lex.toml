@@ -1,0 +1,90 @@
+# Where prose is in Zig, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Comments, doc comments, the text of strings, and the names a file declares.
+
+reserved = [
+  "addrspace", "align", "allowzero", "and", "anyframe", "anytype", "asm", "async", "await",
+  "break", "callconv", "catch", "comptime", "const", "continue", "defer", "else", "enum",
+  "errdefer", "error", "export", "extern", "fn", "for", "if", "inline", "linksection", "noalias",
+  "nosuspend", "noinline", "opaque", "or", "orelse", "packed", "pub", "resume", "return", "struct",
+  "suspend", "switch", "test", "threadlocal", "try", "union", "unreachable", "usingnamespace",
+  "var", "volatile", "while",
+]
+
+# `///` documents the declaration after it and `//!` its container; `////` is a plain comment.
+[[comment]]
+open = "///"
+doc = true
+not = ["////"]
+[[comment]]
+open = "//!"
+doc = true
+[[comment]]
+open = "//"
+
+# The text of a string, in pieces between its escapes.
+[[string]]
+open = '"'
+escape = '\'
+
+# A multiline string, `\\` at the start of each line, holds source code, a format or data as often
+# as text: tree-sitter holds it to known typos only (`@value`); read past here.
+[[string]]
+open = "\\\\"
+close = "\n"
+skip = true
+
+# `'a'` and `'\n'` are characters.
+[[char]]
+quote = "'"
+escape = '\'
+
+# A string that is an argument of a builtin is a path or a name: `@import("std")`,
+# `@embedFile("data.txt")`, `@hasDecl(T, "init")`, `@field(value, "name")`.
+[[skip]]
+word = "import"
+args = "("
+[[skip]]
+word = "embedFile"
+args = "("
+[[skip]]
+word = "hasDecl"
+args = "("
+[[skip]]
+word = "hasField"
+args = "("
+[[skip]]
+word = "field"
+args = "("
+[[skip]]
+word = "compileError"
+args = "("
+[[skip]]
+word = "compileLog"
+args = "("
+[[skip]]
+word = "cImport"
+args = "("
+[[skip]]
+word = "export"
+args = "("
+
+# Names being declared, never a use: a constant, a variable or a function, the fields of a struct,
+# an enum or a union, and a parameter.
+[declare]
+after = ["const", "var", "fn"]
+[[declare.scope]]
+after = "fn"
+open = "("
+mark = "named"
+[[declare.scope]]
+after = "struct"
+open = "{"
+mark = "first"
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "first"
+[[declare.scope]]
+after = "union"
+open = "{"
+mark = "first"

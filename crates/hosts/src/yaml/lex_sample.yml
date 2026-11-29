@@ -1,0 +1,21 @@
+# Builds and tests on every push.
+name: Continuous integration
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Run the tests"
+        run: cargo test --workspace
+      - name: Explain
+        run: |
+          echo "Hello\nworld"
+          just test
+description: >
+  A folded block
+  of prose.
+script:
+  - cargo build --relase
+command: ["sh", "-c", "echo qzxv"]

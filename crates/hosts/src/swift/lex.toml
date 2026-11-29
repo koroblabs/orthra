@@ -1,0 +1,86 @@
+# Where prose is in Swift, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Comments, doc comments, the text of strings, and the names a file
+# declares.
+
+reserved = [
+  "actor", "as", "associatedtype", "async", "await", "break", "case", "catch", "class", "continue",
+  "default", "defer", "deinit", "do", "else", "enum", "extension", "fallthrough", "false",
+  "fileprivate", "final", "for", "func", "guard", "if", "import", "in", "indirect", "init",
+  "inout", "internal", "is", "lazy", "let", "mutating", "nil", "nonmutating", "open", "operator",
+  "override", "private", "protocol", "public", "repeat", "rethrows", "return", "self", "Self",
+  "static", "struct", "subscript", "super", "switch", "throw", "throws", "true", "try",
+  "typealias", "var", "where", "while",
+]
+
+# `///` and `/** */` are doc comments; `////`, `/**/` and `/***` are plain ones. Block comments
+# nest.
+[[comment]]
+open = "///"
+doc = true
+not = ["////"]
+[[comment]]
+open = "//"
+[[comment]]
+open = "/**"
+close = "*/"
+nested = true
+doc = true
+not = ["/**/", "/***"]
+[[comment]]
+open = "/*"
+close = "*/"
+nested = true
+
+# The text of a string, in pieces between its escapes. A raw string, `#"..."#`, has none.
+[[string]]
+open = '"""'
+escape = '\'
+[[string]]
+open = '"'
+escape = '\'
+[[string]]
+open = "#"
+raw = "#"
+quote = '"'
+
+# An attribute names something, `@available(*, deprecated, message: "foo")`: not text.
+[[skip]]
+word = "available"
+args = "("
+[[skip]]
+word = "objc"
+args = "("
+[[skip]]
+word = "_silgen_name"
+args = "("
+[[skip]]
+word = "_cdecl"
+args = "("
+[[skip]]
+word = "backDeployed"
+args = "("
+
+# Names being declared, never a use. An extension's name is the extended type's, so `extension` is
+# not here.
+[declare]
+after = [
+  "class", "actor", "struct", "enum", "protocol", "typealias", "associatedtype", "func", "let",
+  "var", "for",
+]
+# Parameters, `name: Type`.
+[[declare.scope]]
+after = "func"
+open = "("
+mark = "named"
+generics = true
+[[declare.scope]]
+after = "init"
+open = "("
+mark = "named"
+generics = true
+# An enum's cases.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "keywords"
+keywords = ["case"]

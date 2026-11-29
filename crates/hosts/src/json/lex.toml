@@ -1,0 +1,12 @@
+# Where prose is in JSON and JSONC, for the lexer (`orthra-lex`): comments and the text of
+# strings.
+
+[[comment]]
+open = "//"
+[[comment]]
+open = "/*"
+close = "*/"
+
+[[string]]
+open = '"'
+escape = '\'

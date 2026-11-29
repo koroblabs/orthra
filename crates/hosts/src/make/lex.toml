@@ -1,0 +1,9 @@
+# Where prose is in a makefile, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Comments and the name `define` declares. See the report on what is not
+# expressible: assignments, messages.
+
+[[comment]]
+open = "#"
+
+[declare]
+after = ["define"]

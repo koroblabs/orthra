@@ -1,0 +1,76 @@
+# Where prose is in OCaml, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules, for `.ml` and `.mli` alike. Comments, ocamldoc, the text of strings, and the names a
+# file declares.
+
+# `let rec` and `val mutable` read past to the name; the rest are never names.
+reserved = [
+  "and", "as", "begin", "class", "constraint", "do", "done", "downto", "else", "end", "exception",
+  "external", "for", "fun", "function", "functor", "if", "in", "include", "inherit", "initializer",
+  "lazy", "let", "match", "method", "module", "mutable", "new", "nonrec", "object", "of", "open",
+  "private", "rec", "sig", "struct", "then", "to", "try", "type", "val", "virtual", "when", "while",
+  "with",
+]
+
+# `(** ... *)` is ocamldoc; `(**)` and a row of stars `(***` are not. A comment nests.
+[[comment]]
+open = "(**"
+close = "*)"
+nested = true
+doc = true
+not = ["(**)", "(***"]
+[[comment]]
+open = "(*"
+close = "*)"
+nested = true
+
+# The text of a string, between its escapes. A quoted string, `{|raw|}`, has none.
+[[string]]
+open = '"'
+escape = '\'
+[[string]]
+open = "{|"
+close = "|}"
+
+# An attribute's payload is not text, `[@@deriving show]`, `[%expect {| ... |}]`, except a
+# deprecation's message, which is: its opener ends at the string's quote.
+[[string]]
+open = "[@"
+close = "]"
+skip = true
+[[string]]
+open = "[%"
+close = "]"
+skip = true
+[[string]]
+open = '[@deprecated "'
+close = '"'
+escape = '\'
+[[string]]
+open = '[@@deprecated "'
+close = '"'
+escape = '\'
+[[string]]
+open = '[@ocaml.deprecated "'
+close = '"'
+escape = '\'
+[[string]]
+open = '[@@ocaml.deprecated "'
+close = '"'
+escape = '\'
+
+# `'a'` is a character; `'a` is a type variable.
+[[char]]
+quote = "'"
+escape = '\'
+
+# Names being declared, never a use: `Printf.printf` and `print_endline` are somebody else's.
+[declare]
+after = [
+  "let", "and", "val", "external", "type", "module", "exception", "class", "method",
+]
+skip = ["rec", "mutable", "private", "virtual", "nonrec"]
+# A record type's fields.
+[[declare.scope]]
+after = "type"
+open = "{"
+mark = "named"

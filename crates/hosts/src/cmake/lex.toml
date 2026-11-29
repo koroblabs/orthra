@@ -1,0 +1,46 @@
+# Where prose is in a CMake file, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Comments, line and bracket, and the name `function` and `macro` declare.
+# Strings are read past. See the report on what is not expressible.
+
+# `#[[ ... ]]`, and `#[=[ ... ]=]` with as many `=` as the writer likes; `#[` alone is a line.
+[[comment]]
+open = "#[[" 
+close = "]]"
+[[comment]]
+open = "#[=["
+close = "]=]"
+[[comment]]
+open = "#[==["
+close = "]==]"
+[[comment]]
+open = "#[===["
+close = "]===]"
+[[comment]]
+open = "#"
+
+# A quoted argument is text for `message` and a few keywords only, and a value elsewhere.
+[[string]]
+open = '"'
+escape = '\'
+skip = true
+
+# A bracket argument, `[[...]]` and `[=[...]=]`, is a value as written: a `#` in one is no comment.
+[[string]]
+open = "[["
+close = "]]"
+skip = true
+[[string]]
+open = "[=["
+close = "]=]"
+skip = true
+
+# `function(name args...)`: the name is the first item of the brackets after the keyword. Its
+# arguments are declared too by tree-sitter, and the scope cannot say "every word".
+[[declare.scope]]
+after = "function"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "macro"
+open = "("
+mark = "first"

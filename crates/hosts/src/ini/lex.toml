@@ -1,0 +1,7 @@
+# Where prose is in INI, for the lexer (`orthra-lex`): comments, which start a line with `;` or
+# `#`. A value is the rest of its line, which the rules cannot read.
+
+[[comment]]
+open = ";"
+[[comment]]
+open = "#"

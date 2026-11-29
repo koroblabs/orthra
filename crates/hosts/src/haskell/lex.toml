@@ -1,0 +1,77 @@
+# Where prose is in Haskell, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Comments, Haddock, the text of strings, and the names a file declares.
+
+# Words never declared: `data family` and `type instance` are not a type's name.
+reserved = [
+  "case", "class", "data", "default", "deriving", "do", "else", "family", "forall", "foreign", "if",
+  "import", "in", "infix", "infixl", "infixr", "instance", "let", "module", "newtype", "of", "then",
+  "type", "where",
+]
+
+# Haddock: `-- |` and `-- ^`, `{-|` and `{-^`. A pragma, `{-# LANGUAGE ... #-}`, is read past below.
+[[comment]]
+open = "{-|"
+close = "-}"
+nested = true
+doc = true
+[[comment]]
+open = "{-^"
+close = "-}"
+nested = true
+doc = true
+[[comment]]
+open = "{-"
+close = "-}"
+nested = true
+not = ["{-#"]
+[[comment]]
+open = "-- |"
+doc = true
+[[comment]]
+open = "-- ^"
+doc = true
+# `-->` and `--|` are operators: a `--` is a comment only when no symbol follows it.
+[[comment]]
+open = "--"
+not = [
+  "--!",
+  "--#",
+  "--$",
+  "--%",
+  "--&",
+  "--*",
+  "--+",
+  "--.",
+  "--/",
+  "--<",
+  "--=",
+  "-->",
+  "--?",
+  "--@",
+  "--\\",
+  "--^",
+  "--|",
+  "--~",
+  "--:",
+]
+
+# A pragma is a node of its own and nothing is captured in it.
+[[string]]
+open = "{-#"
+close = "#-}"
+skip = true
+
+# The text of a string, in pieces between its escapes: "Hello\nworld" is `Hello` and `world`.
+[[string]]
+open = '"'
+escape = '\'
+
+# `'a'` and `'\n'` are characters, and a name may end in a prime: `go'`.
+[[char]]
+quote = "'"
+escape = '\'
+
+# Names being declared, never a use. Only a type's, a class's and a synonym's name can be told by
+# its keyword; functions, parameters, constructors and fields are declared by where they are.
+[declare]
+after = ["data", "newtype", "type", "class"]

@@ -1,0 +1,39 @@
+# Where prose is in SCSS, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Comments, the names `@mixin`, `@function` and `@keyframes` declare, and their
+# parameters; strings are read past. See the report on what is not expressible.
+
+variable = "$"
+
+[[comment]]
+open = "/*"
+close = "*/"
+[[comment]]
+open = "//"
+
+# Every string is a value, read past: `content:` alone holds text, and is not told from the rest.
+[[string]]
+open = '"'
+escape = '\'
+skip = true
+[[string]]
+open = "'"
+escape = '\'
+skip = true
+
+[declare]
+after = ["mixin", "function", "keyframes"]
+
+# `@mixin name($parameter)` and `@function name($parameter)`.
+[[declare.scope]]
+after = "mixin"
+open = "("
+mark = "variables"
+[[declare.scope]]
+after = "function"
+open = "("
+mark = "variables"
+
+# `url(//example.com/a.png)` is no comment: the brackets after `url` are read past.
+[[skip]]
+word = "url"
+args = "("

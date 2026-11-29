@@ -1,0 +1,17 @@
+# Where prose is in GraphQL, for the lexer (`orthra-lex`): comments, strings, and the names a
+# schema or an operation declares.
+
+reserved = ["extend", "implements", "on", "repeatable"]
+
+[[comment]]
+open = "#"
+
+# A description is `"..."` or `"""..."""`; a block string's body has no escapes but `\"""`.
+[[string]]
+open = '"""'
+[[string]]
+open = '"'
+escape = '\'
+
+[declare]
+after = ["type", "interface", "union", "enum", "input", "scalar", "directive", "fragment", "query", "mutation", "subscription"]

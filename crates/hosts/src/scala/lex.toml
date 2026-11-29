@@ -1,0 +1,74 @@
+# Where prose is in Scala, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Comments, Scaladoc, the text of strings, and the names a file declares.
+
+reserved = [
+  "abstract", "case", "catch", "class", "def", "do", "else", "enum", "export", "extends", "false",
+  "final", "finally", "for", "forSome", "given", "if", "implicit", "import", "inline", "lazy",
+  "macro", "match", "new", "null", "object", "opaque", "override", "package", "private",
+  "protected", "return", "sealed", "super", "then", "this", "throw", "trait", "transparent",
+  "true", "try", "type", "using", "val", "var", "while", "with", "yield",
+]
+
+# Scaladoc opens with `/**`; `/**/` is an empty comment. Block comments nest.
+[[comment]]
+open = "/**"
+close = "*/"
+nested = true
+doc = true
+not = ["/**/"]
+[[comment]]
+open = "/*"
+close = "*/"
+nested = true
+[[comment]]
+open = "//"
+
+# The text of a string, whole in tree-sitter (its grammar gives the text between escapes no node).
+# `s"..."`, `f"..."` and `raw"..."` interpolate `$name` and `${expr}`; a triple-quoted one has no
+# escapes.
+[[string]]
+open = '"""'
+prefixes = ["s", "f", "raw"]
+interpolate = ["${"]
+[[string]]
+open = '"'
+escape = '\'
+prefixes = ["s", "f", "raw"]
+interpolate = ["${"]
+
+# `'a'` is a character.
+[[char]]
+quote = "'"
+escape = '\'
+
+# A package and an import are paths of somebody's modules.
+[[skip]]
+word = "package"
+until = "\n"
+[[skip]]
+word = "import"
+until = "\n"
+
+# Names being declared, never a use.
+[declare]
+after = ["class", "object", "trait", "def", "type", "val", "var", "given", "enum"]
+# A method's parameters and a class's, `name: Type`.
+[[declare.scope]]
+after = "def"
+open = "("
+mark = "named"
+[[declare.scope]]
+after = "class"
+open = "("
+mark = "named"
+# `for (item <- items)`.
+[[declare.scope]]
+after = "for"
+open = "("
+mark = "first"
+# An enum's cases.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "keywords"
+keywords = ["case"]

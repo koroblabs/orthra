@@ -1,0 +1,20 @@
+/* A stylesheet for the sample. */
+@import url("theme/*.css");
+@charset "utf-8";
+
+@keyframes spinner {
+  from {}
+  to {}
+}
+
+/* Another comment
+   over two lines. */
+a::before {}
+
+/* A third, with a "quote" and an 'apostrophe'. */
+@media (min-width: 40em) {
+  nav > ul {}
+}
+@-webkit-keyframes pulse {
+  0% {}
+}

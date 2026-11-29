@@ -1,0 +1,31 @@
+# Where prose is in Protocol Buffers, for the lexer (`orthra-lex`): comments, and the names a
+# schema declares.
+
+reserved = ["syntax", "edition", "import", "option", "package", "message", "enum", "service", "rpc", "returns", "oneof", "map", "repeated", "optional", "required", "stream", "reserved", "extend", "extensions", "public", "weak"]
+
+[[comment]]
+open = "//"
+[[comment]]
+open = "/*"
+close = "*/"
+
+[[string]]
+open = '"'
+escape = '\'
+[[string]]
+open = "'"
+escape = '\'
+
+[[skip]]
+word = "import"
+until = ";"
+[[skip]]
+word = "syntax"
+until = ";"
+[[skip]]
+word = "edition"
+until = ";"
+
+[declare]
+after = ["message", "enum", "service", "rpc", "oneof"]
+paths = ["package"]

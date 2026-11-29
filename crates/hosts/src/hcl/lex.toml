@@ -1,0 +1,30 @@
+# Where prose is in HCL and Terraform, for the lexer (`orthra-lex`): comments, the text of strings
+# between their interpolations, heredocs, and the keys a `locals` block declares.
+
+[[comment]]
+open = "#"
+[[comment]]
+open = "//"
+[[comment]]
+open = "/*"
+close = "*/"
+
+# `"my-${var.region}-logs"` is `my-` and `-logs`; `%{ if }` directives are code too.
+[[string]]
+open = '"'
+escape = '\'
+interpolate = ["${", "%{"]
+
+# `<<EOT` and `<<-EOT`, read a line at a time, interpolated.
+[[heredoc]]
+open = "<<-"
+interpolate = ["${", "%{"]
+[[heredoc]]
+open = "<<"
+interpolate = ["${", "%{"]
+
+# A `locals` block declares its keys.
+[[declare.scope]]
+after = "locals"
+open = "{"
+mark = "assigned"

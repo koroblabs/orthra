@@ -1,0 +1,24 @@
+# Where prose is in XML, for the lexer (`orthra-lex`): the text between tags, comments, and the
+# attributes whose value is text for a reader. A tag or an attribute's name is no word.
+
+[markup]
+entity = "&"
+# Android's `android:text`, XAML's `Text`, and the XML-wide `title` and `alt`.
+attributes = [
+  "text", "title", "label", "hint", "summary", "description", "alt", "tooltip", "contentDescription",
+  "prompt", "subtitle", "message", "Text", "Title", "Content", "Header", "ToolTip", "Description",
+  "Label", "Caption", "Summary",
+  "android:text", "android:title", "android:label", "android:hint", "android:summary",
+  "android:description", "android:contentDescription", "android:prompt", "android:subtitle",
+  "android:message", "android:tooltipText",
+]
+# Code or a placeholder in a sentence, and the people a manifest names.
+skip = [
+  "literal", "code", "command", "filename", "option", "varname", "classname", "methodname",
+  "function", "parameter", "replaceable", "envar", "systemitem", "userinput", "computeroutput",
+  "programlisting", "screen", "uri", "package", "prompt", "constant", "property", "tag", "sgmltag",
+  "markup", "type", "database", "application", "keycap", "keycombo", "menuchoice", "guilabel",
+  "guibutton", "guimenu", "guimenuitem", "xliff:g", "script", "style",
+  "developer", "contributor", "developers", "contributors", "author", "authors", "owners",
+  "copyright", "organization",
+]

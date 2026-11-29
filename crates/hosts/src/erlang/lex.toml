@@ -1,0 +1,273 @@
+# Where prose is in Erlang, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Comments, the text of strings, and the names a file declares.
+
+reserved = [
+  "after", "and", "andalso", "band", "begin", "bnot", "bor", "bsl", "bsr", "bxor", "case", "catch",
+  "cond", "div", "end", "fun", "if", "let", "not", "of", "or", "orelse", "receive", "rem", "try",
+  "when", "xor",
+]
+
+# Every `%` comment is one, and the tags of edoc whose line is code or a name are not prose:
+# `%% @spec greet(string()) -> ok`, `%% @see foo:bar/1`. The `not` list leaves them to the
+# strings below, which read each to the end of its line and say nothing of it.
+[[comment]]
+open = "%"
+not = [
+  "% @spec",
+  "% @type",
+  "% @see",
+  "% @equiv",
+  "% @end",
+  "% @clear",
+  "% @headerfile",
+  "% @reference",
+  "% @version",
+  "% @since",
+  "% @author",
+  "% @copyright",
+  "% @private",
+  "% @hidden",
+  "% @docfile",
+  "%% @spec",
+  "%% @type",
+  "%% @see",
+  "%% @equiv",
+  "%% @end",
+  "%% @clear",
+  "%% @headerfile",
+  "%% @reference",
+  "%% @version",
+  "%% @since",
+  "%% @author",
+  "%% @copyright",
+  "%% @private",
+  "%% @hidden",
+  "%% @docfile",
+  "%%% @spec",
+  "%%% @type",
+  "%%% @see",
+  "%%% @equiv",
+  "%%% @end",
+  "%%% @clear",
+  "%%% @headerfile",
+  "%%% @reference",
+  "%%% @version",
+  "%%% @since",
+  "%%% @author",
+  "%%% @copyright",
+  "%%% @private",
+  "%%% @hidden",
+  "%%% @docfile",
+]
+
+[[string]]
+open = '"'
+escape = '\'
+
+# A quoted atom, `'Hello World'`, is a name and not text; neither is an edoc tag's line.
+[[string]]
+open = "'"
+escape = '\'
+skip = true
+[[string]]
+open = "% @spec"
+close = "\n"
+skip = true
+[[string]]
+open = "% @type"
+close = "\n"
+skip = true
+[[string]]
+open = "% @see"
+close = "\n"
+skip = true
+[[string]]
+open = "% @equiv"
+close = "\n"
+skip = true
+[[string]]
+open = "% @end"
+close = "\n"
+skip = true
+[[string]]
+open = "% @clear"
+close = "\n"
+skip = true
+[[string]]
+open = "% @headerfile"
+close = "\n"
+skip = true
+[[string]]
+open = "% @reference"
+close = "\n"
+skip = true
+[[string]]
+open = "% @version"
+close = "\n"
+skip = true
+[[string]]
+open = "% @since"
+close = "\n"
+skip = true
+[[string]]
+open = "% @author"
+close = "\n"
+skip = true
+[[string]]
+open = "% @copyright"
+close = "\n"
+skip = true
+[[string]]
+open = "% @private"
+close = "\n"
+skip = true
+[[string]]
+open = "% @hidden"
+close = "\n"
+skip = true
+[[string]]
+open = "% @docfile"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @spec"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @type"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @see"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @equiv"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @end"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @clear"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @headerfile"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @reference"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @version"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @since"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @author"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @copyright"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @private"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @hidden"
+close = "\n"
+skip = true
+[[string]]
+open = "%% @docfile"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @spec"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @type"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @see"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @equiv"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @end"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @clear"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @headerfile"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @reference"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @version"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @since"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @author"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @copyright"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @private"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @hidden"
+close = "\n"
+skip = true
+[[string]]
+open = "%%% @docfile"
+close = "\n"
+skip = true
+
+# A file a `-include` names is a path, and not text.
+[[skip]]
+word = "include"
+args = "("
+[[skip]]
+word = "include_lib"
+args = "("
+
+# Names being declared, never a use. A type, an opaque type and a callback by their keyword; a
+# record's name and its fields by its parentheses and braces.
+[declare]
+after = ["type", "opaque", "callback"]
+[[declare.scope]]
+after = "record"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "record"
+open = "("
+mark = "first"
+depth = 2

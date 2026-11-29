@@ -1,0 +1,57 @@
+# Where prose is in Lua, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules.
+
+reserved = [
+  "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in",
+  "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
+]
+
+# `---` starts a LuaLS doc comment, a row of dashes included; every other `--` and `--[[ ]]` is a
+# comment. A long bracket may have `=`s inside, `--[==[ ]==]`, up to a level of three here.
+[[comment]]
+open = "---"
+doc = true
+[[comment]]
+open = "--[===["
+close = "]===]"
+[[comment]]
+open = "--[==["
+close = "]==]"
+[[comment]]
+open = "--[=["
+close = "]=]"
+[[comment]]
+open = "--[["
+close = "]]"
+[[comment]]
+open = "--"
+
+# The text of a string, without its quotes; a long string `[[ ]]` has no escapes.
+[[string]]
+open = '"'
+escape = '\'
+[[string]]
+open = "'"
+escape = '\'
+[[string]]
+open = "[[" 
+close = "]]"
+[[string]]
+open = "[=["
+close = "]=]"
+[[string]]
+open = "[==["
+close = "]==]"
+
+# A module name is a path, not text: `require("lazy.core.util")`.
+[[skip]]
+word = "require"
+args = "("
+
+# Names being declared, never a use: `function name`, `local name` and the parameters.
+[declare]
+after = ["function", "local"]
+[[declare.scope]]
+after = "function"
+open = "("
+mark = "first"

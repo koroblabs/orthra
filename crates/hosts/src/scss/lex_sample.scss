@@ -1,0 +1,21 @@
+// A line comment for the sample.
+/* A block comment
+   over two lines. */
+@use "sass:math";
+@import "mixins";
+
+@mixin rounded($radius, $inset) {
+  // Inside a mixin.
+}
+
+@function double($value) {
+  @return $value * 2;
+}
+
+@keyframes spinner {
+  from {}
+  to {}
+}
+
+a::before {}
+@include rounded(4px, 2px);

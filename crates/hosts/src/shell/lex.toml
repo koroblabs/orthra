@@ -1,0 +1,27 @@
+# Where prose is in a shell script, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules.
+
+reserved = [
+  "case", "do", "done", "elif", "else", "esac", "fi", "for", "function", "if", "in", "select",
+  "then", "time", "until", "while",
+]
+variable = "$"
+
+# Comments, but not the `#!/usr/bin/env bash` line, which names an interpreter.
+[[comment]]
+open = "#"
+not = ["#!"]
+
+# The text of a double-quoted string, in the pieces around `$var` and `${...}`.
+[[string]]
+open = '"'
+escape = '\'
+interpolate = ["$", "${"]
+# A single-quoted string is raw text, nearly always a program for another command; read past.
+[[string]]
+open = "'"
+skip = true
+
+# Names being declared, never a use: a function, a variable declared, a loop's variable.
+[declare]
+after = ["function", "local", "export", "readonly", "declare", "typeset", "for"]

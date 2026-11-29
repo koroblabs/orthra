@@ -1,0 +1,44 @@
+# Where prose is in Python, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Comments, the text of strings, and the names a file declares. What the
+# lexer cannot say yet is in the report that came with this file: docstrings, a plain name
+# assigned, `for` and `as` names, lambdas, an f-string's `{interpolation}`, and escapes that stay
+# in a string's piece.
+
+# Words never declared.
+reserved = [
+  "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif",
+  "else", "except", "False", "finally", "for", "from", "global", "if", "import", "in", "is",
+  "lambda", "None", "nonlocal", "not", "or", "pass", "raise", "return", "True", "try", "while",
+  "with", "yield",
+]
+
+[[comment]]
+open = "#"
+
+# The text of a string, without its quotes. A prefix is a letter or two before the quote:
+# `b"..."`, `rb"..."`, `f"..."`.
+[[string]]
+open = "\"\"\""
+escape = '\'
+prefixes = ["B", "BR", "Br", "F", "FR", "Fr", "R", "RB", "RF", "Rb", "Rf", "U", "b", "bR", "br", "f", "fR", "fr", "r", "rB", "rF", "rb", "rf", "u"]
+[[string]]
+open = "'''"
+escape = '\'
+prefixes = ["B", "BR", "Br", "F", "FR", "Fr", "R", "RB", "RF", "Rb", "Rf", "U", "b", "bR", "br", "f", "fR", "fr", "r", "rB", "rF", "rb", "rf", "u"]
+[[string]]
+open = "\""
+escape = '\'
+prefixes = ["B", "BR", "Br", "F", "FR", "Fr", "R", "RB", "RF", "Rb", "Rf", "U", "b", "bR", "br", "f", "fR", "fr", "r", "rB", "rF", "rb", "rf", "u"]
+[[string]]
+open = "'"
+escape = '\'
+prefixes = ["B", "BR", "Br", "F", "FR", "Fr", "R", "RB", "RF", "Rb", "Rf", "U", "b", "bR", "br", "f", "fR", "fr", "r", "rB", "rF", "rb", "rf", "u"]
+
+# Names being declared, never a use: `import json` and `json.loads(raw)` are somebody else's.
+[declare]
+after = ["def", "class"]
+# A function's parameters: `self`, `person: str`, `*args`, `times=1`, `**kwargs`.
+[[declare.scope]]
+after = "def"
+open = "("
+mark = "first"

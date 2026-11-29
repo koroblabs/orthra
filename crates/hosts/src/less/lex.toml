@@ -1,0 +1,27 @@
+# Where prose is in LESS, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Comments and the name `@keyframes` declares; strings are read past. See the report on
+# what is not expressible.
+
+[[comment]]
+open = "/*"
+close = "*/"
+[[comment]]
+open = "//"
+
+# Every string is a value, read past: `content:` alone holds text, and is not told from the rest.
+[[string]]
+open = '"'
+escape = '\'
+skip = true
+[[string]]
+open = "'"
+escape = '\'
+skip = true
+
+[declare]
+after = ["keyframes"]
+
+# `url(//example.com/a.png)` is no comment: the brackets after `url` are read past.
+[[skip]]
+word = "url"
+args = "("

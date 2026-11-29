@@ -1,0 +1,27 @@
+# Where prose is in Nix, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Comments and the text of strings. The names a binding or a function declares are in no
+# rule: Nix has no keyword before them (`name = ...;`, `{ pkgs, lib }:`, `name: body`).
+
+# `/** ... */` is a doc comment (RFC 145); every other `#` and `/* */` is a comment.
+[[comment]]
+open = "/**"
+close = "*/"
+doc = true
+[[comment]]
+open = "/*"
+close = "*/"
+[[comment]]
+open = "#"
+
+# The text of a string, between its escapes and its interpolations: "Hello ${name}\n" is `Hello `
+# and nothing after `}` but the escape.
+[[string]]
+open = '"'
+escape = '\'
+interpolate = ["${"]
+
+# An indented string. Its escapes are `'''`, `''$` and `''\n`, which an `escape` character cannot
+# read, since the close, `''`, is looked for first.
+[[string]]
+open = "''"
+interpolate = ["${"]

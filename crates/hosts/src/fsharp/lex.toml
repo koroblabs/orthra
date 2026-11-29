@@ -1,0 +1,78 @@
+# Where prose is in F#, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Comments, XML doc, strings, and the names a file declares.
+
+reserved = [
+  "abstract", "and", "as", "begin", "class", "do", "done", "else", "end", "exception", "extern",
+  "fun", "function", "if", "in", "inherit", "inline", "interface", "internal", "lazy", "let",
+  "match", "member", "module", "mutable", "namespace", "new", "of", "open", "override", "private",
+  "public", "rec", "static", "struct", "then", "type", "val", "when", "with",
+]
+
+# `///` is XML doc; every other `//` and `(* *)` is a comment. `(*)` is the multiplication
+# operator, and `////` is a row of slashes.
+[[comment]]
+open = "///"
+doc = true
+not = ["////"]
+[[comment]]
+open = "//"
+[[comment]]
+open = "(*"
+close = "*)"
+nested = true
+not = ["(*)"]
+
+# An attribute holds a type's name and arguments, and is read past: `[<Literal>]`.
+[[string]]
+open = "[<"
+close = ">]"
+skip = true
+# A verbatim string is a path or a pattern more often than text, and an interpolated one holds
+# code between its braces: neither is read.
+[[string]]
+open = '@"'
+close = '"'
+skip = true
+[[string]]
+open = '$"'
+close = '"'
+escape = '\'
+skip = true
+[[string]]
+open = '$@"'
+close = '"'
+skip = true
+[[string]]
+open = '"""'
+[[string]]
+open = '"'
+escape = '\'
+
+# `'a'` is a character, and `'a` a type variable.
+[[char]]
+quote = "'"
+escape = '\'
+
+# An `open` names a namespace, to the end of its line.
+[[skip]]
+word = "open"
+until = "\n"
+
+# Names being declared, never a use. A module or a namespace is a product's name.
+[declare]
+after = ["type", "let", "val", "and"]
+skip = ["rec", "mutable", "inline", "private", "internal", "public"]
+# A primary constructor's parameters and a function's typed ones, `add (a: int)`.
+[[declare.scope]]
+after = "type"
+open = "("
+mark = "named"
+[[declare.scope]]
+after = "let"
+open = "("
+mark = "named"
+# A record type's fields.
+[[declare.scope]]
+after = "type"
+open = "{"
+mark = "named"

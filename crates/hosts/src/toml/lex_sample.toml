@@ -1,0 +1,15 @@
+# The greeter's manifest.
+[package]
+name = "greeter"
+description = "Says hello\nto whoever asks"
+license = 'MIT OR Apache-2.0'
+keywords = ["greeting", "hello"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] } # serialisation
+"tree-sitter" = "=0.27.1"
+
+[profile.release]
+notes = """
+A multi-line
+basic string."""

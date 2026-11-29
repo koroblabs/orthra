@@ -1,0 +1,21 @@
+# Where prose is in SQL, for the lexer (`orthra-lex`): comments, and the names a script declares.
+
+reserved = ["if", "not", "exists", "or", "replace", "unique", "temporary", "temp", "materialized", "concurrently"]
+
+[[comment]]
+open = "--"
+[[comment]]
+open = "/*"
+close = "*/"
+
+[[string]]
+open = "'"
+escape = '\'
+escapes = "'\\"
+# A dollar-quoted body is another language's, a function's: read past, and nothing in it checked.
+[[string]]
+open = '$$'
+skip = true
+
+[declare]
+after = ["table", "view", "function", "type", "sequence", "schema"]

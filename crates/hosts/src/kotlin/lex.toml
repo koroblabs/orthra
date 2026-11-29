@@ -1,0 +1,80 @@
+# Where prose is in Kotlin, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Comments, KDoc, the text of strings, and the names a file declares.
+
+# Words never declared: modifiers and keywords that can stand where a name does.
+reserved = [
+  "abstract", "actual", "annotation", "as", "break", "by", "catch", "class", "companion", "const",
+  "constructor", "continue", "crossinline", "data", "do", "else", "enum", "expect", "external",
+  "false", "final", "finally", "for", "fun", "if", "import", "in", "infix", "init", "inline",
+  "inner", "interface", "internal", "is", "lateinit", "noinline", "null", "object", "open",
+  "operator", "out", "override", "package", "private", "protected", "public", "reified", "return",
+  "sealed", "super", "suspend", "tailrec", "this", "throw", "true", "try", "typealias",
+  "val", "var", "vararg", "when", "where", "while",
+]
+
+# KDoc opens with `/**`; `/**/` is an empty comment. Block comments nest.
+[[comment]]
+open = "/**"
+close = "*/"
+nested = true
+doc = true
+not = ["/**/"]
+[[comment]]
+open = "/*"
+close = "*/"
+nested = true
+[[comment]]
+open = "//"
+
+# The text of a string, in pieces between its escapes and its `$name` and `${...}`. A raw string
+# has no escapes.
+[[string]]
+open = '"""'
+interpolate = ["$", "${"]
+[[string]]
+open = '"'
+escape = '\'
+interpolate = ["$", "${"]
+
+# `'a'` and `'\n'` are characters, and no text.
+[[char]]
+quote = "'"
+escape = '\'
+
+# A package and an import are paths of somebody's modules.
+[[skip]]
+word = "package"
+until = "\n"
+[[skip]]
+word = "import"
+until = "\n"
+
+# Names being declared, never a use.
+[declare]
+after = ["class", "object", "interface", "typealias", "fun", "val", "var"]
+# A function's parameters and a primary constructor's, `name: Type`.
+[[declare.scope]]
+after = "fun"
+open = "("
+mark = "named"
+generics = true
+[[declare.scope]]
+after = "class"
+open = "("
+mark = "named"
+generics = true
+# `for (entry in entries)`.
+[[declare.scope]]
+after = "for"
+open = "("
+mark = "first"
+# `catch (failure: Exception)`.
+[[declare.scope]]
+after = "catch"
+open = "("
+mark = "named"
+# An enum's entries.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "first"

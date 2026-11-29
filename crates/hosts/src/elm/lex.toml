@@ -1,0 +1,43 @@
+# Where prose is in Elm, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Comments, doc comments, the text of strings, and the names a file declares.
+
+reserved = [
+  "alias", "case", "else", "exposing", "if", "import", "in", "let", "module", "of", "port", "then",
+  "type", "where",
+]
+
+# `{-| ... -}` is a doc comment; every other `--` and `{- -}` is a comment. A block nests.
+[[comment]]
+open = "{-|"
+close = "-}"
+nested = true
+doc = true
+[[comment]]
+open = "{-"
+close = "-}"
+nested = true
+[[comment]]
+open = "--"
+
+# The text of a string, between its escapes: "Hello\nworld \u{1F600}" is `Hello` and `world`.
+[[string]]
+open = '"""'
+escape = '\'
+[[string]]
+open = '"'
+escape = '\'
+
+# `'c'` is a character, and is not text.
+[[char]]
+quote = "'"
+escape = '\'
+
+# Names being declared, never a use. A type's, an alias's and a port's name, and a record type's
+# fields; functions, parameters, variants and local bindings are declared by where they are.
+[declare]
+after = ["type", "port"]
+skip = ["alias"]
+[[declare.scope]]
+after = "type"
+open = "{"
+mark = "named"

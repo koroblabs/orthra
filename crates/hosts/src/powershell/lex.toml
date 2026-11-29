@@ -1,0 +1,34 @@
+# Where prose is in PowerShell, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Only comments and declarations: a string is one token to the grammar,
+# quotes and `$variables` inside the node, and the lexer's strings are the text between quotes.
+
+reserved = [
+  "begin", "break", "catch", "class", "continue", "data", "do", "dynamicparam", "else", "elseif",
+  "end", "enum", "exit", "filter", "finally", "for", "foreach", "from", "function", "if", "in",
+  "param", "process", "return", "switch", "throw", "trap", "try", "until", "using", "var", "while",
+]
+variable = "$"
+
+[[comment]]
+open = "<#"
+close = "#>"
+[[comment]]
+open = "#"
+
+# Names being declared, never a use: a function, a class, an enum, a variable assigned, and a
+# function's parameters.
+[declare]
+after = ["function", "class", "enum"]
+assign = true
+[[declare.scope]]
+after = "param"
+open = "("
+mark = "variables"
+[[declare.scope]]
+after = "function"
+open = "("
+mark = "variables"
+[[declare.scope]]
+after = "class"
+open = "{"
+mark = "variables"

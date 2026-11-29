@@ -1,0 +1,91 @@
+# Where prose is in Julia, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. A string with a prefix (`r"..."`, `raw"..."`, `md"..."`) and a command in
+# backticks are patterns, paths and programs, and are read past.
+
+reserved = [
+  "abstract", "baremodule", "begin", "break", "catch", "const", "continue", "do", "else", "elseif",
+  "end", "export", "false", "finally", "for", "function", "global", "if", "import", "in", "let",
+  "local", "macro", "module", "mutable", "primitive", "quote", "return", "struct", "true", "try",
+  "type", "using", "where", "while",
+]
+
+[[comment]]
+open = "#="
+close = "=#"
+nested = true
+[[comment]]
+open = "#"
+
+# The text of a string, in pieces around its escapes and `$interpolations`.
+[[string]]
+open = '"""'
+escape = '\'
+interpolate = ["$"]
+[[string]]
+open = '"'
+escape = '\'
+interpolate = ["$"]
+# Prefixed strings and commands are skipped whole.
+[[string]]
+open = 'raw"""'
+close = '"""'
+skip = true
+[[string]]
+open = 'md"""'
+close = '"""'
+skip = true
+[[string]]
+open = 'raw"'
+close = '"'
+escape = '\'
+skip = true
+[[string]]
+open = 'r"'
+close = '"'
+escape = '\'
+skip = true
+[[string]]
+open = 'md"'
+close = '"'
+escape = '\'
+skip = true
+[[string]]
+open = 'html"'
+close = '"'
+escape = '\'
+skip = true
+[[string]]
+open = 'b"'
+close = '"'
+escape = '\'
+skip = true
+[[string]]
+open = 'v"'
+close = '"'
+escape = '\'
+skip = true
+[[string]]
+open = "```"
+skip = true
+[[string]]
+open = "`"
+escape = '\'
+skip = true
+
+# `'a'` and `'\n'` are characters.
+[[char]]
+quote = "'"
+escape = '\'
+
+# Names being declared, never a use: a function, a macro, a type and a module, and a function's
+# parameters, `x`, `x::T` and the keyword `k = 1`.
+[declare]
+after = ["function", "macro", "struct", "module", "baremodule", "type"]
+[[declare.scope]]
+after = "function"
+open = "("
+mark = "first"
+[[declare.scope]]
+after = "macro"
+open = "("
+mark = "first"

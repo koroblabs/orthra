@@ -1,0 +1,62 @@
+# Where prose is in Groovy, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Comments, Groovydoc, the text of strings, and the names a file declares.
+
+reserved = [
+  "abstract", "as", "assert", "break", "case", "catch", "class", "const", "continue", "def",
+  "default", "do", "else", "enum", "extends", "false", "final", "finally", "for", "goto", "if",
+  "implements", "import", "in", "instanceof", "interface", "native", "new", "null", "package",
+  "private", "protected", "public", "return", "static", "super", "switch", "synchronized", "this",
+  "threadsafe", "throw", "throws", "trait", "transient", "true", "try", "var", "volatile",
+  "while",
+]
+
+# Groovydoc opens with `/**`; `/**/` is an empty comment.
+[[comment]]
+open = "/**"
+close = "*/"
+doc = true
+not = ["/**/"]
+[[comment]]
+open = "/*"
+close = "*/"
+[[comment]]
+open = "//"
+
+# A triple-quoted string and a double-quoted one, in pieces between escapes and `${expr}`. A
+# single-quoted string is one token whole in tree-sitter, quotes and all.
+[[string]]
+open = "'''"
+escape = '\'
+[[string]]
+open = '"""'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = '"'
+escape = '\'
+interpolate = ["${"]
+[[string]]
+open = "'"
+escape = '\'
+
+# A package or an import is a dotted path, not prose.
+[[skip]]
+word = "package"
+until = "\n"
+[[skip]]
+word = "import"
+until = "\n"
+
+# Names being declared, never a use.
+[declare]
+after = ["class", "interface", "enum", "trait", "def", "var"]
+# `for (x in xs)`.
+[[declare.scope]]
+after = "for"
+open = "("
+mark = "first"
+# An enum's constants.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "first"

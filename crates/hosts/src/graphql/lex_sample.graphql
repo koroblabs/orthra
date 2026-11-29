@@ -1,0 +1,25 @@
+# The root of the schema.
+"""
+A user of the `service`.
+"""
+type User implements Node {
+  "The display name."
+  displayName(format: NameFormat = SHORT): String!
+  friends(first: Int): [User!]!
+}
+
+enum NameFormat {
+  SHORT
+  LONG_FORM
+}
+
+query GetUser($userId: ID!) {
+  user(id: $userId) {
+    ...userFields
+    displayName(format: SHORT)
+  }
+}
+
+fragment userFields on User {
+  displayName
+}

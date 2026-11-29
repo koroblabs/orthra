@@ -1,0 +1,57 @@
+# Where prose is in R, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules.
+
+reserved = [
+  "break", "else", "FALSE", "for", "function", "if", "in", "Inf", "NA", "NaN", "next", "NULL",
+  "repeat", "TRUE", "while",
+]
+
+# `#'` starts a roxygen comment, which is Markdown with `@tags`. Every other `#` is a comment.
+[[comment]]
+open = "#'"
+doc = true
+[[comment]]
+open = "#"
+
+[[string]]
+open = '"'
+escape = '\'
+[[string]]
+open = "'"
+escape = '\'
+# R 4's raw strings, `r"(...)"`.
+[[string]]
+open = 'r"('
+close = ')"'
+[[string]]
+open = 'R"('
+close = ')"'
+[[string]]
+open = "r'("
+close = ")'"
+[[string]]
+open = "R'("
+close = ")'"
+
+# A package, a file or a namespace is named by a string, not described by it: `library("dplyr")`.
+[[skip]]
+word = "library"
+args = "("
+[[skip]]
+word = "require"
+args = "("
+[[skip]]
+word = "requireNamespace"
+args = "("
+[[skip]]
+word = "loadNamespace"
+args = "("
+[[skip]]
+word = "source"
+args = "("
+
+# Names being declared, never a use: a function's parameters.
+[[declare.scope]]
+after = "function"
+open = "("
+mark = "first"
