@@ -1,4 +1,32 @@
 # Words of shell and its ecosystem that are words in a shell script, whatever a dictionary says:
 # builtins, option names and the variables every system sets. A dictionary word needs no line here.
 # One word per line, sorted, so two additions merge without a conflict.
+compdump
+echotc
+echoti
+extendedglob
+findutils
+mawk
+mksh
+moreutils
+nawk
+nocorrect
+pdksh
+posixlycorrect
+promptsubst
+rxvt
 subshell
+terminfo
+vared
+vicmd
+viins
+yash
+zcompdump
+zcompile
+zmodload
+zpty
+zrecompile
+zselect
+zshall
+zshmisc
+zsystem

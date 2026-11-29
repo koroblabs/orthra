@@ -89,8 +89,8 @@ greet --no-verify teh_flag
 }
 
 /// zsh's own syntax can open a string the bash grammar never closes, and the commands after it then
-/// read as its text. What the grammar could not parse is not checked: ripgrep's `rg.zsh`, this
-/// function, had `compset` reported five times.
+/// read as its text: ripgrep's `rg.zsh`, this function, had `compset` reported five times. The
+/// lexer reads it as a script: its names declared, its strings values, and no command a word.
 #[test]
 fn what_the_grammar_cannot_parse_is_not_words() {
     check(
@@ -117,17 +117,32 @@ _rg_hyperlink_format_strings() {
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment
             > (( $+functions[_rg_hyperlink_format_strings] )) ||
             > _rg_hyperlink_format_strings() {
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^ declaration
             >   local bs
+                      ^^ declaration
             >   local -a pfx sfx rmv
+                         ^^^ declaration
+                             ^^^ declaration
+                                 ^^^ declaration
             >
             >   [[ -n $compstate[quote] ]] || bs=\\
+                                              ^^ declaration
             >
             >   sfx=( -S "$bs}" )
+                ^^^ declaration
+                             ^ value
             >   rmv=( -r '}\-' )
+                ^^^ declaration
+                         ^^^^^ value
             >
             >   compset -S "$bs{*"
+                               ^^ value
             >   compset -S "$bs}*" && sfx=( -S '' )
+                               ^^ value
+                                      ^^^ declaration
+                                               ^^ value
             >   compset -P '*}'
+                           ^^^^ value
             > }
         "#]],
     );

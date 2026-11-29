@@ -406,7 +406,7 @@ impl<'a> Declarer<'a> {
                 self.declare_statement(out);
             }
         }
-        self.item_word(range, reserved, depth, out);
+        self.item_word(range, reserved, variable, depth, out);
         // `type Name func(`: a scope of `next` is none after a word.
         let scopes = &self.rules.scopes;
         self.waiting

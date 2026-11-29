@@ -121,6 +121,7 @@ struct State<'r> {
     /// How far back the line began, which moves with the point.
     line_back: usize,
     flows: Vec<u8>,
+    brackets: Vec<u8>,
     declarer: Declarer<'r>,
 }
 
@@ -163,6 +164,7 @@ impl<'r> Scanner<'r, '_> {
             key_at: self.key_at,
             line_back: self.line_back(),
             flows: self.flows.clone(),
+            brackets: self.brackets.clone(),
             declarer: self.declarer.clone(),
         }
     }
@@ -176,6 +178,7 @@ impl<'r> Scanner<'r, '_> {
             && self.key_at == state.key_at
             && self.line_back() == state.line_back
             && self.flows == state.flows
+            && self.brackets == state.brackets
             && self.declarer == state.declarer
     }
 
@@ -189,6 +192,7 @@ impl<'r> Scanner<'r, '_> {
         self.key_at = state.key_at;
         self.line_at = at - state.line_back;
         self.flows = state.flows;
+        self.brackets = state.brackets;
         self.declarer = state.declarer;
     }
 

@@ -33,6 +33,9 @@ pub(super) struct Statement {
     first: bool,
     /// What it held last ends a value, after which a newline ends it, for `Ends::Values`.
     pub(super) valued: bool,
+    /// The name it opened with, alone, and then a `(` with nothing in it yet: a shell's function,
+    /// `greet() {`, once the `)` closes it.
+    function: Option<TextRange>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -70,6 +73,7 @@ impl Statement {
             doc: !rules.docs.is_empty(),
             first: true,
             valued: false,
+            function: None,
         }
     }
 
@@ -88,6 +92,7 @@ impl Statement {
     /// A word at `depth`; whether the names are declared.
     pub(super) fn word(&mut self, range: TextRange, said: Said, depth: u32) -> bool {
         self.doc = false;
+        self.function = None;
         // What ends a line decides its newline at any depth, as Go's semicolons are inserted.
         self.valued = true;
         if depth != self.depth {
@@ -137,6 +142,7 @@ impl Statement {
     /// are declared.
     pub(super) fn mark(&mut self, rules: &Statements, mark: &str, skip: bool, depth: u32) -> bool {
         self.doc = false;
+        self.function = None;
         self.valued = matches!(mark, "++" | "--");
         if depth != self.depth {
             return false;
@@ -149,7 +155,7 @@ impl Statement {
         );
         match self.state {
             // `value, = pair`.
-            State::Names { comma: true } if rules.assign.iter().any(|assign| &**assign == mark) => {
+            State::Names { comma: true } if assigns(rules, mark) => {
                 self.state = State::Start;
                 self.items = 0;
                 self.chained = true;
@@ -160,7 +166,7 @@ impl Statement {
                 return false;
             }
             // `a = b = 0`, `self.size = size = 0`: the names after it may be assigned too.
-            _ if ended && rules.assign.iter().any(|assign| &**assign == mark) => {
+            _ if ended && assigns(rules, mark) => {
                 self.state = State::Start;
                 self.items = 0;
                 self.chained = true;
@@ -211,6 +217,15 @@ impl Statement {
     pub(super) fn open(&mut self, rules: &Statements, bracket: char, depth: u32) {
         self.doc = false;
         self.valued = false;
+        // `greet() {`: a name alone, and a `(` after it.
+        self.function = match (self.state, self.names.last()) {
+            (State::Names { comma: false }, Some(&name))
+                if rules.functions && bracket == '(' && depth == self.depth && self.items == 1 =>
+            {
+                Some(name)
+            }
+            _ => None,
+        };
         if rules.blocks.contains(&bracket) {
             self.restart(depth + 1);
             return;
@@ -220,6 +235,10 @@ impl Statement {
         }
         self.colon = false;
         match self.state {
+            // `emoji[key]=value`: a name indexed is still the one assigned, in a shell.
+            State::Names { comma: false } if rules.indexed && bracket == '[' => {
+                self.state = State::Item { dot: false };
+            }
             // `rows[0]`, `(start, end)`: an item, and no name.
             State::Names { comma: false } => {
                 self.names.pop();
@@ -235,23 +254,27 @@ impl Statement {
     }
 
     /// A bracket closed, back at `depth`: an item's, or a block's, after which nothing the
-    /// statement holds is declared.
-    pub(super) fn close(&mut self, depth: u32) {
+    /// statement holds is declared; what it declares, a function's name, `greet()`.
+    pub(super) fn close(&mut self, depth: u32) -> Option<TextRange> {
         self.doc = false;
         self.valued = true;
+        let function = self.function.take().filter(|_| depth == self.depth);
         if depth > self.depth {
-            return;
+            return None;
         }
+
         self.colon = false;
         if depth < self.depth || self.state != (State::Item { dot: false }) {
             self.depth = depth;
             self.off();
         }
+        function
     }
 
     /// A literal at `depth`.
     pub(super) fn value(&mut self, depth: u32) {
         self.doc = false;
+        self.function = None;
         self.valued = true;
         if depth == self.depth {
             self.colon = false;
@@ -288,6 +311,17 @@ impl Statement {
     }
 
     pub(super) fn ranges_mut(&mut self) -> impl Iterator<Item = &mut TextRange> {
-        self.names.iter_mut()
+        self.names.iter_mut().chain(self.function.iter_mut())
     }
+}
+
+/// Whether `mark` assigns: one of `assign`, or one with a value's sign written against it, which
+/// the scanner reads as one mark, `path=.git`, `count=-1`; and not `==` nor `=>`.
+fn assigns(rules: &Statements, mark: &str) -> bool {
+    rules.assign.iter().any(|assign| {
+        mark == &**assign
+            || mark.strip_prefix(&**assign).is_some_and(|rest| {
+                rest.starts_with(['.', '-', '+', '!', '~', '/', '*', '@', '&', '%'])
+            })
+    })
 }

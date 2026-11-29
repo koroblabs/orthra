@@ -245,3 +245,99 @@ x := 1
             Declaration "x""##]],
     );
 }
+
+const SHELL: &str = r##"
+strays = true
+escape = '\'
+reserved = ["if", "then", "fi", "case", "esac", "in", "while", "do", "done", "function", "for"]
+variable = "$"
+[[comment]]
+open = "#"
+not = ["#!"]
+word_start = true
+[[string]]
+open = '"'
+escape = '\'
+cut = false
+interpolate = ["$", "${", "$(", "$@", "$#", "$1"]
+[[string]]
+open = "'"
+value = true
+whole = true
+[declare]
+after = ["function", "for"]
+[[declare.list]]
+after = "local"
+mark = "words"
+[declare.statements]
+ends = "values"
+blocks = ["{"]
+assign = ["=", "+="]
+functions = true
+indexed = true
+separators = ["&&", "||", "|", ";;", ")"]
+heads = ["then", "do", "while", "if"]
+[[heredoc]]
+open = "<<"
+skip = true
+"##;
+
+#[test]
+fn a_shell_script_declares_its_functions_locals_and_assignments() {
+    check(
+        SHELL,
+        r##"#!/bin/sh
+greet() {
+  local -a person times
+  emoji[smile]="happy face"
+  list+=( more )
+  test -f x && found=1
+  echo "${#} args: ${name#prefix} $@ done" # a comment
+  case "$1" in
+    start) running=1 ;;
+  esac
+  cat <<EOF
+qzxv body text
+EOF
+  while IFS= read -r line; do echo "$line"; done
+}
+"##,
+        expect![[r##"
+            Declaration "greet"
+            Declaration "person"
+            Declaration "times"
+            Declaration "emoji"
+            String "happy face"
+            Declaration "list"
+            Declaration "found"
+            String " args: "
+            String " "
+            String " done"
+            Comment "# a comment"
+            Declaration "running"
+            Declaration "IFS""##]],
+    );
+}
+
+/// An escaped character opens nothing, `\'` in a parameter expansion and `\"` in a case pattern,
+/// and a value's sign written against the `=`, `path=.git`, still assigns.
+#[test]
+fn a_shell_s_escaped_quotes_open_no_string() {
+    check(
+        SHELL,
+        r##"case "$ch" in
+  \"|\\|\$) quoted=1 ;;
+esac
+rest="${rest%%\'*}"
+path=.git
+count=-1
+# after
+"##,
+        expect![[r##"
+            Declaration "quoted"
+            Declaration "rest"
+            Declaration "path"
+            Declaration "count"
+            Comment "# after""##]],
+    );
+}

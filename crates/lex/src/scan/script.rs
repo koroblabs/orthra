@@ -99,6 +99,7 @@ impl Scanner<'_, '_> {
     fn jsx_code(&mut self, resume: Resume) {
         self.suspended.push(Suspended {
             depth: self.depth,
+            brackets: self.brackets.len(),
             close: '}',
             resume,
         });

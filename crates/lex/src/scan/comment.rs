@@ -9,8 +9,17 @@ use crate::Kind;
 impl Scanner<'_, '_> {
     pub(super) fn comment(&mut self) -> bool {
         let rest = &self.text[self.at..];
+        // A shell's `#` opens a comment only where a word begins: `${name#prefix}` and `$#` are
+        // the parameters'.
+        let word_start = self.at == 0
+            || matches!(
+                self.bytes[self.at - 1],
+                b' ' | b'\t' | b'\n' | b'\r' | b';' | b'(' | b')' | b'|' | b'&' | b'`'
+            );
         let Some(rule) = self.rules.comments.iter().find(|rule| {
-            rest.starts_with(&*rule.open) && !rule.not.iter().any(|not| rest.starts_with(&**not))
+            rest.starts_with(&*rule.open)
+                && !rule.not.iter().any(|not| rest.starts_with(&**not))
+                && (word_start || !rule.word_start)
         }) else {
             return false;
         };

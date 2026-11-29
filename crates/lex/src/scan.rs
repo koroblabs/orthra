@@ -53,6 +53,9 @@ pub(crate) struct Scanner<'r, 't> {
     line_at: usize,
     /// For a data format: the brackets of the flows open, innermost last, `[` or `{`.
     flows: Vec<u8>,
+    /// For a language of `strays`: the brackets open, innermost last, so that a closing bracket
+    /// that closes none of them is known for a mark.
+    brackets: Vec<u8>,
     /// Where the last comment ended.
     comment_end: usize,
     /// The run of comments last looked past for what follows it, from where to where, and
@@ -70,6 +73,9 @@ pub(crate) struct Scanner<'r, 't> {
 pub(super) struct Suspended {
     /// The depth outside the code's bracket.
     depth: u32,
+    /// For a language of `strays`: how many brackets were open when the code began, the ones
+    /// opened in it and never closed, `${default-[}`, dropped when it ends.
+    brackets: usize,
     close: char,
     resume: Resume,
 }
@@ -120,6 +126,7 @@ impl<'r, 't> Scanner<'r, 't> {
             key_at: true,
             line_at: 0,
             flows: Vec::new(),
+            brackets: Vec::new(),
             reach: std::cell::Cell::new(0),
             comment_end: 0,
             doc_run: None,
@@ -202,6 +209,17 @@ impl<'r, 't> Scanner<'r, 't> {
                 {
                     continue;
                 }
+            }
+            // `\"`, `\(`: an escaped character, a value that opens nothing. A `\` that ends its
+            // line continues it, and is read as a mark.
+            if self.rules.escape == Some(byte)
+                && let Some(next) = self.text[self.at + 1..].chars().next()
+                && !matches!(next, '\n' | '\r')
+            {
+                self.declarer.value(self.depth, self.out);
+                self.value_ended = true;
+                self.at += 1 + next.len_utf8();
+                continue;
             }
             // Most bytes start nothing a rule reads, and are passed without asking one.
             let starts = self.rules.first[usize::from(byte)];
@@ -624,6 +642,9 @@ impl<'r, 't> Scanner<'r, 't> {
                 if self.rules.keys.is_some() {
                     self.flows.push(c as u8);
                 }
+                if self.rules.strays {
+                    self.brackets.push(c as u8);
+                }
                 // Right after a name, as a call's `(` is: `swap(*a, *b)`, not `int (*handler)`.
                 let tight = start > 0 && self.rules.names(self.bytes[start - 1]);
                 self.declarer.open(c, self.depth, tight, self.out);
@@ -638,6 +659,39 @@ impl<'r, 't> Scanner<'r, 't> {
                 self.at += 1;
             }
             ')' | ']' | '}' => {
+                // `start) run=1 ;;`: a case pattern's `)`, which closes nothing, is a mark.
+                if self.rules.strays {
+                    let open = match c {
+                        ')' => b'(',
+                        ']' => b'[',
+                        _ => b'{',
+                    };
+                    // An interpolation's bracket closes its code, and was never pushed.
+                    let closes_code = self.suspended.last().is_some_and(|suspended| {
+                        self.depth.checked_sub(1) == Some(suspended.depth) && suspended.close == c
+                    });
+                    if !closes_code {
+                        match self.brackets.iter().rposition(|byte| *byte == open) {
+                            // Brackets opened after its own and never closed are dropped with it.
+                            Some(at) => {
+                                let unclosed = (self.brackets.len() - at - 1) as u32;
+                                self.depth = self.depth.saturating_sub(unclosed);
+                                self.brackets.truncate(at);
+                            }
+                            None => {
+                                self.at += 1;
+                                self.value_ended = false;
+                                self.declarer.mark(
+                                    &self.text[start..self.at],
+                                    self.depth,
+                                    false,
+                                    self.out,
+                                );
+                                return;
+                            }
+                        }
+                    }
+                }
                 self.depth = self.depth.saturating_sub(1);
                 self.flows.pop();
                 if self
@@ -647,6 +701,7 @@ impl<'r, 't> Scanner<'r, 't> {
                 {
                     self.at += 1;
                     if let Some(suspended) = self.suspended.pop() {
+                        self.brackets.truncate(suspended.brackets);
                         self.resume(suspended.resume);
                     }
                     return;

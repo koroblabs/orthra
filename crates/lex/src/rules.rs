@@ -11,6 +11,10 @@
 //! regex = { after = ["return"] }         # a `/` where a value begins opens a regular expression:
 //!                                        # after a mark or one of these words, not after a value
 //! jsx = true                             # a `<Tag` where a value begins is JSX: its text is prose
+//! strays = true                          # a closing bracket that closes no open one is a mark:
+//!                                        # a shell's case pattern, `start)`
+//! escape = '\'                           # in code, it and the character after it are one value,
+//!                                        # which opens nothing: a shell's `\"`, `\'`, `\(`
 //! outside = { open = ["<?php"], close = "?>", language = "html" }
 //!                                        # text outside these is another language's, or none's;
 //!                                        # `not = ["<?xml"]` names what looks like an open
@@ -79,6 +83,7 @@
 //! [[comment]]
 //! open = "///"
 //! doc = true                             # a doc comment
+//! word_start = true                      # it opens only where a word begins: a shell's `#`
 //! docs = ["func", "type"]                # a doc when it and the comments it runs with come
 //!                                        # right before one of these: Go's
 //! not = ["////"]                         # unless one of these starts here
@@ -115,6 +120,7 @@
 //! [[heredoc]]
 //! open = "<<<"                           # `<<<END` ... `END`
 //! raw = "'"                              # `<<<'END'` is not interpolated
+//! skip = true                            # its body is read past, and nothing in it checked
 //!
 //! [[char]]
 //! quote = "'"                            # `'a'` is a character, `'a` a lifetime, and neither a string
@@ -181,6 +187,10 @@
 //! blocks = ["{"]                         # brackets inside which statements begin
 //! begin = [":"]                          # marks after which a statement begins, in one a
 //!                                        # keyword opens: `else: total = 0`
+//! functions = true                       # a name alone and then `()` declares a function: a
+//!                                        # shell's `greet() {`
+//! indexed = true                         # a name indexed is assigned: `emoji[key]=value`
+//! separators = ["&&", "|"]               # marks that end a statement, as a `;` does
 //! docs = ["def", "class"]                # a string alone, the first statement of a block a
 //!                                        # statement opened by one of these holds, is a doc,
 //!                                        # and so is a file's first
@@ -219,7 +229,8 @@
 //! after = "const"                        # up to the next `;`:
 //! mark = "assigned"                      # assigned: a name right before `=`; after: the name
 //!                                        # after the word `word`; first: the first name after
-//!                                        # each `,`
+//!                                        # each `,`; words: every word but an option's, after a
+//!                                        # mark, a shell's `local -a cur prev`
 //! object = "keys"                        # an object assigned in it, `= { ... }`, and its mark
 //! until = ":"                            # what ends it besides a `;`: a lambda's parameters
 //! strings = true                         # a string in it is skipped: an import's path
@@ -279,6 +290,10 @@ pub struct Rules {
     pub(crate) chars: Vec<CharRule>,
     pub(crate) declare: Declare,
     pub(crate) skips: Vec<SkipRule>,
+    /// A closing bracket that closes no open one is a mark: a shell's case pattern, `start)`.
+    pub(crate) strays: bool,
+    /// In code, this byte and the character after it are one value: see `escape`.
+    pub(crate) escape: Option<u8>,
     /// The skip rule of any word, `word = "*"`, which its `after` names: an annotation's.
     pub(crate) any_skip: Option<usize>,
     pub(crate) tests: Vec<Box<str>>,
@@ -451,6 +466,8 @@ pub(crate) struct CommentRule {
     pub(crate) doc: bool,
     /// A doc when the comments it runs with come right before one of these words: Go's.
     pub(crate) docs: Vec<Box<str>>,
+    /// It opens only where a word begins: a shell's `#`, and not `${name#prefix}` nor `$#`.
+    pub(crate) word_start: bool,
     pub(crate) not: Vec<Box<str>>,
     pub(crate) ends: Vec<Box<str>>,
 }
@@ -507,7 +524,7 @@ impl StringRule {
         for interpolation in interpolate {
             match interpolation {
                 Interpolation::Variable(sign) => first(sign.encode_utf8(&mut [0; 4])),
-                Interpolation::Block { open, .. } => first(open),
+                Interpolation::Block { open, .. } | Interpolation::Fixed(open) => first(open),
             }
         }
         stops.sort_unstable();
@@ -528,6 +545,8 @@ pub(crate) enum Interpolation {
         code: usize,
         close: char,
     },
+    /// These characters as written, read as a variable: a shell's `$@`, `$1`.
+    Fixed(Box<str>),
 }
 
 #[derive(Debug)]
@@ -538,6 +557,8 @@ pub(crate) struct HeredocRule {
     pub(crate) escape: Option<char>,
     pub(crate) escapes: Box<str>,
     pub(crate) interpolate: Vec<Interpolation>,
+    /// Its body is read past, and nothing in it checked: a shell script's or a Ruby test's.
+    pub(crate) skip: bool,
 }
 
 #[derive(Debug)]
@@ -584,6 +605,9 @@ pub(crate) struct Statements {
     pub(crate) blocks: Vec<char>,
     pub(crate) begin: Vec<Box<str>>,
     pub(crate) docs: Vec<Box<str>>,
+    pub(crate) functions: bool,
+    pub(crate) indexed: bool,
+    pub(crate) separators: Vec<Box<str>>,
 }
 
 /// Which newlines end a statement.
@@ -671,6 +695,8 @@ pub(crate) enum Mark {
     Fields,
     /// The names each line opens with: a group's, `const ( A = iota; B )`.
     Lines,
+    /// Every word, but one right after a mark, an option's, `-a`: a shell's `local cur prev`.
+    Words,
 }
 
 #[derive(Debug)]

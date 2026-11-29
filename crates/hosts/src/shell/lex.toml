@@ -1,44 +1,36 @@
 # Where prose is in a shell script, for the lexer (`orthra-lex`): what `spell.scm` captures with
 # tree-sitter, as rules.
 
+# A case pattern's `)` closes no bracket: `start) run=1 ;;`.
+strays = true
+# An escaped character opens nothing: `eval echo \"$name\"`, `${rest%%\'*}`, `\(\))`.
+escape = '\'
+
 reserved = [
   "case", "do", "done", "elif", "else", "esac", "fi", "for", "function", "if", "in", "select",
   "then", "time", "until", "while",
 ]
 variable = "$"
 
-# Comments, but not the `#!/usr/bin/env bash` line, which names an interpreter.
+# Comments, but not the `#!/usr/bin/env bash` line, which names an interpreter. A `#` opens one
+# only where a word begins: `${name#prefix}`, `$#` and `a#b` are no comment.
 [[comment]]
 open = "#"
 not = ["#!"]
+word_start = true
 
-# `${name#prefix}`, `${#name}` and `${name//a/b}` are parameter expansions: read past, so the `#`
-# in one is no comment. A `${` in code is read as a string for this and nothing else.
-[[string]]
-open = "${"
-close = "}"
-skip = true
-
-# `$# ` is the argument count, and no comment: read past with the space after it, which also reads
-# past the word that follows, `-gt`.
-[[string]]
-open = "$# "
-close = " "
-skip = true
-# An escaped quote opens none: `eval echo \"$name\"`.
-[[string]]
-open = '\"'
-skip = true
-[[string]]
-open = "\\'"
-skip = true
+# `${name#prefix}`, `${#name}`, `$#` and `${msg%"${end}"}` are parameter expansions, read as code
+# whose brackets nest: their `#` is no comment, as it begins no word.
 
 # The text of a double-quoted string, in the pieces around `$var`, `${...}` and `$(...)`.
 [[string]]
 open = '"'
 escape = '\'
 cut = false
-interpolate = ["$", "${", "$("]
+interpolate = [
+  "$", "${", "$(", "$@", "$*", "$#", "$?", "$$", "$!", "$-", "$0", "$1", "$2", "$3", "$4", "$5",
+  "$6", "$7", "$8", "$9",
+]
 # `$'...'`: text with escapes in it, `$'\t'`.
 [[string]]
 open = "$'"
@@ -54,8 +46,42 @@ whole = true
 
 # Names being declared, never a use: a function, a variable declared, a loop's variable.
 [declare]
-after = ["function", "local", "export", "readonly", "declare", "typeset", "for"]
+after = ["function", "for"]
+# `local cur prev words`, `export A B`, `declare -a list`: each name, and not an option.
+[[declare.list]]
+after = "local"
+mark = "words"
+[[declare.list]]
+after = "export"
+mark = "words"
+[[declare.list]]
+after = "readonly"
+mark = "words"
+[[declare.list]]
+after = "declare"
+mark = "words"
+[[declare.list]]
+after = "typeset"
+mark = "words"
 
+# A command's assignments: `x=1`, `list+=(a b)`, `emoji[key]=value`, after a separator,
+# `test -f x && found=1`, a keyword, `while IFS= read`, and a case's pattern, `start) run=1 ;;`.
+# `greet() {` declares a function with no keyword.
+# A newline after a word or a value ends a command, in a function's `{ }` too, and a line a `|`, a
+# `&&` or a `\` ends goes on.
 [declare.statements]
-ends = "lines"
-assign = ["="]
+ends = "values"
+blocks = ["{"]
+assign = ["=", "+="]
+functions = true
+indexed = true
+separators = ["&&", "||", "|", "&", ";;", ")"]
+heads = ["then", "do", "else", "elif", "while", "until", "if", "time"]
+
+# A heredoc's body is a program's input, and no text: `cat <<EOF`, `<<-EOF`, `<<'EOF'`.
+[[heredoc]]
+open = "<<-"
+skip = true
+[[heredoc]]
+open = "<<"
+skip = true

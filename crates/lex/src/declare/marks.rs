@@ -46,7 +46,13 @@ impl Declarer<'_> {
         });
         let skip_mark = self.rules.skip_marks.iter().any(|skip| &**skip == mark);
         if let (Some(statement), Some(rules)) = (&mut self.statement, &self.rules.statements) {
-            if mark == ";" {
+            // `test -f x && name=1`: a separator ends a statement as a `;` does.
+            if mark == ";"
+                || rules
+                    .separators
+                    .iter()
+                    .any(|separator| &**separator == mark)
+            {
                 statement.end(depth);
             } else if statement.mark(rules, mark, skip_mark, depth) {
                 self.declare_statement(out);

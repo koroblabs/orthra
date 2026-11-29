@@ -167,6 +167,7 @@ impl Scanner<'_, '_> {
                         self.push(piece, at, kind);
                         self.suspended.push(Suspended {
                             depth: self.depth,
+                            brackets: self.brackets.len(),
                             close,
                             resume: Resume::String(index),
                         });
@@ -319,6 +320,11 @@ impl Scanner<'_, '_> {
                     }
                     return Some(Interpolated::Variable(end));
                 }
+                Interpolation::Fixed(written) => {
+                    if rest.starts_with(&**written) {
+                        return Some(Interpolated::Variable(at + written.len()));
+                    }
+                }
                 Interpolation::Block { open, code, close } => {
                     if !rest.starts_with(&**open) {
                         continue;
@@ -441,7 +447,9 @@ impl Scanner<'_, '_> {
                 None => line = self.bytes.len(),
             }
         };
-        if quote.is_some() && quote == rule.raw {
+        if rule.skip {
+            // A heredoc's body is another program's input, and no text: `cat <<EOF`.
+        } else if quote.is_some() && quote == rule.raw {
             self.lines(body, body_end);
         } else {
             let string = StringRule {

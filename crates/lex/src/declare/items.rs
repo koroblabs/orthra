@@ -16,12 +16,25 @@ impl Declarer<'_> {
         &mut self,
         range: TextRange,
         reserved: bool,
+        variable: bool,
         depth: u32,
         out: &mut Vec<Token>,
     ) {
         let language = self.language;
-        for frame in self.frames.iter_mut().filter(|frame| frame.depth == depth) {
+        for frame in self
+            .frames
+            .iter_mut()
+            .chain(self.lists.iter_mut())
+            .filter(|frame| frame.depth == depth)
+        {
             match frame.mark {
+                // `local -a cur prev`: each word, but an option's after its `-`.
+                Mark::Words => {
+                    if frame.first && !reserved && !variable {
+                        declared(out, range, language);
+                    }
+                    frame.first = true;
+                }
                 Mark::Lines if frame.first => {
                     frame.first = false;
                     if !reserved {
@@ -50,6 +63,11 @@ impl Declarer<'_> {
     /// A mark at `depth`: `io.Reader` is a type's path, `*Node` and `...string` a type.
     pub(super) fn item_mark(&mut self, mark: &str, depth: u32, out: &mut Vec<Token>) {
         let language = self.language;
+        for list in self.lists.iter_mut().filter(|list| list.depth == depth) {
+            if matches!(list.mark, Mark::Words) {
+                list.first = false;
+            }
+        }
         for frame in self.frames.iter_mut().filter(|frame| frame.depth == depth) {
             if !matches!(frame.mark, Mark::Names | Mark::Fields | Mark::Lines) {
                 continue;
@@ -88,6 +106,11 @@ impl Declarer<'_> {
     /// A bracket opened at `depth`: a type's, `[]byte`, `map[K]V`, or a method's parameters.
     pub(super) fn item_open(&mut self, bracket: char, depth: u32, out: &mut Vec<Token>) {
         let language = self.language;
+        for list in self.lists.iter_mut().filter(|list| list.depth == depth) {
+            if matches!(list.mark, Mark::Words) {
+                list.first = false;
+            }
+        }
         let mut parameters = false;
         for frame in self.frames.iter_mut().filter(|frame| frame.depth == depth) {
             if !matches!(frame.mark, Mark::Names | Mark::Fields) {
@@ -120,6 +143,12 @@ impl Declarer<'_> {
     /// The bracket at `depth` closes: parameters with a type are declared, `(a, b int)`.
     pub(super) fn item_close(&mut self, depth: u32, out: &mut Vec<Token>) {
         let language = self.language;
+        // `local arr=(a b) other`: what follows the brackets is a word again.
+        for list in self.lists.iter_mut().filter(|list| list.depth == depth) {
+            if matches!(list.mark, Mark::Words) {
+                list.first = true;
+            }
+        }
         for frame in self.frames.iter_mut().filter(|frame| frame.base == depth) {
             if matches!(frame.mark, Mark::Names)
                 && let Some(tentative) = frame.tentative.take()
@@ -134,6 +163,11 @@ impl Declarer<'_> {
 
     /// A value at `depth`: no type follows a name.
     pub(super) fn item_value(&mut self, depth: u32) {
+        for list in self.lists.iter_mut().filter(|list| list.depth == depth) {
+            if matches!(list.mark, Mark::Words) {
+                list.first = true;
+            }
+        }
         for frame in self.frames.iter_mut().filter(|frame| frame.depth == depth) {
             if let Some(tentative) = &mut frame.tentative
                 && matches!(frame.mark, Mark::Names | Mark::Fields)

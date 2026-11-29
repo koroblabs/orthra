@@ -19,6 +19,12 @@ impl Rules {
             reserved: strings(table.get("reserved"), "reserved")?,
             variable: char_of(table.get("variable"), "variable")?,
             jsx: flag(table.get("jsx"), "jsx")?,
+            strays: flag(table.get("strays"), "strays")?,
+            escape: match char_of(table.get("escape"), "escape")? {
+                Some(c) if c.is_ascii() => Some(c as u8),
+                Some(c) => return Err(format!("an escape is one ASCII character, not {c:?}")),
+                None => None,
+            },
             directives: strings(table.get("directives"), "directives")?,
             ..Rules::default()
         };
@@ -56,6 +62,7 @@ impl Rules {
                 nested: flag(comment.get("nested"), "comment.nested")?,
                 doc: flag(comment.get("doc"), "comment.doc")?,
                 docs: strings(comment.get("docs"), "comment.docs")?,
+                word_start: flag(comment.get("word_start"), "comment.word_start")?,
                 not: strings(comment.get("not"), "comment.not")?,
                 ends: strings(comment.get("ends"), "comment.ends")?,
             });
@@ -112,6 +119,7 @@ impl Rules {
                 escape: char_of(heredoc.get("escape"), "heredoc.escape")?,
                 escapes: text_of(heredoc.get("escapes"), "heredoc.escapes")?.unwrap_or_default(),
                 interpolate: interpolations(heredoc.get("interpolate"))?,
+                skip: flag(heredoc.get("skip"), "heredoc.skip")?,
             });
         }
         for char_rule in tables(table.get("char"), "char")? {
@@ -201,6 +209,15 @@ impl Rules {
                             .collect::<Result<_, _>>()?,
                         begin: strings(statements.get("begin"), "declare.statements.begin")?,
                         docs: strings(statements.get("docs"), "declare.statements.docs")?,
+                        functions: flag(
+                            statements.get("functions"),
+                            "declare.statements.functions",
+                        )?,
+                        indexed: flag(statements.get("indexed"), "declare.statements.indexed")?,
+                        separators: strings(
+                            statements.get("separators"),
+                            "declare.statements.separators",
+                        )?,
                     }),
                 },
                 scopes: Vec::new(),
@@ -551,6 +568,7 @@ fn mark_named(name: &str, table: &Table) -> Result<Mark, String> {
         "names" => Ok(Mark::Names),
         "fields" => Ok(Mark::Fields),
         "lines" => Ok(Mark::Lines),
+        "words" => Ok(Mark::Words),
         "keywords" => Ok(Mark::Keywords(strings(table.get("keywords"), "keywords")?)),
         "after" => Ok(Mark::After(word()?)),
         other => Err(format!("`mark = {other:?}` is not a mark")),
@@ -571,9 +589,8 @@ fn interpolations(value: Option<&Value>) -> Result<Vec<Interpolation>, String> {
                     close: if bracket == '{' { '}' } else { ')' },
                     open,
                 }),
-                _ => Err(format!(
-                    "interpolation {open:?} is neither one character nor holds a bracket"
-                )),
+                // `$@`, `$1`: a shell's parameters, as written.
+                _ => Ok(Interpolation::Fixed(open)),
             }
         })
         .collect()

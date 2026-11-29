@@ -4,7 +4,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -46,5 +46,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `"frtc-probe"`, `"uptime-kuma"`, `"--release"`, the `"Hello "` before a `$name`: a string of one
     // token is a name, a path or a flag, and a message has spaces.
     one_token_strings_are_values: true,
-    lex: None,
+    lex: Some(Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.sh"),
+        replaces: true,
+    }),
 });

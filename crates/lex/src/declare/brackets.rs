@@ -187,8 +187,10 @@ impl Declarer<'_> {
 
     pub(crate) fn close(&mut self, bracket: char, depth: u32, out: &mut Vec<Token>) {
         self.settle_qualifier(out);
-        if let Some(statement) = &mut self.statement {
-            statement.close(depth);
+        if let Some(statement) = &mut self.statement
+            && let Some(function) = statement.close(depth)
+        {
+            self.declare(function, out);
         }
         if let Some(typed) = &mut self.typed
             && let Some(name) = typed.close(bracket, depth)
