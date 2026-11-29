@@ -175,14 +175,14 @@ list, closure and assignment, skips, test items) and hands the same captures to 
 
 **The lexer reads a language by default once it is measured** (`Lex::replaces`, 2026-11-29): on real
 files its findings are tree-sitter's, or fewer where tree-sitter misreads. Rust, PHP, HTML,
-JavaScript, TypeScript, TSX, C, C++, JSON, TOML, YAML, Python and Go are, and Twig and Blade have
-only the lexer. Java, C# and Kotlin have rules held to their samples, and are not yet measured alike
-on real files: on gson, Newtonsoft.Json and okio, 108 of 298, 483 of 951 and 92 of 313 files give
-tree-sitter's spans. `--engine lex` reads every language that has rules with the lexer, and
-`--engine tree-sitter` every language that has a grammar with tree-sitter, for `orthra check`,
-`orthra perf` and `orthra spans <file>`, which prints a file's spans to diff the engines. Every
-fixture of the engine's dimensions runs through all three (`tests/dimensions.rs`), and each language
-is held to its sample (`lexical_host/tests.rs`):
+JavaScript, TypeScript, TSX, C, C++, JSON, TOML, YAML, Python, Go, Lua, Protocol Buffers, Make and
+Dockerfile are, and Twig and Blade have only the lexer. Java, Kotlin, C#, Swift, Groovy, Scala,
+GraphQL, INI, PowerShell, CMake, R, Julia and Ruby have rules held to their samples and are measured
+on real files, short of the bar (below). `--engine lex` reads every language that has rules with the
+lexer, and `--engine tree-sitter` every language that has a grammar with tree-sitter, for
+`orthra check`, `orthra perf` and `orthra spans <file>`, which prints a file's spans to diff the
+engines. Every fixture of the engine's dimensions runs through all three (`tests/dimensions.rs`),
+and each language is held to its sample (`lexical_host/tests.rs`):
 
 - **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
   two engines report the same, line for line. 259 of orthra's 287 Rust files give the same spans to
@@ -302,13 +302,26 @@ is held to its sample (`lexical_host/tests.rs`):
   000 lines went from 15.3 to 3.6 ms on Go's `net`, 15.4 to 4.0 on Python's `asyncio` and 20.2 to
   4.5 on meson; a keystroke's p95 from 1.34 to 0.91 ms, 1.73 to 1.13 and 2.14 to 1.37; a language's
   load from 3.7 to 1.8 ms for Go and 14.0 to 1.9 for Python.
-- **Rules written, not yet held** (2026-11-29): 31 more languages have a `lex.toml` and a sample,
-  written by one agent per family. Some wait only on their rules taking up the string forms the
-  engine now reads: a string whole with its quotes, as most queries capture one, or uncut, a value,
-  a doubled close, an interpolation that closes with `)`. The rest wait on what the lexer cannot say
-  yet, a name holding `-` among them; most only on their rules taking up the statements, the
-  docstrings and the names before their types that Python and Go read. Each is checked against its
-  real files and turned on.
+- **Measured, short of the bar** (2026-11-29, one agent per family, on public repositories): each
+  language's findings are tree-sitter's or fewer, and what holds it back is a name the engine cannot
+  yet declare, or a word it reads that tree-sitter does not. Java (236 of 309 files of gson and
+  javapoet give tree-sitter's spans): `catch (A | B e)`, `throws X, Y`, `<E extends Element>`. C# (1
+  127 of 1 472): a class's type parameters after the first, `using var x`. Swift (131 of 282,
+  findings the same): generic parameters, `struct Box<T>`. Kotlin (115 of 313): an extension's
+  receiver with generics first, `fun <S : Sink> S.write(`, and a lambda's parameters, `{ a, b -> }`.
+  Scala (654 of 896): an arrow's parameter only where a value begins, not a function type's
+  `Path => T` nor a case's, and a run of quotes closing a triple string. Groovy: a command without
+  brackets, `println message`, read as a declaration only when capitalized. Ruby: a heredoc's body
+  skipped, `$'` and `?"`, a regular expression over lines. PowerShell and CMake: a string's kind by
+  what it holds or where it is. R: `x <- ...` inside a call's arguments. Julia: a string before a
+  definition read as its doc, and `f(x) = ...`.
+- **Rules written, waiting on the engine:** shell (a `#` that opens a comment only at a word's
+  start, `name() {`, a heredoc's body skipped), SQL (case-insensitive keywords), Dart (a closure's
+  typed parameters), Zig (`[]const u8`), Elixir (atoms and keywords as values), F#, Haskell, OCaml
+  and Elm (a function's space-separated parameters, `greet person n =`), Erlang (a function named
+  once, at its first clause), Objective-C (selectors and blocks), CSS, SCSS and LESS (selectors,
+  property names and variables), XML (an element's one word of text as a value), HCL (a block's
+  string labels) and Nix (attribute paths and formals).
 
 When the lexer reads every language as well as tree-sitter, measured this way, tree-sitter and its
 grammars leave orthra.
