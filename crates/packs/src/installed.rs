@@ -226,6 +226,13 @@ pub fn compile(aff: &str, dic: &str) -> Result<Compiled, PackError> {
     orthra_dict::compiled::build(aff, dic).map_err(|err| PackError(err.0))
 }
 
+/// A fetched dictionary's `.aff` and `.dic`, from the encoding its `SET` names to UTF-8: what an
+/// install keeps and compiles, so that every dictionary a pack reads is UTF-8. LibreOffice's Polish
+/// dictionary is ISO8859-2, and its install stopped at its first byte past ASCII.
+pub fn utf8(aff: &[u8], dic: &[u8]) -> Result<(String, String), PackError> {
+    orthra_dict::encoding::to_utf8(aff, dic).map_err(|err| PackError(err.0))
+}
+
 pub use orthra_dict::compiled::Compiled;
 
 /// The installed pack's file `name` in `dir`, if it is there.

@@ -134,15 +134,19 @@ fn install_with(
         }
     }
     if let (Some(base), Some(file)) = (&install.compiled, install.compiled_file()) {
-        let read = |name: String| {
-            fs::read_to_string(partial.join(&name))
-                .map_err(|err| failed(format!("{name}, to compile: {err}")))
+        let (aff_file, dic_file) = (format!("{base}.aff"), format!("{base}.dic"));
+        let read = |name: &str| {
+            fs::read(partial.join(name)).map_err(|err| failed(format!("{name}, to compile: {err}")))
         };
-        let compiled = orthra_packs::installed::compile(
-            &read(format!("{base}.aff"))?,
-            &read(format!("{base}.dic"))?,
-        )
-        .map_err(|err| failed(format!("{base} does not compile: {}", err.0)))?;
+        // Kept and compiled as UTF-8, whatever the dictionary was written in.
+        let (aff, dic) = orthra_packs::installed::utf8(&read(&aff_file)?, &read(&dic_file)?)
+            .map_err(|err| failed(format!("{base}: {}", err.0)))?;
+        for (name, text) in [(&aff_file, &aff), (&dic_file, &dic)] {
+            fs::write(partial.join(name), text)
+                .map_err(|err| failed(format!("{}: {err}", partial.join(name).display())))?;
+        }
+        let compiled = orthra_packs::installed::compile(&aff, &dic)
+            .map_err(|err| failed(format!("{base} does not compile: {}", err.0)))?;
         let marks = install.marks_file().filter(|_| !compiled.marks.is_empty());
         for (file, bytes) in [(Some(file), compiled.forms), (marks, compiled.marks)] {
             let Some(file) = file else {

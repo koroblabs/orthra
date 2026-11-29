@@ -9,6 +9,7 @@ use std::fmt;
 
 pub mod compiled;
 pub mod edits;
+pub mod encoding;
 pub mod hunspell;
 pub mod ranks;
 

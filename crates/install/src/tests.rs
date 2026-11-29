@@ -25,11 +25,19 @@ fn packs_dir() -> PathBuf {
 }
 
 fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
+    let bytes: Vec<(&str, &[u8])> = files
+        .iter()
+        .map(|(name, text)| (*name, text.as_bytes()))
+        .collect();
+    zip_of_bytes(&bytes)
+}
+
+fn zip_of_bytes(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
-    for (name, text) in files {
+    for (name, bytes) in files {
         zip.start_file(*name, options).unwrap();
-        zip.write_all(text.as_bytes()).unwrap();
+        zip.write_all(bytes).unwrap();
     }
     zip.finish().unwrap().into_inner()
 }
@@ -115,4 +123,39 @@ fn a_dictionary_that_does_not_parse_is_not_left_installed() {
     let left: Vec<_> = fs::read_dir(packs.join("uk-UA")).unwrap().collect();
     assert!(left.is_empty(), "no partial directory: {left:?}");
     let _ = fs::remove_dir_all(&packs);
+}
+
+/// A dictionary written in the encoding its `SET` names, KOI8-U here as LibreOffice's Polish one is
+/// ISO8859-2, is kept and compiled as UTF-8, and its words are read.
+#[test]
+fn a_dictionary_in_another_encoding_is_kept_as_utf8_and_read() {
+    let packs = packs_dir();
+    let (aff, _, _) = encoding_rs::KOI8_U.encode("SET KOI8-U\n");
+    let (dic, _, _) = encoding_rs::KOI8_U.encode("2\nпривіт\nїжак\n");
+    let downloads = vec![
+        zip_of_bytes(&[("uk_UA.aff", &aff), ("uk_UA.dic", &dic)]),
+        "привіт 10\n".as_bytes().to_vec(),
+    ];
+    let mut install = definition("uk-UA").unwrap();
+    for (source, bytes) in install.sources.iter_mut().zip(&downloads) {
+        source.sha256 = hex(&Sha256::digest(bytes));
+    }
+    let dir = install_with(&install, from(downloads), &packs).unwrap();
+    let kept = fs::read_to_string(dir.join("uk_UA.aff")).unwrap()
+        + &fs::read_to_string(dir.join("uk_UA.dic")).unwrap();
+    let (loaded, _) = Packs::load(&["uk-UA"], Some(&packs)).unwrap();
+    let pack = loaded.iter().next().unwrap();
+    let read = format!(
+        "{kept}accepts їжак: {}, привіт: {}",
+        pack.accepts("їжак"),
+        pack.accepts("привіт")
+    );
+    fs::remove_dir_all(&packs).unwrap();
+    expect_test::expect![[r#"
+        SET UTF-8
+        2
+        привіт
+        їжак
+        accepts їжак: true, привіт: true"#]]
+    .assert_eq(&read);
 }

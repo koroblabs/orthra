@@ -95,6 +95,9 @@ unicode-normalization = "0.1.25"
 # A compiled dictionary's forms (`orthra-dict`). Without its `levenshtein` feature, which builds a
 # DFA per query and gives up on long words: orthra walks it with its own bit-parallel automaton.
 fst = { version = "=0.4.7", default-features = false }
+# A Hunspell dictionary's declared encoding (`SET ISO8859-2`), read as UTF-8 once, when a pack is
+# installed (`orthra-dict`'s `encoding`). Pinned: it decides what a dictionary's bytes say.
+encoding_rs = "=0.8.44"
 text-size = "1.1.1"
 tokio = "1"
 toml = "1"
