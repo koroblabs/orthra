@@ -22,6 +22,7 @@ pub(crate) static HOST: LexicalGrammar = LexicalGrammar {
     lex: Lex {
         rules: concat!(include_str!("../html/lex.toml"), include_str!("lex.toml")),
         sample: include_str!("lex_sample.html.twig"),
+        replaces: true,
     },
     vocabulary: include_str!("../html/vocabulary.txt"),
     test_files: &[],
@@ -47,6 +48,7 @@ pub(crate) static CODE: LexicalGrammar = LexicalGrammar {
     lex: Lex {
         rules: include_str!("code.toml"),
         sample: "",
+        replaces: true,
     },
     vocabulary: include_str!("../html/vocabulary.txt"),
     test_files: &[],

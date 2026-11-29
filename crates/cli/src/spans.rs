@@ -1,4 +1,4 @@
-//! `orthra spans [--engine lex] <file>`: each span the file's host finds, with its kind and text,
+//! `orthra spans [--engine lex|tree-sitter] <file>`: each span the file's host finds, with its kind and text,
 //! one a line. What tells where two engines read a file differently, and what a language's rules
 //! are written against.
 
@@ -9,11 +9,9 @@ use orthra_project::Config;
 use crate::out::say;
 
 pub(crate) fn run(args: &[String]) -> ExitCode {
-    let lexer = args
-        .windows(2)
-        .any(|pair| pair[0] == "--engine" && pair[1] == "lex");
+    let reader = crate::check::engine_named(args);
     let Some(file) = args.last().filter(|file| !file.starts_with('-')) else {
-        eprintln!("usage: orthra spans [--engine lex] <file>");
+        eprintln!("usage: orthra spans [--engine lex|tree-sitter] <file>");
         return ExitCode::from(2);
     };
     let config = Config::builtin(Path::new("."));
@@ -24,9 +22,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if lexer {
-        engine.read_by_lexer();
-    }
+    crate::check::read_by(&mut engine, reader);
     let Ok(text) = fs::read_to_string(file) else {
         eprintln!("orthra: {file}: not readable as UTF-8");
         return ExitCode::from(2);

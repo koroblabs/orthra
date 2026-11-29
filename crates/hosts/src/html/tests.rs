@@ -42,6 +42,8 @@ fn html_prose_is_text_comments_and_text_attributes() {
                        ^^^^^^^^^ prose
             >   <style>.hero { color: red; }</style>
             >   <script>var greeting = "hello wrld";</script>
+                            ^^^^^^^^ declaration
+                                        ^^^^^^^^^^ string
             > </head>
             > <body class="main-nav" id="top">
             >   <!-- The main heading -->

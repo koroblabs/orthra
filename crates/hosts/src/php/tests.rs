@@ -146,6 +146,7 @@ function listing(array $items): array
             php
             > <!DOCTYPE html>
             > <title>Unchekced markup</title>
+                     ^^^^^^^^^^^^^^^^ prose
             > <?php foreach ($rows as $key => &$row): ?>
                                        ^^^ declaration
                                                 ^^^ declaration

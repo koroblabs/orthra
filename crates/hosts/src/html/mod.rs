@@ -36,6 +36,7 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::cutting(
         lex: Some(Lex {
             rules: include_str!("lex.toml"),
             sample: include_str!("lex_sample.html"),
+            replaces: true,
         }),
     },
     &[("{{", "}}"), ("{%", "%}"), ("{#", "#}"), ("<%", "%>")],

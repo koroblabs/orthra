@@ -120,6 +120,10 @@ pub(super) struct Typed {
     qualified: bool,
     /// Inside a template's `<...>`, after `typename`: the next name is a type parameter.
     parameter: bool,
+    /// Inside a template's `<...>`: the last word was a type's, after which a name is a value
+    /// parameter's, `template <int Count>`, and whether a `::` followed it, `std::size_t N`.
+    valued: bool,
+    pathed: bool,
     /// `operator+=`: the depth at which an operator's name runs to its `(`.
     operator: Option<u32>,
     /// `[&](int depth)`: the depth of a `]` just closed, after which a `(` lists a lambda's
@@ -207,9 +211,21 @@ impl Typed {
         {
             // `template <typename T>`: a type parameter's name.
             if template && at == depth && std::mem::take(&mut self.parameter) {
+                self.valued = false;
                 return Some(range);
             }
             self.parameter = template && parameter;
+            // `template <int Count>`, `template <std::size_t N>`: a value parameter's, after its
+            // type.
+            if template && at == depth && !parameter {
+                let named = std::mem::take(&mut self.valued)
+                    && !std::mem::take(&mut self.pathed)
+                    && role == Role::Name;
+                self.valued = !named && matches!(role, Role::Name | Role::Reserved);
+                if named {
+                    return Some(range);
+                }
+            }
             // `class Box<T>`, `Collect<K>(`: a declaration's own.
             if at == depth && std::mem::take(&mut self.item) && role == Role::Name {
                 return Some(range);
@@ -361,6 +377,9 @@ impl Typed {
         if let Some((at, angle, restore)) = &mut self.angle
             && *at == depth
         {
+            // `std::size_t N`: a path goes on with the type.
+            self.pathed = *restore && *angle == 1 && rules.paths.iter().any(|path| &**path == mark);
+            self.valued &= self.pathed;
             *angle += opens - closes;
             self.item = self.item && *angle == 1 && mark == ",";
             if mark == "," && *angle == 1 && self.held.is_some() && self.type_parameters {

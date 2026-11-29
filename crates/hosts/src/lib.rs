@@ -165,34 +165,57 @@ pub struct Hosts {
     hosts: Vec<Box<dyn Host>>,
 }
 
+/// Which engine reads a language that both can.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reader {
+    /// The lexer where its findings replace tree-sitter's, tree-sitter elsewhere.
+    Measured,
+    /// The lexer wherever a language has its rules: to measure one before it replaces.
+    Lexer,
+    /// Tree-sitter wherever it has a grammar: to measure the lexer against.
+    TreeSitter,
+}
+
 impl Hosts {
-    /// The built-in hosts, with each language that has a `lex.toml` read by the lexer in place of
-    /// tree-sitter: the second engine, measured against the first before it replaces it.
-    pub fn lexical() -> Hosts {
-        let mut hosts = Hosts::builtin();
-        for lexical in lexical_hosts() {
-            if let Some(slot) = hosts
-                .hosts
-                .iter_mut()
-                .find(|host| host.id() == lexical.id())
-            {
-                *slot = Box::new(lexical);
-            }
-        }
-        hosts
+    /// The built-in hosts: each language the lexer reads as well as tree-sitter, measured on real
+    /// files, read by the lexer, and the rest by tree-sitter.
+    pub fn builtin() -> Hosts {
+        Hosts::read_by(Reader::Measured)
     }
 
-    pub fn builtin() -> Hosts {
+    /// The built-in hosts, with each language that has a `lex.toml` read by the lexer: what a
+    /// language's rules find before they replace tree-sitter, `--engine lex`.
+    pub fn lexical() -> Hosts {
+        Hosts::read_by(Reader::Lexer)
+    }
+
+    /// The built-in hosts, with each language that has a grammar read by tree-sitter: the first
+    /// engine, which the lexer is measured against, `--engine tree-sitter`.
+    pub fn tree_sitter() -> Hosts {
+        Hosts::read_by(Reader::TreeSitter)
+    }
+
+    fn read_by(reader: Reader) -> Hosts {
         let mut hosts: Vec<Box<dyn Host>> = vec![
             Box::new(plain_text::PlainText),
             Box::new(markdown::Markdown),
             Box::new(git_commit::GitCommit),
         ];
-        hosts.extend(
-            TREE_SITTER
+        let lexical = lexical_hosts();
+        hosts.extend(TREE_SITTER.iter().map(|host| {
+            let read_by_lexer = match (reader, host.lex()) {
+                (Reader::TreeSitter, _) | (_, None) => false,
+                (Reader::Lexer, Some(_)) => true,
+                (Reader::Measured, Some(lex)) => lex.replaces,
+            };
+            match lexical
                 .iter()
-                .map(|host| Box::new(*host) as Box<dyn Host>),
-        );
+                .find(|lexical| read_by_lexer && lexical.id() == host.id())
+            {
+                Some(lexical) => Box::new(lexical) as Box<dyn Host>,
+                None => Box::new(*host) as Box<dyn Host>,
+            }
+        }));
         // The languages only the lexer reads, which no tree-sitter host can stand in for.
         hosts.extend(
             lexical_hosts()

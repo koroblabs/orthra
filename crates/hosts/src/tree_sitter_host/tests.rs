@@ -116,7 +116,7 @@ fn a_skip_claims_its_range_for_nothing() {
 /// set, at runtime, and never at compile time.
 #[test]
 fn every_builtin_host_loads() {
-    let hosts = Hosts::builtin();
+    let hosts = Hosts::tree_sitter();
     let failures: Vec<String> = hosts
         .hosts
         .iter()
@@ -232,7 +232,7 @@ fn every_tree_sitter_dependency_is_pinned_exactly() {
 
 #[test]
 fn an_edited_document_parsed_with_its_old_tree_has_a_fresh_parses_spans() {
-    let hosts = Hosts::builtin();
+    let hosts = Hosts::tree_sitter();
     let host = hosts.for_language("rust").expect("the Rust host");
     let mut text = "// a coment\nfn main() {\n    let s = \"hello wrld\";\n}\n".to_owned();
     let mut parsed = crate::parsed::Parsed::default();
@@ -266,7 +266,7 @@ fn an_edited_document_parsed_with_its_old_tree_has_a_fresh_parses_spans() {
 /// keystroke in the middle of phrost's `skeleton.rs` queried 760 of its 1 135 nodes again.
 #[test]
 fn a_keystroke_queries_again_only_what_it_touched() {
-    let hosts = Hosts::builtin();
+    let hosts = Hosts::tree_sitter();
     let host = hosts.for_language("rust").expect("the Rust host");
     let mut text: String = (0..50)
         .map(|i| {

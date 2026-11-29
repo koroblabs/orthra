@@ -22,10 +22,8 @@ use self::budget::BUDGETS;
 use crate::out::say;
 
 pub(crate) fn run(args: &[String]) -> ExitCode {
-    // `--engine lex`: the lexer in place of tree-sitter, for each language that has its rules.
-    let lexer = args
-        .windows(2)
-        .any(|pair| pair[0] == "--engine" && pair[1] == "lex");
+    // `--engine lex` or `--engine tree-sitter`: one engine for every language both read.
+    let reader = crate::check::engine_named(args);
     let args: Vec<String> = {
         let mut kept = Vec::new();
         let mut rest = args.iter();
@@ -53,9 +51,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if lexer {
-        engine.read_by_lexer();
-    }
+    crate::check::read_by(&mut engine, reader);
     // A check reads a pack's dictionaries on the first word of its script; here they are read at
     // once, so the row is what a first check pays for them.
     engine.load_packs();

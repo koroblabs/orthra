@@ -35,5 +35,6 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     lex: Some(Lex {
         rules: concat!("jsx = true\n", include_str!("../typescript/lex.toml")),
         sample: include_str!("lex_sample.tsx"),
+        replaces: true,
     }),
 });

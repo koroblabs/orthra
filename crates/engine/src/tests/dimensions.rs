@@ -5,19 +5,19 @@ use orthra_harness::{
 };
 use orthra_testkit::fixture::Fixture;
 
-use super::subject::{ByLexer, Orthra};
+use super::subject::{ByLexer, ByTreeSitter, Orthra};
 
 pub(super) fn check(source: &str, edits: &[(&str, &str)], expect: Expect) {
-    check_with_lexer(source, edits, expect, None);
+    check_engines(source, edits, expect, None);
 }
 
 /// [`check`], for a fixture the lexer reads more of than tree-sitter: a page's script, which no
-/// tree-sitter host injects JavaScript into. `lexer` is what it finds.
-pub(super) fn check_with_lexer(
+/// tree-sitter host injects JavaScript into. `tree_sitter` is what tree-sitter finds.
+pub(super) fn check_engines(
     source: &str,
     edits: &[(&str, &str)],
     expect: Expect,
-    lexer: Option<Expect>,
+    tree_sitter: Option<Expect>,
 ) {
     let fixture = Fixture::parse(source);
     let mut text = fixture.subject().text.clone();
@@ -32,14 +32,21 @@ pub(super) fn check_with_lexer(
     let findings = check_all(&Orthra, &fixture, &edits);
     let rendered = Observed::render(&fixture.subject().text, &findings);
     expect.assert_eq(&rendered);
-    // The lexer, through the same dimensions, finds the same.
+    // Each engine alone, through the same dimensions, finds the same: the lexer for a language
+    // whose rules are not yet measured, and tree-sitter for one the lexer reads by default.
     let by_lexer = check_all(&ByLexer, &fixture, &edits);
     let by_lexer = Observed::render(&fixture.subject().text, &by_lexer);
-    match lexer {
-        Some(lexer) => lexer.assert_eq(&by_lexer),
+    assert_eq!(
+        by_lexer, rendered,
+        "the lexer's findings differ from the engine's"
+    );
+    let by_tree_sitter = check_all(&ByTreeSitter, &fixture, &edits);
+    let by_tree_sitter = Observed::render(&fixture.subject().text, &by_tree_sitter);
+    match tree_sitter {
+        Some(tree_sitter) => tree_sitter.assert_eq(&by_tree_sitter),
         None => assert_eq!(
-            by_lexer, rendered,
-            "the lexer's findings differ from tree-sitter's"
+            by_tree_sitter, rendered,
+            "tree-sitter's findings differ from the engine's"
         ),
     }
 }
@@ -270,7 +277,7 @@ fn go_through_every_dimension() {
 
 #[test]
 fn html_through_every_dimension() {
-    check_with_lexer(
+    check_engines(
         r##"
         //- /src/index.html
         <!-- Seperates teh header. -->
@@ -295,8 +302,9 @@ fn html_through_every_dimension() {
             > <p>{% if recieve %}{{ recieve.occured }} occured{% endif %}</p>
                                                        ^^^^^^^ known-typo -> occurred
             > <script>var recieve = 1;</script>
+                          ^^^^^^^ known-typo -> receive
         "##]],
-        // The lexer reads the page's script as JavaScript, and the name it declares.
+        // Tree-sitter reads no script in a page.
         Some(expect![[r##"
             > <!-- Seperates teh header. -->
                    ^^^^^^^^^ known-typo -> Separates
@@ -309,7 +317,6 @@ fn html_through_every_dimension() {
             > <p>{% if recieve %}{{ recieve.occured }} occured{% endif %}</p>
                                                        ^^^^^^^ known-typo -> occurred
             > <script>var recieve = 1;</script>
-                          ^^^^^^^ known-typo -> receive
         "##]]),
     );
 }

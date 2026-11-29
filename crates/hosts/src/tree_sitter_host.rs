@@ -72,6 +72,10 @@ pub(crate) struct Lex {
     /// The host's `lex_sample.*`, read by the test that holds both engines to it.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) sample: &'static str,
+    /// The lexer reads the language in place of tree-sitter: on real files its findings are
+    /// tree-sitter's, or fewer where tree-sitter misreads. Until then it reads it only when asked,
+    /// `--engine lex`, to be measured.
+    pub(crate) replaces: bool,
 }
 
 /// Where a grammar's language comes from. Grammars publish a `LANGUAGE` constant now; the ones

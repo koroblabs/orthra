@@ -24,6 +24,7 @@ pub(crate) static HOST: LexicalGrammar = LexicalGrammar {
     lex: Lex {
         rules: concat!(include_str!("../html/lex.toml"), include_str!("lex.toml")),
         sample: include_str!("lex_sample.blade.php"),
+        replaces: true,
     },
     vocabulary: include_str!("../html/vocabulary.txt"),
     test_files: &[],

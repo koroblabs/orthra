@@ -345,6 +345,16 @@ whatever the query. Ruby's query loads in 63 ms and Swift's in about 45, against
 after merging patterns that tree-sitter's query analysis made expensive (a pattern rooted at Swift's
 `function_declaration` alone cost 200 ms).
 
+**The lexer reads every measured language by default** (2026-11-29, on the VM, `just perf`;
+`docs/01-architecture.md` §3): Rust, PHP, HTML, JavaScript, TypeScript, C, C++, JSON, TOML, YAML,
+Python and Go. Against `--engine tree-sitter` in the same minute, a check per 2 000 lines went from
+11.7 to 3.35 ms on phrost, 14.7 to 3.4 on ripgrep, 17.7 to 3.4 on composer, 6.1 to 1.6 on helix and
+14.5 to 6.7 on starter workflows, every one within its budget now; a keystroke's p95 from 1.12 to
+0.58 ms, 1.72 to 1.00, 0.92 to 0.74, 1.19 to 0.63 and 0.34 to 0.11; RSS after the run 1.6 to 2 MB
+less; a language's load from 23 to 2 ms for Rust. The slowest keystroke, about 11 ms in phrost's
+`skeleton.rs`, is the engine's, and moved with neither. Ruby's query load, 63 ms against 50, is the
+one budget over, until Ruby's rules are measured.
+
 **The hosts added on 2026-11-09,** on the same VM with agents building beside it, so their ratios to
 Rust's run of the moment stand and their absolutes do not. Most cost about what Rust does, or up to
 three times it cold: C#, Scala, Groovy, Dart, Zig, Objective-C, OCaml, Elm, Elixir, Erlang, R, Nix,

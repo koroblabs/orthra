@@ -92,6 +92,16 @@ after = "enum"
 open = "{"
 mark = "first"
 cancel = ["=", "("]
+# A structured binding's names: `auto [first, second] = pair;`, `const auto &[key, value] : map`.
+[[declare.scope]]
+after = "auto"
+open = "["
+mark = "first"
+cancel = ["=", "(", ";"]
+# An alias: `using Names = std::vector<std::string>;`.
+[[declare.list]]
+after = "using"
+mark = "assigned"
 
 # An attribute is the compiler's, not a type's: `__attribute__((unused))`, `__declspec(dllexport)`.
 [[skip]]
@@ -107,9 +117,10 @@ word = "extern"
 string = true
 
 
-# A `using` names a namespace or a type that is declared elsewhere: `using namespace std;`.
+# A `using` names a namespace declared elsewhere: `using namespace std;`.
 [[skip]]
-word = "using"
+word = "namespace"
+after = "using"
 until = ";"
 
 # An include path is no prose, and nor is what an `asm` holds.

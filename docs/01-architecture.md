@@ -165,18 +165,24 @@ or `engine/` should change.
 
 ### The second engine: a lexer reading rules as data
 
-**A prototype since 2026-11-29** (`crates/lex`, `lexical_host.rs`). A spell checker needs no syntax
-tree, only where a file's comments and strings are, which names it declares and what it skips, and
-those are a lexer's to find. Profiled, tree-sitter's parse and query were about 90 % of a cold
-check. `orthra-lex` reads a language's `lex.toml` beside its `spell.scm` (comments, strings with
-their escapes, raw forms and interpolations, heredocs, character literals, declarations by keyword,
-scope, list, closure and assignment, skips, test items) and hands the same captures to the same
-sweep (`sweep.rs`). Everything else about a language is still its tree-sitter host's.
+**Built 2026-11-29** (`crates/lex`, `lexical_host.rs`). A spell checker needs no syntax tree, only
+where a file's comments and strings are, which names it declares and what it skips, and those are a
+lexer's to find. Profiled, tree-sitter's parse and query were about 90 % of a cold check.
+`orthra-lex` reads a language's `lex.toml` beside its `spell.scm` (comments, strings with their
+escapes, raw forms and interpolations, heredocs, character literals, declarations by keyword, scope,
+list, closure and assignment, skips, test items) and hands the same captures to the same sweep
+(`sweep.rs`). Everything else about a language is still its tree-sitter host's.
 
-`orthra check --engine lex` and `orthra perf --engine lex` read with it;
-`orthra spans [--engine lex] <file>` prints a file's spans, to diff the engines. Rust, PHP, HTML,
-Kotlin, JavaScript, TypeScript, TSX, C, C++, Java, C#, JSON, TOML, YAML, Python and Go have rules,
-and each is held to its sample (`lexical_host/tests.rs`):
+**The lexer reads a language by default once it is measured** (`Lex::replaces`, 2026-11-29): on real
+files its findings are tree-sitter's, or fewer where tree-sitter misreads. Rust, PHP, HTML,
+JavaScript, TypeScript, TSX, C, C++, JSON, TOML, YAML, Python and Go are, and Twig and Blade have
+only the lexer. Java, C# and Kotlin have rules held to their samples, and are not yet measured alike
+on real files: on gson, Newtonsoft.Json and okio, 108 of 298, 483 of 951 and 92 of 313 files give
+tree-sitter's spans. `--engine lex` reads every language that has rules with the lexer, and
+`--engine tree-sitter` every language that has a grammar with tree-sitter, for `orthra check`,
+`orthra perf` and `orthra spans <file>`, which prints a file's spans to diff the engines. Every
+fixture of the engine's dimensions runs through all three (`tests/dimensions.rs`), and each language
+is held to its sample (`lexical_host/tests.rs`):
 
 - **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
   two engines report the same, line for line. 259 of orthra's 287 Rust files give the same spans to

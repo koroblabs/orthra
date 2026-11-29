@@ -92,10 +92,16 @@ impl Engine {
         Ok(engine)
     }
 
-    /// The same engine, reading each language that has lexical rules with the lexer instead of
-    /// tree-sitter (`Hosts::lexical`): the second engine, for measuring against the first.
+    /// The same engine, reading each language that has lexical rules with the lexer, its rules
+    /// measured or not (`Hosts::lexical`): `--engine lex`.
     pub fn read_by_lexer(&mut self) {
         self.hosts = Arc::new(Hosts::lexical());
+    }
+
+    /// The same engine, reading each language that has a grammar with tree-sitter
+    /// (`Hosts::tree_sitter`): the engine the lexer is measured against, `--engine tree-sitter`.
+    pub fn read_by_tree_sitter(&mut self) {
+        self.hosts = Arc::new(Hosts::tree_sitter());
     }
 
     /// Each span the host for `language_id` finds in `text`, with its kind: what `orthra spans`
