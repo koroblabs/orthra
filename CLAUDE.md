@@ -357,11 +357,15 @@ starter workflows, every one within its budget; a keystroke's p95 from 0.96 to 0
 0.54, 0.84 to 0.63, 1.00 to 0.28 and 0.31 to 0.09, its p50 to 0.03 to 0.10 ms; RSS after the run 1.3
 to 1.6 MB less; a language's load from 23 to 3 ms for Rust. Since the morning's tree-sitter engine,
 phrost's keystroke p95 went from 1.12 to 0.31 ms. The slowest keystrokes are in the largest
-Markdown: phrost's 7 ms in `08-types.md`, 43 000 words, and rubocop's 10 ms in its 680 KB
-`CHANGELOG.md`. Timed by stage (2026-11-30), `08-types.md`'s 6.5 ms are pulldown-cmark's whole parse
-2.5, the comment lines naming people (`named_lines.rs`) 1.9, the checks 1.0, the directives 0.6, the
-kept segmentation 0.6 and the verdicts 0.2: every stage but segmentation and verdicts still reads
-the whole document, so a kept parse alone would leave 4 ms. A keystroke in helix's 600 KB
+Markdown: phrost's in `08-types.md`, 43 000 words, and rubocop's in its 680 KB `CHANGELOG.md`. Timed
+by stage (2026-11-30), `08-types.md`'s 6.5 ms were pulldown-cmark's whole parse 2.5, the lines
+naming people (`named_lines.rs`) 1.9, the checks 1.0, the directives 0.6, the kept segmentation 0.6
+and the verdicts 0.2. The parse is kept now, read again in a window around the edits
+(`markdown.rs`), 2.5 to 0.03 ms, and 5.7 to 0.1 on rubocop's; the directives are found by `memchr`,
+0.6 to 0.04; the lines naming people read a gap's line once, 1.9 to 1.2. The slowest keystroke went
+from 7.75 to 4.3 ms on phrost and from 10.8 to 3.9 on rubocop, phrost's p95 from 0.31 to 0.24. What
+is left is read whole every keystroke, 25 to 30 ns a word: the kept segmentation's vectors rebuilt,
+1.2 ms, the lines naming people, 1.2, and the checks, 1.1. A keystroke in helix's 600 KB
 `euc_kr_in_ref.txt`, a page of plain text, went from 11 ms to 0.04. On 1 099 shell scripts of
 oh-my-zsh, nvm and Gentoo (132 768 lines), cold went from 20.1 to 3.1 ms per 2 000 lines, over its
 budget to within it, a keystroke's p95 from 0.89 to 0.13 ms and its slowest from 19 to 2.4 ms.

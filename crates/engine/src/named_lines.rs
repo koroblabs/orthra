@@ -83,9 +83,21 @@ impl NameLabels {
             let start = usize::from(word.range.start());
             let gap = &text[previous_end..start];
             previous_end = usize::from(word.range.end());
-            let named = start < named_until
-                || matches!(place, SpanKind::Comment | SpanKind::DocComment)
-                    && Self::is_handle(text, words, i, gap)
+            if start < named_until {
+                dropped.resize(words.len(), false);
+                dropped[i] = true;
+                continue;
+            }
+            // The line so far, if the gap holds its start: most gaps are a space, and are read
+            // past by a loop, where `rfind` cost phrost's 43 000-word `08-types.md` 1.5 ms a
+            // check (2026-11-30).
+            let head = match gap.as_bytes().iter().rposition(|b| *b == b'\n') {
+                Some(at) => Some(&gap[at..]),
+                None if i == 0 => Some(gap),
+                None => None,
+            };
+            let named = matches!(place, SpanKind::Comment | SpanKind::DocComment)
+                && Self::is_handle(text, words, i, gap)
                 || matches!(
                     place,
                     SpanKind::Comment | SpanKind::DocComment | SpanKind::Prose
@@ -97,20 +109,21 @@ impl NameLabels {
                 || matches!(
                     place,
                     SpanKind::Comment | SpanKind::DocComment | SpanKind::Prose
-                ) && (Self::first_on_line(gap, i) || Self::after_copyright_sign(gap, i))
-                    && {
-                        let line_end = text[start..].find('\n').map_or(text.len(), |at| start + at);
-                        let line = &text[start..line_end];
-                        let first = &text[word.range];
-                        let names = Self::after_copyright_sign(gap, i)
-                            || self.begins_a_label(first) && self.labeled(line)
-                            || self.begins_a_name_line(first, line)
-                            || Self::name_and_email(line);
-                        if names {
-                            named_until = line_end;
-                        }
-                        names
-                    };
+                ) && head.is_some_and(|head| {
+                    Self::first_on_line(head) || Self::after_copyright_sign(head)
+                }) && {
+                    let line_end = text[start..].find('\n').map_or(text.len(), |at| start + at);
+                    let line = &text[start..line_end];
+                    let first = &text[word.range];
+                    let names = head.is_some_and(Self::after_copyright_sign)
+                        || self.begins_a_label(first) && self.labeled(line)
+                        || self.begins_a_name_line(first, line)
+                        || Self::name_and_email(line);
+                    if names {
+                        named_until = line_end;
+                    }
+                    names
+                };
             if named {
                 dropped.resize(words.len(), false);
                 dropped[i] = true;
@@ -202,16 +215,10 @@ impl NameLabels {
         }
     }
 
-    /// Whether the line so far, given the text since the word before, is markers and a copyright
-    /// sign, `(c)` or `©`, which says what follows is the holders' names in every language:
-    /// ` * (c) Olivier Poitrey <rs@dailymotion.com>`. `i` is the word's index: the first word's gap
-    /// is the line so far even with no line break in it.
-    fn after_copyright_sign(gap: &str, i: usize) -> bool {
-        let head = match gap.rfind('\n') {
-            Some(at) => &gap[at..],
-            None if i == 0 => gap,
-            None => return false,
-        };
+    /// Whether the line so far, `head`, is markers and a copyright sign, `(c)` or `©`, which says
+    /// what follows is the holders' names in every language: ` * (c) Olivier Poitrey
+    /// <rs@dailymotion.com>`.
+    fn after_copyright_sign(head: &str) -> bool {
         // Read in place, as it is asked of every line's first word: a sign, and nothing else
         // alphanumeric around the signs.
         if !head.contains(['(', '©']) {
@@ -254,13 +261,10 @@ impl NameLabels {
                 .all(|c| c.is_alphabetic() || c.is_whitespace() || ".-'".contains(c))
     }
 
-    /// Whether a word is the first on its line, given the text since the word before it (word
-    /// `i`): nothing but markers, `#`, `//` or ` * `, since the line began.
-    fn first_on_line(gap: &str, i: usize) -> bool {
-        match gap.rfind('\n') {
-            Some(at) => !gap[at..].chars().any(char::is_alphanumeric),
-            None => i == 0 && !gap.chars().any(char::is_alphanumeric),
-        }
+    /// Whether a word is the first on its line, given the line so far, `head`: nothing but
+    /// markers, `#`, `//` or ` * `, since the line began.
+    fn first_on_line(head: &str) -> bool {
+        !head.chars().any(char::is_alphanumeric)
     }
 
     /// Whether `line` starts with a label, then a colon: `Author:`, `Original author :`.

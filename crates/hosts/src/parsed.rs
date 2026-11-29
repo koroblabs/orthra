@@ -25,6 +25,8 @@ pub struct Parsed {
     pub(crate) kept: Option<Kept>,
     /// The lexer's last scan of the document, and the host that made it.
     pub(crate) lexed: Option<(&'static str, orthra_lex::Lexed<'static>)>,
+    /// The Markdown host's last parse: see `markdown.rs`.
+    pub(crate) markdown: Option<crate::markdown::Kept>,
 }
 
 pub(crate) struct Kept {
@@ -113,6 +115,9 @@ impl Parsed {
         if let Some((_, lexed)) = &mut self.lexed {
             lexed.edit(range, inserted.len());
         }
+        if let Some(markdown) = &mut self.markdown {
+            markdown.edit(range, inserted.len());
+        }
         let Some(kept) = &mut self.kept else {
             return;
         };
@@ -138,6 +143,7 @@ impl Parsed {
     pub fn clear(&mut self) {
         self.kept = None;
         self.lexed = None;
+        self.markdown = None;
     }
 
     /// What `host` kept, if its tree describes a text of `len` bytes.

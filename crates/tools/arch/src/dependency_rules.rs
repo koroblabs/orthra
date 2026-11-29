@@ -123,8 +123,9 @@ const RULES: &[Rule] = &[
     Rule::new("orthra-dict", &["orthra-text"]),
     Rule::new("orthra-segment", &["orthra-text"]),
     // The lexer is the second engine hosts are read with, beside tree-sitter: rules as data, and no
-    // grammar to load or pin.
-    Rule::new("orthra-hosts", &["orthra-lex", "orthra-text"]),
+    // grammar to load or pin. The Markdown host keeps its parse between keystrokes, held to a whole
+    // parse under lspkit-fuzz's seeded edits.
+    Rule::new("orthra-hosts", &["orthra-lex", "orthra-text"]).dev(&["lspkit-fuzz"]),
     // A leaf: text and each language's rules in, captures out. It knows no host and no grammar.
     // Its scan of a document is kept between keystrokes, and held to a fresh scan under lspkit-fuzz's
     // seeded edits, as every layer that keeps state across edits is.

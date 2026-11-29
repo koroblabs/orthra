@@ -8,6 +8,7 @@ publish.workspace = true
 description = "Document to findings, finding to offers. The only API the server sees."
 
 [dependencies]
+memchr.workspace = true
 orthra-checks.workspace = true
 orthra-context.workspace = true
 orthra-hosts.workspace = true

@@ -1296,6 +1296,7 @@ name = "orthra-engine"
 version = "0.2.1"
 dependencies = [
  "expect-test",
+ "memchr",
  "orthra-checks",
  "orthra-context",
  "orthra-harness",
@@ -1324,6 +1325,8 @@ name = "orthra-hosts"
 version = "0.2.1"
 dependencies = [
  "expect-test",
+ "lspkit-fuzz",
+ "memchr",
  "orthra-lex",
  "orthra-testkit",
  "orthra-text",
