@@ -13,7 +13,10 @@ use crate::{
 
 mod brackets;
 mod follows;
+mod items;
+mod marks;
 mod shift;
+mod statement;
 mod typed;
 
 pub(crate) use shift::shifted;
@@ -94,6 +97,8 @@ pub(crate) struct Declarer<'a> {
     began: usize,
     /// Names declared after their type, for a language with `[declare.typed]`.
     typed: Option<typed::Typed>,
+    /// The statement being read, for a language with `[declare.statements]`.
+    statement: Option<statement::Statement>,
     last: Last,
 }
 
@@ -113,6 +118,10 @@ struct Waiting {
     angle: i32,
     /// Its keyword's name has been declared: `type Name`.
     named: bool,
+    /// For a scope of `again`: its bracket has opened once, and the name read since, which the
+    /// next declares, `func (r *T) Name(`.
+    entered: bool,
+    name: Option<TextRange>,
 }
 
 /// A scope's brackets or a list, and where its marks have got to.
@@ -135,6 +144,12 @@ struct Frame {
     angle: i32,
     /// A list's: the mark of an object assigned in it, `const config = { verbose: true }`.
     object: Option<Mark>,
+    /// A list's rule, when a mark of it ends it: a lambda's parameters at its `:`.
+    until: Option<usize>,
+    /// For [`Mark::Fields`]: the line is a method's, whose brackets hold names.
+    method: bool,
+    /// A string at its names' depth is skipped: a struct's tags.
+    strings: bool,
     /// Parentheses that may be a function's: the names they hold, until what follows says.
     tentative: Option<Tentative>,
 }
@@ -142,7 +157,15 @@ struct Frame {
 impl Frame {
     fn new(mark: Mark, depth: u32, base: u32) -> Frame {
         Frame {
-            strict: matches!(mark, Mark::Params | Mark::Members | Mark::Keys),
+            strict: matches!(
+                mark,
+                Mark::Params
+                    | Mark::Members
+                    | Mark::Keys
+                    | Mark::Names
+                    | Mark::Fields
+                    | Mark::Lines
+            ),
             mark,
             depth,
             first: true,
@@ -151,6 +174,9 @@ impl Frame {
             base,
             angle: 0,
             object: None,
+            until: None,
+            method: false,
+            strings: false,
             tentative: None,
         }
     }
@@ -176,6 +202,20 @@ struct Tentative {
     named: bool,
     /// The name was a member's: a method's signature, `area(scale: number);`.
     member: bool,
+    /// For [`Mark::Names`]: an item had a type after its name, `(a, b int)`.
+    typed: bool,
+}
+
+impl Tentative {
+    fn empty() -> Tentative {
+        Tentative {
+            names: Vec::new(),
+            named_last: false,
+            named: false,
+            member: false,
+            typed: false,
+        }
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -259,6 +299,7 @@ impl<'a> Declarer<'a> {
             type_start: None,
             began: 0,
             typed: rules.typed.as_ref().map(typed::Typed::new),
+            statement: rules.statements.as_ref().map(statement::Statement::new),
             last: Last::Nothing,
         }
     }
@@ -271,8 +312,39 @@ impl<'a> Declarer<'a> {
         });
     }
 
+    /// The names the statement opened with, declared.
+    fn declare_statement(&mut self, out: &mut Vec<Token>) {
+        let Some(statement) = &mut self.statement else {
+            return;
+        };
+        let names = std::mem::take(&mut statement.names);
+        for &name in &names {
+            self.declare(name, out);
+        }
+        if let Some(statement) = &mut self.statement {
+            statement.names = names;
+            statement.names.clear();
+        }
+    }
+
+    /// A comment, which only a statement's doc minds.
+    pub(crate) fn comment(&mut self) {
+        if let Some(statement) = &mut self.statement {
+            statement.comment();
+        }
+    }
+
+    /// Whether a string that comes now, alone, is a doc.
+    pub(crate) fn doc_due(&self) -> bool {
+        self.statement
+            .as_ref()
+            .is_some_and(statement::Statement::doc)
+    }
+
     /// A word at `depth`; `modifies` when another word follows it, which a word of `skip` must
-    /// have to be read past: `static count`, but `const set = ...` declares `set`.
+    /// have to be read past: `static count`, but `const set = ...` declares `set`; `spaced` when
+    /// a space comes before it.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn word(
         &mut self,
         range: TextRange,
@@ -280,6 +352,7 @@ impl<'a> Declarer<'a> {
         variable: bool,
         depth: u32,
         modifies: bool,
+        spaced: bool,
         out: &mut Vec<Token>,
     ) {
         // One lookup a word: most words are no keyword of any rule.
@@ -301,6 +374,26 @@ impl<'a> Declarer<'a> {
         self.began = 0;
         let reserved = known.is_some_and(|known| known.reserved);
         let skip = modifies && known.is_some_and(|known| known.skip);
+        if let Some(statement) = &mut self.statement {
+            let said = statement::Said {
+                reserved,
+                head: known.is_some_and(|known| known.head),
+                documented: known.is_some_and(|known| known.documented),
+                single: known.is_some_and(|known| known.single),
+            };
+            if statement.word(range, said, depth) {
+                self.declare_statement(out);
+            }
+        }
+        self.item_word(range, reserved, depth, out);
+        // `type Name func(`: a scope of `next` is none after a word.
+        let scopes = &self.rules.scopes;
+        self.waiting
+            .retain(|w| w.depth != depth || !scopes[w.scope].next);
+        // `func (r *T) Name(`: a name between a scope's brackets, which the next declares.
+        for waiting in self.waiting.iter_mut().filter(|w| w.depth == depth) {
+            waiting.name = (waiting.entered && !waiting.named && !reserved).then_some(range);
+        }
         if let Some(typed) = &mut self.typed {
             let role = if known.is_some_and(|known| known.after || known.path) {
                 typed::Role::Tag
@@ -326,8 +419,9 @@ impl<'a> Declarer<'a> {
                 self.declare(name, out);
             }
         }
-        // A keyword after `::` or `->` is a name: `Foo::class`.
-        let accessed = matches!(self.last, Last::Mark { access: true });
+        // A keyword after `::` or `->` is a name: `Foo::class`; not spaced from a `.`, as
+        // Python's `from . import` is.
+        let accessed = matches!(self.last, Last::Mark { access: true }) && !spaced;
         self.last = Last::Word {
             range,
             variable,
@@ -483,6 +577,8 @@ impl<'a> Declarer<'a> {
                 depth,
                 angle: 0,
                 named: false,
+                entered: false,
+                name: None,
             });
         }
         for &index in &known.lists {
@@ -490,200 +586,9 @@ impl<'a> Declarer<'a> {
             let mut frame = Frame::new(list.mark.clone(), depth, depth);
             frame.strict |= matches!(list.mark, Mark::First);
             frame.object = list.object.clone();
+            frame.until = list.until.is_some().then_some(index);
+            frame.strings = list.strings;
             self.lists.push(frame);
-        }
-    }
-
-    /// A mark at `depth`; `tight` when nothing is between it and what came before, as the `<`
-    /// of generics is written, `Map<K, V>`, and not a comparison's, `a < b`.
-    pub(crate) fn mark(&mut self, mark: &str, depth: u32, tight: bool, out: &mut Vec<Token>) {
-        if let Some(held) = self.held.take()
-            && !(mark.starts_with("::") || mark.starts_with('!'))
-        {
-            self.declare(held, out);
-        }
-        // `(a): string => a` returns a type, and `string` is no parameter.
-        let typed = self
-            .closed
-            .as_ref()
-            .is_some_and(|closed| closed.typed && closed.depth == depth);
-        // `{ ... }[tone]`, `{ ... }.size`: the object is an expression's.
-        self.settle_keys(mark.starts_with('.') || mark == "?.", out);
-        self.settle(Event::Mark(mark), depth, out);
-        // `async *stream()`: a member's name read past by a mark, and still to come.
-        let kept = self.member.is_some_and(|member| member.depth == depth);
-        let mut typed_name = false;
-        if let (Some(typed), Some(rules)) = (&mut self.typed, &self.rules.typed)
-            && let Some(name) = typed.mark(rules, mark, depth, tight)
-        {
-            self.declare(name, out);
-            typed_name = true;
-        }
-        let last = self.last;
-        // `enum Kind KINDS[2] = {`: a mark that says the word named no scope.
-        let scopes = &self.rules.scopes;
-        self.waiting.retain(|waiting| {
-            waiting.depth != depth || !scopes[waiting.scope].cancel.iter().any(|c| &**c == mark)
-        });
-        // A keyword followed as a name is, `{ type: "card" }`, `item.class`, begins nothing.
-        if matches!(mark, ":" | "," | "." | "?." | "?:" | "?" | "=") {
-            let began = std::mem::take(&mut self.began);
-            self.waiting.truncate(self.waiting.len() - began);
-        }
-        self.began = 0;
-        let skip_mark = self.rules.skip_marks.iter().any(|skip| &**skip == mark);
-        self.last = Last::Mark {
-            access: matches!(mark, "::" | "->" | "?->" | "." | "?."),
-        };
-        match self.pending {
-            Pending::Bang if mark.starts_with('!') => self.pending = Pending::Name,
-            // `function &name()`, `function* name()`: still the name to come.
-            Pending::Name if skip_mark => {}
-            _ => self.pending = Pending::None,
-        }
-        if self.path == Some(depth) && matches!(mark, "\\" | "::") {
-            return;
-        }
-        self.path = None;
-        let named = mark.starts_with(':') && !mark.starts_with("::");
-        let assigned = mark.starts_with('=') && !mark[1..].starts_with(['=', '>']);
-        self.assigned = assigned.then_some(depth);
-        if let Last::Word {
-            range,
-            variable,
-            depth: at,
-            reserved,
-            accessed,
-            ..
-        } = last
-            && !accessed
-        {
-            let marked = self
-                .frames
-                .iter()
-                .chain(self.lists.iter())
-                .filter(|frame| frame.depth == at && at == depth)
-                .any(|frame| match frame.mark {
-                    Mark::Named => named && !variable && !reserved,
-                    Mark::Assigned => assigned && !variable && !reserved,
-                    _ => false,
-                });
-            if marked || (assigned && variable && self.rules.assign) {
-                self.declare(range, out);
-            }
-        }
-        // `x => x`: a parameter.
-        if let Some(arrow) = &self.rules.arrow
-            && mark == &**arrow
-            && !typed
-            && !typed_name
-            && let Last::Word {
-                range,
-                variable: false,
-                depth: at,
-                reserved: false,
-                accessed: false,
-                skip: false,
-            } = last
-            && at == depth
-        {
-            self.declare(range, out);
-        }
-        self.colon = None;
-        self.type_start = self
-            .rules
-            .type_marks
-            .iter()
-            .any(|ty| &**ty == mark)
-            .then_some(depth);
-        if mark == "?" {
-            self.ternaries.push(depth);
-        } else if matches!(mark, ":" | "?:" | "!:") {
-            if mark == ":" && self.ternaries.last() == Some(&depth) {
-                self.ternaries.pop();
-            } else {
-                self.colon = Some(depth);
-            }
-        }
-        // `<` opens generics only written tight; `=>`, `>=` and `->` close none.
-        let opens = if tight {
-            mark.matches('<').count() as i32
-        } else {
-            0
-        };
-        let closes = if mark.contains(['=', '-']) {
-            0
-        } else {
-            mark.matches('>').count() as i32
-        };
-        self.generics(mark, depth, opens - closes, last);
-        for frame in self
-            .frames
-            .iter_mut()
-            .chain(self.lists.iter_mut())
-            .filter(|frame| frame.depth == depth)
-        {
-            frame.angle = (frame.angle + opens - closes).max(0);
-            if let Some(tentative) = &mut frame.tentative {
-                tentative.named_last = false;
-            }
-            if mark == "," {
-                if frame.angle == 0 {
-                    frame.first = true;
-                }
-            } else if mark == ";" && matches!(frame.mark, Mark::Members) {
-                frame.first = true;
-                frame.angle = 0;
-            } else if kept && matches!(frame.mark, Mark::Members | Mark::Keys) {
-                frame.first = true;
-            } else if frame.strict {
-                // `@Input() name`, `!flag`: what an item opens with is no name of it, unless it
-                // is read past, `*stream`, or opens a parameter's, `...rest`.
-                let rest =
-                    matches!(frame.mark, Mark::Params) && self.rules.rest.as_deref() == Some(mark);
-                if !(skip_mark || rest) {
-                    frame.first = false;
-                }
-            } else if mark.starts_with('&') {
-                // `|&other|` is a pattern's, which a name alone is not.
-                frame.first = false;
-            }
-        }
-        if mark == ";" {
-            self.lists.retain(|list| list.depth != depth);
-            self.waiting.retain(|waiting| waiting.depth != depth);
-            self.frames
-                .retain(|frame| !(frame.closure && frame.depth == depth));
-            self.generic = None;
-        }
-        if let Some(bar) = self.rules.closure
-            && mark.len() == bar.len_utf8()
-            && mark.starts_with(bar)
-        {
-            if let Some(at) = self
-                .frames
-                .iter()
-                .rposition(|frame| frame.closure && frame.depth == depth)
-            {
-                self.frames.remove(at);
-            } else if matches!(
-                last,
-                Last::Nothing | Last::Mark { .. } | Last::Open | Last::Word { reserved: true, .. }
-            ) {
-                let mut frame = Frame::new(Mark::First, depth, depth);
-                frame.closure = true;
-                self.frames.push(frame);
-            }
-        }
-        for waiting in self
-            .waiting
-            .iter_mut()
-            .filter(|waiting| waiting.depth == depth)
-        {
-            if self.rules.scopes[waiting.scope].generics && !matches!(mark, "->" | "=>") {
-                waiting.angle += mark.matches('<').count() as i32;
-                waiting.angle -= mark.matches('>').count() as i32;
-            }
         }
     }
 

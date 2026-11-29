@@ -4,8 +4,8 @@ use rustc_hash::FxHashMap;
 use toml::{Table, Value};
 
 use super::{
-    CharRule, CommentRule, Declare, Embed, HeredocRule, Interpolation, Keys, List, Mark, Markup,
-    Outside, Rules, Scope, SkipRule, Starts, StringRule, Typed, When, Word,
+    CharRule, CommentRule, Declare, Embed, Ends, HeredocRule, Interpolation, Keys, List, Mark,
+    Markup, Outside, Rules, Scope, SkipRule, Starts, Statements, StringRule, Typed, When, Word,
 };
 
 impl Rules {
@@ -54,6 +54,7 @@ impl Rules {
                 close: text_of(comment.get("close"), "comment.close")?,
                 nested: flag(comment.get("nested"), "comment.nested")?,
                 doc: flag(comment.get("doc"), "comment.doc")?,
+                docs: strings(comment.get("docs"), "comment.docs")?,
                 not: strings(comment.get("not"), "comment.not")?,
                 ends: strings(comment.get("ends"), "comment.ends")?,
             });
@@ -95,6 +96,7 @@ impl Rules {
                     .map_or(Ok(true), |cut| flag(Some(cut), "string.cut"))?,
                 value: flag(string.get("value"), "string.value")?,
                 doubled: flag(string.get("doubled"), "string.doubled")?,
+                spec: char_of(string.get("spec"), "string.spec")?,
                 stops,
             });
         }
@@ -166,6 +168,35 @@ impl Rules {
                         suffixes: strings(typed.get("suffixes"), "declare.typed.suffixes")?,
                     }),
                 },
+                statements: match declare.get("statements") {
+                    None => None,
+                    Some(statements) => Some(Statements {
+                        ends: match text_of(statements.get("ends"), "declare.statements.ends")?
+                            .as_deref()
+                        {
+                            None => Ends::Semicolons,
+                            Some("lines") => Ends::Lines,
+                            Some("values") => Ends::Values,
+                            Some(other) => {
+                                return Err(format!(
+                                    "`declare.statements.ends` is {other:?}, not lines or values"
+                                ));
+                            }
+                        },
+                        assign: strings(statements.get("assign"), "declare.statements.assign")?,
+                        single: strings(statements.get("single"), "declare.statements.single")?,
+                        heads: strings(statements.get("heads"), "declare.statements.heads")?,
+                        blocks: strings(statements.get("blocks"), "declare.statements.blocks")?
+                            .iter()
+                            .map(|block| match block.chars().collect::<Vec<_>>()[..] {
+                                [c @ ('(' | '[' | '{')] => Ok(c),
+                                _ => Err(format!("a statement block opens with {block:?}")),
+                            })
+                            .collect::<Result<_, _>>()?,
+                        begin: strings(statements.get("begin"), "declare.statements.begin")?,
+                        docs: strings(statements.get("docs"), "declare.statements.docs")?,
+                    }),
+                },
                 scopes: Vec::new(),
                 lists: Vec::new(),
             };
@@ -187,6 +218,9 @@ impl Rules {
                         Some(_) => return Err("`declare.scope.depth` is not 1 to 4".to_owned()),
                     },
                     cancel: strings(scope.get("cancel"), "declare.scope.cancel")?,
+                    again: flag(scope.get("again"), "declare.scope.again")?,
+                    strings: flag(scope.get("strings"), "declare.scope.strings")?,
+                    next: flag(scope.get("next"), "declare.scope.next")?,
                 });
             }
             for list in tables(declare.get("list"), "declare.list")? {
@@ -198,6 +232,8 @@ impl Rules {
                         Some(object) => Some(mark_named(&object, list)?),
                         None => None,
                     },
+                    until: text_of(list.get("until"), "declare.list.until")?,
+                    strings: flag(list.get("strings"), "declare.list.strings")?,
                 });
             }
         }
@@ -267,6 +303,13 @@ impl Rules {
                 values: strings(keys.get("values"), "keys.values")?,
                 values_open: strings(keys.get("values_open"), "keys.values_open")?,
                 literals: strings(keys.get("literals"), "keys.literals")?,
+                tags: strings(keys.get("tags"), "keys.tags")?
+                    .iter()
+                    .map(|tag| match tag.as_bytes() {
+                        [byte] if byte.is_ascii_punctuation() => Ok(*byte),
+                        _ => Err(format!("a tag opens with {tag:?}, not one mark")),
+                    })
+                    .collect::<Result<_, _>>()?,
             });
         }
         if let Some(markup) = table.get("markup") {
@@ -405,6 +448,21 @@ impl Rules {
                 words.entry(word.clone()).or_default().operator_name = true;
             }
         }
+        if let Some(statements) = &declare.statements {
+            for word in &statements.heads {
+                words.entry(word.clone()).or_default().head = true;
+            }
+            for word in &statements.docs {
+                words.entry(word.clone()).or_default().documented = true;
+            }
+            for word in statements
+                .single
+                .iter()
+                .filter(|w| w.starts_with(crate::scan::is_word_start))
+            {
+                words.entry(word.clone()).or_default().single = true;
+            }
+        }
         if let Some(markup) = &self.markup {
             let mut values: Vec<u8> = self
                 .comments
@@ -449,6 +507,9 @@ fn mark_named(name: &str, table: &Table) -> Result<Mark, String> {
         "params" => Ok(Mark::Params),
         "members" => Ok(Mark::Members),
         "keys" => Ok(Mark::Keys),
+        "names" => Ok(Mark::Names),
+        "fields" => Ok(Mark::Fields),
+        "lines" => Ok(Mark::Lines),
         "keywords" => Ok(Mark::Keywords(strings(table.get("keywords"), "keywords")?)),
         "after" => Ok(Mark::After(word()?)),
         other => Err(format!("`mark = {other:?}` is not a mark")),

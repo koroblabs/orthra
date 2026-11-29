@@ -52,6 +52,7 @@
 //! values_open = ["{"]                    # only a value that opens with one of these: npm's
 //!                                        # `"scripts": {`, and not a list of scripts
 //! literals = ["true", "null"]            # bare values that are no text, and neither is a number
+//! tags = ["!", "&"]                      # what opens a value's tag or anchor, read past
 //!
 //! [markup]                               # a markup language: text between tags is prose
 //! entity = "&"                           # `&amp;` cuts the text; it is no part of a word
@@ -66,6 +67,8 @@
 //! [[comment]]
 //! open = "///"
 //! doc = true                             # a doc comment
+//! docs = ["func", "type"]                # a doc when it and the comments it runs with come
+//!                                        # right before one of these: Go's
 //! not = ["////"]                         # unless one of these starts here
 //! [[comment]]
 //! open = "/*"
@@ -82,6 +85,8 @@
 //!                                        # it ends with: `{$user}`, `\(name)`; a lone `{` that
 //!                                        # is doubled, `{{`, is the text's
 //! doubled = true                         # its close written twice is one of its characters: `'it''s'`
+//! spec = ":"                             # in an interpolation, what follows this is a format's
+//!                                        # spec, no code: `{count:>8}`
 //! [[string]]
 //! open = '"'
 //! whole = true                           # one span, its quotes and escapes in it: `"a\nb"`
@@ -143,6 +148,22 @@
 //! suffixes = ["?"]                       # marks written against a type that it goes on past:
 //!                                        # `int? count`, and not a ternary's spaced `?`
 //!
+//! [declare.statements]                  # names a statement opens with
+//! ends = "lines"                         # a newline outside brackets ends a statement, unless
+//!                                        # a `\` ends its line; "values": a newline after a word,
+//!                                        # a value or a closing bracket, as Go's does
+//! assign = ["="]                         # the names before one of these are declared, `a, b = 1`,
+//!                                        # and again after it, `a = b = 0`
+//! single = [":", "in"]                   # one name alone, before one of these: `count: int`,
+//!                                        # `for item in items`
+//! heads = ["for", "if"]                  # keywords after which the statement's names begin
+//! blocks = ["{"]                         # brackets inside which statements begin
+//! begin = [":"]                          # marks after which a statement begins, in one a
+//!                                        # keyword opens: `else: total = 0`
+//! docs = ["def", "class"]                # a string alone, the first statement of a block a
+//!                                        # statement opened by one of these holds, is a doc,
+//!                                        # and so is a file's first
+//!
 //! [[declare.scope]]
 //! after = "fn"                           # in the first `(` after this word
 //! open = "("
@@ -156,6 +177,18 @@
 //!                                        # of each member, by `;`, a newline or a closed bracket,
 //!                                        # when a mark or a `(` follows it, `size: number`;
 //!                                        # keys: an object's, by `,` only, `{ verbose: true }`
+//!                                        # names: the first name of each item, when one has a
+//!                                        # type after it, `(a, b int)`, not `(int, error)`;
+//!                                        # fields: the names a line opens with, when a type
+//!                                        # follows them, `A, B int`, and a method's name,
+//!                                        # `Read(p []byte)`; lines: the names each line opens
+//!                                        # with, `const ( A = iota; B )`
+//! again = true                           # every such bracket after the word, up to a body: a
+//!                                        # receiver's, `func (r *T) Name(a int)`, whose name
+//!                                        # right before the next bracket is declared
+//! strings = true                         # a string at its names' depth is skipped: a tag
+//! next = true                            # its bracket comes right after the word or never:
+//!                                        # `var (`, and not `type F func(`
 //! generics = true                        # a `(` inside `<...>` before it is not the one
 //! cancel = ["=", "("]                    # what says the word named no scope: an `enum` type's
 //!                                        # `enum Kind KINDS[2] = {`, which holds no constants
@@ -167,6 +200,8 @@
 //!                                        # after the word `word`; first: the first name after
 //!                                        # each `,`
 //! object = "keys"                        # an object assigned in it, `= { ... }`, and its mark
+//! until = ":"                            # what ends it besides a `;`: a lambda's parameters
+//! strings = true                         # a string in it is skipped: an import's path
 //!
 //! [[skip]]
 //! word = "cfg"
@@ -290,6 +325,12 @@ pub(crate) struct Word {
     pub(crate) parameter: bool,
     /// An operator's name follows it, up to its `(`.
     pub(crate) operator_name: bool,
+    /// A statement's names begin after it: `for`.
+    pub(crate) head: bool,
+    /// A statement it opens holds a block whose first string is a doc: `def`.
+    pub(crate) documented: bool,
+    /// One name alone before it is declared: `for item in`.
+    pub(crate) single: bool,
 }
 
 #[derive(Debug)]
@@ -335,6 +376,8 @@ pub(crate) struct Keys {
     pub(crate) values: Vec<Box<str>>,
     pub(crate) values_open: Vec<Box<str>>,
     pub(crate) literals: Vec<Box<str>>,
+    /// What opens a value's tag or anchor, read past: `!string`, `&defaults`.
+    pub(crate) tags: Vec<u8>,
 }
 
 #[derive(Debug, Default)]
@@ -359,6 +402,8 @@ pub(crate) struct CommentRule {
     pub(crate) close: Option<Box<str>>,
     pub(crate) nested: bool,
     pub(crate) doc: bool,
+    /// A doc when the comments it runs with come right before one of these words: Go's.
+    pub(crate) docs: Vec<Box<str>>,
     pub(crate) not: Vec<Box<str>>,
     pub(crate) ends: Vec<Box<str>>,
 }
@@ -383,6 +428,9 @@ pub(crate) struct StringRule {
     pub(crate) value: bool,
     /// Its close written twice is a character of it.
     pub(crate) doubled: bool,
+    /// In an interpolation, what follows this at its depth is a format's spec, and no code:
+    /// `{count:>8}`.
+    pub(crate) spec: Option<char>,
     /// The bytes its content is searched for: what starts its close, its escape and its
     /// interpolations.
     pub(crate) stops: Vec<u8>,
@@ -468,8 +516,33 @@ pub(crate) struct Declare {
     pub(crate) arrow: Option<Box<str>>,
     pub(crate) rest: Option<Box<str>>,
     pub(crate) typed: Option<Typed>,
+    pub(crate) statements: Option<Statements>,
     pub(crate) scopes: Vec<Scope>,
     pub(crate) lists: Vec<List>,
+}
+
+/// What a statement declares by its first names: see `declare/statement.rs`.
+#[derive(Debug, Default)]
+pub(crate) struct Statements {
+    pub(crate) ends: Ends,
+    pub(crate) assign: Vec<Box<str>>,
+    pub(crate) single: Vec<Box<str>>,
+    pub(crate) heads: Vec<Box<str>>,
+    pub(crate) blocks: Vec<char>,
+    pub(crate) begin: Vec<Box<str>>,
+    pub(crate) docs: Vec<Box<str>>,
+}
+
+/// Which newlines end a statement.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ends {
+    /// None: only a `;` does.
+    #[default]
+    Semicolons,
+    /// One outside brackets, unless a `\` ends its line: Python's.
+    Lines,
+    /// One after a word, a value, a closing bracket, `++` or `--`: Go's.
+    Values,
 }
 
 /// What a language declares after a type: see `declare/typed.rs`.
@@ -501,6 +574,14 @@ pub(crate) struct Scope {
     pub(crate) depth: u32,
     /// Marks that cancel the scope while it waits for its bracket.
     pub(crate) cancel: Vec<Box<str>>,
+    /// Every bracket of its kind after the word opens it, up to a body: Go's receiver,
+    /// parameters and results, `func (r *T) Name(a int) (n int, err error)`; a name right before
+    /// one, after the first, is declared.
+    pub(crate) again: bool,
+    /// A string at its names' depth is skipped: a struct's tags.
+    pub(crate) strings: bool,
+    /// Its bracket is the next thing after the word, or it is none: `var (`.
+    pub(crate) next: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -526,6 +607,14 @@ pub(crate) enum Mark {
     /// The first name of each item when a mark or a `(` follows it, items ending at `,`: an
     /// object's `{ verbose: true, run() {} }`, and not `{ verbose }`.
     Keys,
+    /// The first name of each item, when one of the items has a type after its name: Go's
+    /// `(a, b int)`, and not `(int, error)` or `(io.Reader)`.
+    Names,
+    /// The names a line opens with, when a type follows them, `A, B int`, and not an embedded
+    /// `io.Reader`; a method's name, `Read(p []byte)`, whose brackets on the line hold names.
+    Fields,
+    /// The names each line opens with: a group's, `const ( A = iota; B )`.
+    Lines,
 }
 
 #[derive(Debug)]
@@ -534,6 +623,10 @@ pub(crate) struct List {
     pub(crate) mark: Mark,
     /// The mark of an object assigned in the list, `= { ... }`.
     pub(crate) object: Option<Mark>,
+    /// The mark that ends it, besides a `;`.
+    pub(crate) until: Option<Box<str>>,
+    /// A string at its names' depth is skipped: an import's path.
+    pub(crate) strings: bool,
 }
 
 #[derive(Debug)]

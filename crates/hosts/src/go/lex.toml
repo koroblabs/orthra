@@ -1,13 +1,12 @@
 # Where prose is in Go, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
 # as rules. Comments, the text of strings, and the names a file declares.
 
-# Keywords and the predeclared types: a parameter list `(string, int)` names no one.
+# Keywords. A predeclared type is a name a file may declare, `error := f()`, and a parameter list
+# of types alone, `(string, int)`, names no one all the same.
 reserved = [
   "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for",
   "func", "go", "goto", "if", "import", "interface", "map", "package", "range", "return", "select",
-  "struct", "switch", "type", "var", "any", "bool", "byte", "comparable", "complex64",
-  "complex128", "error", "float32", "float64", "int", "int8", "int16", "int32", "int64", "rune",
-  "string", "uint", "uint8", "uint16", "uint32", "uint64", "uintptr", "nil", "true", "false",
+  "struct", "switch", "type", "var", "nil", "true", "false",
 ]
 
 # A directive to the toolchain is not prose: `//go:build`, `//go:generate`, `//line`, `//export`,
@@ -45,14 +44,16 @@ open = "// +build "
 close = "\n"
 skip = true
 
-# A doc comment is the comments before a declaration; tree-sitter knows which. Read as plain
-# comments here, with the directives left to the rules above.
+# A doc comment is the comments right before a declaration, and the doc's rules leave out the
+# code blocks gofmt indents by a tab, `//\tx := f()`.
 [[comment]]
 open = "//"
 not = ["//go:", "//line ", "//export ", "//extern ", "//nolint", "//lint:", "//+build ", "// +build "]
+docs = ["package", "func", "type", "const", "var"]
 [[comment]]
 open = "/*"
 close = "*/"
+docs = ["package", "func", "type", "const", "var"]
 
 # The text of an interpreted string, in pieces between its escapes, and of a raw one, as written.
 [[string]]
@@ -69,14 +70,68 @@ escape = '\'
 # Names being declared, never a use: `fmt.Println` is somebody else's to fix.
 [declare]
 after = ["package", "func", "type", "var", "const"]
-# Parameters, the first name of each: `func greet(person string, extra ...string)`.
+# A statement's names before `:=`, `value, err := parse(text)`, in a block or after `if`, `for`
+# and `switch`, and after a case's `:`. A newline after a value ends a statement, as Go's
+# semicolons are inserted.
+[declare.statements]
+ends = "values"
+assign = [":="]
+heads = ["if", "for", "switch"]
+blocks = ["{"]
+begin = [":"]
+# A function's receiver, parameters and results, each named when one has a type after its name,
+# `(a, b int)`, and not `(int, error)`; a method's name after its receiver, `func (r *T) Name(`.
 [[declare.scope]]
 after = "func"
 open = "("
+mark = "names"
+again = true
+# A struct's fields, `A, B int`, and not an embedded `io.Reader`; its tags are keys, not text. An
+# interface's methods, `Read(p []byte) (n int, err error)`.
+[[declare.scope]]
+after = "struct"
+open = "{"
+mark = "fields"
+strings = true
+[[declare.scope]]
+after = "interface"
+open = "{"
+mark = "fields"
+# A group's names, a line each: `const ( A = iota; B )`.
+[[declare.scope]]
+after = "var"
+open = "("
+mark = "lines"
+next = true
+[[declare.scope]]
+after = "const"
+open = "("
+mark = "lines"
+next = true
+[[declare.scope]]
+after = "type"
+open = "("
+mark = "lines"
+next = true
+# `var a, b int`, `const a, b = 1, 2`.
+[[declare.list]]
+after = "var"
 mark = "first"
+until = "="
+[[declare.list]]
+after = "const"
+mark = "first"
+until = "="
 
-# An import path is a module path, not text: `import "fmt"` and a group's `import ( ... )`.
-[[skip]]
-word = "import"
-args = "("
-until = "\n"
+# An import's path is a module path, not text, and the name before it is declared:
+# `cryptorand "crypto/rand"`, alone or in a group.
+[[declare.list]]
+after = "import"
+mark = "first"
+strings = true
+[[declare.scope]]
+after = "import"
+open = "("
+mark = "lines"
+next = true
+strings = true

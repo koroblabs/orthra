@@ -3,7 +3,8 @@
 
 use lspkit_fuzz::Edits;
 
-use crate::{Languages, Lexed, Token};
+use super::statements::{GO, PYTHON};
+use crate::{Kind, Languages, Lexed, Token};
 
 /// What the edits are made of: what opens and closes a state, a string, a comment, a bracket, a
 /// template's substitution, JSX, a regular expression, and what is no state at all.
@@ -38,6 +39,15 @@ const PALETTE: &[&str] = &[
     "<",
     ">",
     "?",
+    "\"\"\"",
+    "def ",
+    "f\"{",
+    ":=",
+    "#",
+    "\\\n",
+    "\n    ",
+    "func ",
+    "var (",
 ];
 
 const SCRIPT: &str = r##"
@@ -186,6 +196,58 @@ list:
   - optional: true
 "##;
 
+const MODULE: &str = r##""""A module's doc."""
+import os as system
+
+class Shape:
+    """A shape's doc."""
+    sides: int = 0
+
+    def area(self, scale=1, *args, **kwargs):
+        # A comment first.
+        """The area."""
+        total = count = 0
+        first, self.second = 1, 2
+        for item in items:
+            label = f"{item:>8} and {total}"
+        if total: done = True
+        values = [x for x in items]
+        return lambda a, b=2: a + \
+            b
+"##;
+
+const PACKAGE: &str = r##"
+// Shape is a shape.
+// It has sides.
+type Shape struct {
+	Sides, Corners int `json:"sides"`
+	io.Reader
+	Next *Shape
+}
+
+type Reader interface {
+	Read(p []byte) (n int, err error)
+}
+
+const (
+	First = iota
+	Second
+)
+
+/* Area is its area. */
+func (s *Shape) Area(scale, offset float64) (int, error) {
+	if total, err := s.compute(); err != nil {
+		return 0, err
+	}
+	for i := 0; i < 3; i++ {
+		x := "text"
+	}
+retry:
+	value := func(a int) int { return a }
+	return value, nil
+}
+"##;
+
 fn sorted(mut tokens: Vec<Token>) -> Vec<Token> {
     tokens.sort_by_key(|token| (token.range.start(), token.range.end(), token.kind as u8));
     tokens
@@ -198,6 +260,11 @@ fn sweep(rules: &str, text: &str, seed: u64, every: usize) {
     let mut text = text.to_owned();
     let mut first = Vec::new();
     languages.scan_kept(&text, 0, &mut lexed, &mut first);
+    assert!(
+        first.iter().any(|token| token.kind == Kind::Declaration),
+        "the rules read: {:?}",
+        languages.rules(0).err()
+    );
     let mut edits = Edits::new(seed, PALETTE).span(3);
     let mut made = Vec::new();
     for round in 0..300 {
@@ -241,5 +308,21 @@ fn a_kept_scan_of_c_is_a_fresh_one_after_every_edit() {
     for seed in 1..=12 {
         sweep(C, SOURCE, seed, 1);
         sweep(C, SOURCE, seed + 100, 3);
+    }
+}
+
+#[test]
+fn a_kept_scan_of_python_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep(PYTHON, MODULE, seed, 1);
+        sweep(PYTHON, MODULE, seed + 100, 3);
+    }
+}
+
+#[test]
+fn a_kept_scan_of_go_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep(GO, PACKAGE, seed, 1);
+        sweep(GO, PACKAGE, seed + 100, 3);
     }
 }

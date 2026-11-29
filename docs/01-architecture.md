@@ -175,8 +175,8 @@ sweep (`sweep.rs`). Everything else about a language is still its tree-sitter ho
 
 `orthra check --engine lex` and `orthra perf --engine lex` read with it;
 `orthra spans [--engine lex] <file>` prints a file's spans, to diff the engines. Rust, PHP, HTML,
-Kotlin, JavaScript, TypeScript, TSX, C, C++, Java, C#, JSON, TOML and YAML have rules, and each is
-held to its sample (`lexical_host/tests.rs`):
+Kotlin, JavaScript, TypeScript, TSX, C, C++, Java, C#, JSON, TOML, YAML, Python and Go have rules,
+and each is held to its sample (`lexical_host/tests.rs`):
 
 - **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
   two engines report the same, line for line. 259 of orthra's 287 Rust files give the same spans to
@@ -266,16 +266,43 @@ held to its sample (`lexical_host/tests.rs`):
   are none. The value of a key the rules name, a CI step's `run:` or npm's `scripts`, is code, held
   to known typos. On the files of the zero corpus and of the projects beside orthra, 189 of 189 YAML
   files, 487 of 487 JSON files and 304 of 304 TOML files give tree-sitter's spans to the byte, and
-  the findings are the same, line for line. A bare value reads the lines after it to know where it
-  ends, so a point records how far its scan had looked, and a kept scan resumes only from a point
-  whose scan had not looked at the edits.
-- **Rules written, not yet held** (2026-11-29): 33 more languages have a `lex.toml` and a sample,
+  the findings are the same, line for line. A tag or an anchor before a value is read past,
+  `!string |-`. A bare value reads the lines after it to know where it ends, so a point records how
+  far its scan had looked, and a kept scan resumes only from a point whose scan had not looked at
+  the edits. On starter workflows (the VM), a check per 2 000 lines went from 13.9 to 6.2 ms, a
+  keystroke's p95 from 0.33 to 0.12 ms, and RSS after the run from 17.0 to 15.6 MB.
+- **Statements** (built 2026-11-29, `[declare.statements]`, `declare/statement.rs`): a newline ends
+  a statement where the rules say, outside brackets unless a `\` continues its line, as Python's
+  does, or after a word, a value or a closing bracket, as Go's semicolons are inserted. The names a
+  statement opens with are declared by the mark after them: `total = 0`, `a, self.b = pair`,
+  `self.count = count = 0`, `count: int`, the one name of `for item in items`, and Go's
+  `value, err := parse(text)`, in a block, after `if`, `for` and `switch` and after a case's `:`. A
+  string alone first in a file, or in the block a `def` or a `class` opens, is its docstring, and a
+  comment before a file's first string makes it none. An f-string's interpolations are code but for
+  a format's spec, `{count:>8}`. Go's parameters are declared when one of them has a type after its
+  name, `(a, b int)`, and not `(int, error)` (`declare/items.rs`); a struct's fields by the type
+  after them, and not an embedded `io.Reader`; an interface's methods; a group's names,
+  `const ( A = iota; B )`; a method's name after its receiver, `func (r *T) Name(`; an import's
+  alias, its path skipped like a struct's tags. A Go doc comment is the comments right before
+  `func`, `type`, `var`, `const` or `package`, whose code lines the doc's rules leave out. On 489
+  Python files of the standard library and its packages, 481 give tree-sitter's spans to the byte;
+  the rest are tree-sitter-python's reading of a raw string of escapes alone, `r'\\'`, which holds
+  no word. On 487 Go files of the standard library, 394 do; in the rest the lexer is the more
+  complete: a type switch's name, `switch x := v.(type)`, a type alias, `type T = U`, each name of
+  `const a, b = 1, 2` and of a long parameter list, and a comment before a declaration inside a body
+  read as its doc, as at the top level. Over all of Go's 6 049 files the lexer reports 8 findings
+  fewer and 2 more, by the names it declares; over Python's 5 234 files, 1 fewer and 1 more, both
+  tree-sitter-c reading the Python in Cython's `.c` files as declarations. On the VM, a check per 2
+  000 lines went from 15.3 to 3.6 ms on Go's `net`, 15.4 to 4.0 on Python's `asyncio` and 20.2 to
+  4.5 on meson; a keystroke's p95 from 1.34 to 0.91 ms, 1.73 to 1.13 and 2.14 to 1.37; a language's
+  load from 3.7 to 1.8 ms for Go and 14.0 to 1.9 for Python.
+- **Rules written, not yet held** (2026-11-29): 31 more languages have a `lex.toml` and a sample,
   written by one agent per family. Some wait only on their rules taking up the string forms the
   engine now reads: a string whole with its quotes, as most queries capture one, or uncut, a value,
   a doubled close, an interpolation that closes with `)`. The rest wait on what the lexer cannot say
-  yet: a plain name assigned at a statement's start, `total = 0`; a newline that ends an item, as
-  Go's and Python's do; a name holding `-`; a doc string. Each is a feature of the engine, after
-  which a language's rules are checked against its real files and turned on.
+  yet, a name holding `-` among them; most only on their rules taking up the statements, the
+  docstrings and the names before their types that Python and Go read. Each is checked against its
+  real files and turned on.
 
 When the lexer reads every language as well as tree-sitter, measured this way, tree-sitter and its
 grammars leave orthra.

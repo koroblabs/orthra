@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -28,5 +28,8 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     generated_files: &["*_pb2.py", "*_pb2_grpc.py", "*_pb2.pyi"],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: true,
-    lex: None,
+    lex: Some(Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.py"),
+    }),
 });

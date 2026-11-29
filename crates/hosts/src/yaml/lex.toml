@@ -26,3 +26,5 @@ values = ["run", "script", "before_script", "after_script", "command", "entrypoi
 literals = [
   "true", "false", "True", "False", "TRUE", "FALSE", "null", "Null", "NULL", "~",
 ]
+# A tag or an anchor before a value is read past: `!string |-`, `&defaults`.
+tags = ["!", "&"]

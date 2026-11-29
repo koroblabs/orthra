@@ -51,13 +51,17 @@ impl Scanner<'_, '_> {
             };
             let start = self.at;
             // A path a skip rule names: `from "./path"`.
-            let skipped = self.skip_at == Some(start);
+            let skipped = self.skip_at == Some(start) || self.declarer.skips_strings(self.depth);
+            // A docstring, if it is all its statement holds.
+            let doc = !skipped && self.declarer.doc_due();
             if skipped {
                 self.skip_at = None;
             } else {
                 self.declarer.value(self.depth, self.out);
             }
-            if (rule.whole || !rule.cut) && !skipped {
+            // A string uncut is one span, unless it interpolates: then one between its
+            // interpolations, its escapes in it.
+            if (rule.whole || (!rule.cut && rule.interpolate.is_empty())) && !skipped {
                 let end = self.string_end(rule, content, close);
                 let to = if self.bytes[..end].ends_with(close.as_bytes())
                     && end >= content + close.len()
@@ -66,16 +70,28 @@ impl Scanner<'_, '_> {
                 } else {
                     end
                 };
-                if rule.whole {
-                    self.push(start, end, rule.kind());
+                let kind = if doc && self.ends_statement(end) {
+                    Kind::Doc
                 } else {
-                    self.push(content, to, rule.kind());
+                    rule.kind()
+                };
+                if rule.whole {
+                    self.push(start, end, kind);
+                } else {
+                    self.push(content, to, kind);
                 }
                 self.at = end;
                 self.value_ended = true;
                 return true;
             }
+            let (found, suspended) = (self.out.len(), self.suspended.len());
             self.at = self.content(*index, content, close);
+            // A doc read whole, its interpolations none.
+            if doc && self.suspended.len() == suspended && self.ends_statement(self.at) {
+                for token in &mut self.out[found..] {
+                    token.kind = Kind::Doc;
+                }
+            }
             if rule.skip || skipped {
                 let from = to_size(self.base + start);
                 self.out
@@ -85,6 +101,20 @@ impl Scanner<'_, '_> {
             return true;
         }
         false
+    }
+
+    /// Whether nothing but a comment follows `at` on its line, or a `;`: a string there is all its
+    /// statement holds.
+    fn ends_statement(&self, at: usize) -> bool {
+        let rest = &self.text[at..];
+        let rest = rest.trim_start_matches([' ', '\t']);
+        rest.is_empty()
+            || rest.starts_with(['\n', '\r', ';'])
+            || self
+                .rules
+                .comments
+                .iter()
+                .any(|rule| rest.starts_with(&*rule.open))
     }
 
     /// The text of the string of rule `index` from `from` to its `close`, cut around escapes and
@@ -140,6 +170,10 @@ impl Scanner<'_, '_> {
                 if !self.is_escape(at, &rule.escapes) {
                     // A backslash and what follows, as written: `'\\d+'` in PHP.
                     at += c.len_utf8();
+                    continue;
+                }
+                if !rule.cut {
+                    at = self.escape_end(at);
                     continue;
                 }
                 self.push(piece, at, kind);
@@ -223,6 +257,13 @@ impl Scanner<'_, '_> {
             end += self.text[end..]
                 .bytes()
                 .take(4)
+                .take_while(u8::is_ascii_hexdigit)
+                .count();
+        } else if next == 'U' {
+            // `\U0001F600`: eight hex digits at most.
+            end += self.text[end..]
+                .bytes()
+                .take(8)
                 .take_while(u8::is_ascii_hexdigit)
                 .count();
         } else if next == 'x' {
@@ -404,6 +445,7 @@ impl Scanner<'_, '_> {
                 cut: true,
                 value: false,
                 doubled: false,
+                spec: None,
                 stops: Vec::new(),
             };
             self.content_until(&string, body, body_end);
@@ -478,5 +520,34 @@ impl Scanner<'_, '_> {
         self.declarer.value(self.depth, self.out);
         self.value_ended = true;
         true
+    }
+
+    /// Whether `c` begins the format's spec of an interpolation's code, `{count:>8}`, which is
+    /// passed to the bracket that closes it, nested replacements and all, `{x:{width}}`.
+    pub(super) fn spec(&mut self, c: char) -> bool {
+        let Some(suspended) = self.suspended.last() else {
+            return false;
+        };
+        let Resume::String(index) = suspended.resume else {
+            return false;
+        };
+        if suspended.depth + 1 != self.depth || self.rules.strings[index].spec != Some(c) {
+            return false;
+        }
+        let close = suspended.close;
+        let mut nested = 0usize;
+        for (i, c) in self.text[self.at..].char_indices() {
+            if c == close && nested == 0 {
+                self.at += i;
+                return true;
+            }
+            match c {
+                '{' => nested += 1,
+                '}' => nested = nested.saturating_sub(1),
+                '\n' => break,
+                _ => {}
+            }
+        }
+        false
     }
 }

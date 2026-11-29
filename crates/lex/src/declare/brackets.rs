@@ -7,6 +7,9 @@ use super::{Closed, Declarer, Event, Frame, Last, Pending, Tentative};
 
 impl Declarer<'_> {
     pub(crate) fn open(&mut self, bracket: char, depth: u32, tight: bool, out: &mut Vec<Token>) {
+        if let (Some(statement), Some(rules)) = (&mut self.statement, &self.rules.statements) {
+            statement.open(rules, bracket, depth);
+        }
         if let Some(typed) = &mut self.typed
             && let Some(name) = typed.open(bracket, depth, tight)
         {
@@ -32,6 +35,7 @@ impl Declarer<'_> {
                 .as_ref()
                 .is_some_and(|closed| closed.typed && closed.fresh && closed.depth == depth);
         self.settle(Event::Open(bracket), depth, out);
+        self.item_open(bracket, depth, out);
         let named = matches!(
             self.last,
             Last::Word {
@@ -71,30 +75,39 @@ impl Declarer<'_> {
                     .any(|c| &**c == bracket_text)
         });
         let mut entered = Vec::new();
-        self.waiting.retain(|waiting| {
+        let mut names = Vec::new();
+        self.waiting.retain_mut(|waiting| {
             if waiting.depth != depth {
                 return true;
             }
             let scope = &rules.scopes[waiting.scope];
             if bracket == scope.open && waiting.angle <= 0 {
-                entered.push(Frame::new(scope.mark.clone(), depth + scope.depth, depth));
-                return false;
+                let mut frame = Frame::new(scope.mark.clone(), depth + scope.depth, depth);
+                frame.strings = scope.strings;
+                entered.push(frame);
+                // `func (r *T) Name(`: the name between, and the brackets after it.
+                names.extend(waiting.name.take());
+                waiting.entered = true;
+                return scope.again;
             }
+            waiting.name = None;
             // A body opened before the bracket the scope waits for: `fn` with no `(` is no
             // function. Inside its generics, `<T extends { id: string }>(`, it is a type's.
             !(bracket == '{' && scope.open != '{' && waiting.angle <= 0)
         });
         let took = !entered.is_empty();
         self.frames.extend(entered);
+        for name in names {
+            self.declare(name, out);
+        }
         // Parentheses no keyword named, which what follows them may make a function's.
         if bracket == '(' && !took && !claimed && rules.arrow.is_some() {
             let mut frame = Frame::new(Mark::Params, depth + 1, depth);
             frame.tentative = Some(Tentative {
-                names: Vec::new(),
-                named_last: false,
                 // A method named by a keyword, `delete(key) {`, is named all the same.
                 named: named || member,
                 member,
+                ..Tentative::empty()
             });
             self.frames.push(frame);
         }
@@ -109,12 +122,7 @@ impl Declarer<'_> {
         {
             let mut frame = Frame::new(mark, depth + 1, depth);
             if matches!(frame.mark, Mark::Keys) {
-                frame.tentative = Some(Tentative {
-                    names: Vec::new(),
-                    named_last: false,
-                    named: false,
-                    member: false,
-                });
+                frame.tentative = Some(Tentative::empty());
             }
             self.frames.push(frame);
         }
@@ -140,6 +148,13 @@ impl Declarer<'_> {
 
     /// A literal: a number, a string, a character. What follows it is not a closure's `|`.
     pub(crate) fn value(&mut self, depth: u32, out: &mut Vec<Token>) {
+        if let Some(statement) = &mut self.statement {
+            statement.value(depth);
+        }
+        self.item_value(depth);
+        for waiting in self.waiting.iter_mut().filter(|w| w.depth == depth) {
+            waiting.name = None;
+        }
         if let Some(typed) = &mut self.typed
             && let Some(name) = typed.value(depth)
         {
@@ -169,6 +184,9 @@ impl Declarer<'_> {
     }
 
     pub(crate) fn close(&mut self, bracket: char, depth: u32, out: &mut Vec<Token>) {
+        if let Some(statement) = &mut self.statement {
+            statement.close(depth);
+        }
         if let Some(typed) = &mut self.typed
             && let Some(name) = typed.close(bracket, depth)
         {
@@ -178,6 +196,7 @@ impl Declarer<'_> {
             self.declare(held, out);
         }
         self.settle(Event::Close, depth, out);
+        self.item_close(depth, out);
         self.began = 0;
         self.last = Last::Value;
         self.pending = Pending::None;

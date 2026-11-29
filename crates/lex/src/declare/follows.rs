@@ -2,14 +2,21 @@
 //! it, parentheses by the arrow or the body after them, an object's keys by what follows the
 //! object, generics by the `>` that closes them.
 
-use crate::{Token, rules::Mark};
+use crate::{
+    Token,
+    rules::{Ends, Mark},
+};
 
 use super::{Declarer, Event, Last, Then, typed};
 
 impl Declarer<'_> {
     /// Whether a newline can end a member, which the scanner then says.
     pub(crate) fn reads_lines(&self) -> bool {
-        self.typed.as_ref().is_some_and(typed::Typed::reads_lines)
+        self.rules
+            .statements
+            .as_ref()
+            .is_some_and(|statements| statements.ends != Ends::Semicolons)
+            || self.typed.as_ref().is_some_and(typed::Typed::reads_lines)
             || self
                 .frames
                 .iter()
@@ -18,9 +25,27 @@ impl Declarer<'_> {
 
     /// A newline at `depth`, which ends a member after a value: `size = 1` and then `area()`; a
     /// class's member alone on its line is a field, `static instances`.
-    pub(crate) fn newline(&mut self, depth: u32, out: &mut Vec<Token>) {
+    /// A newline that a `\\` continues does not end a statement.
+    pub(crate) fn newline(&mut self, depth: u32, continued: bool, out: &mut Vec<Token>) {
         if let Some(typed) = &mut self.typed {
             typed.newline(depth);
+        }
+        // A newline that ends a statement is its `;`.
+        let ends = match self
+            .rules
+            .statements
+            .as_ref()
+            .map(|statements| statements.ends)
+        {
+            Some(Ends::Lines) => depth == 0 && !continued,
+            Some(Ends::Values) => self
+                .statement
+                .as_ref()
+                .is_some_and(|statement| statement.valued),
+            _ => false,
+        };
+        if ends {
+            self.mark(";", depth, false, out);
         }
         if let Some(member) = self.member
             && !member.key

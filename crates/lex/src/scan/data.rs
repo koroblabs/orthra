@@ -153,6 +153,21 @@ impl Scanner<'_, '_> {
     /// a key of `values`, whatever it is, as a value; whether one was read. `column` is its key's.
     fn value(&mut self, keys: &Keys, valued: bool, column: usize) -> bool {
         self.skip_blanks();
+        // A tag or an anchor before it, read past: `!string |-`, `&defaults`.
+        while self
+            .bytes
+            .get(self.at)
+            .is_some_and(|byte| keys.tags.contains(byte))
+        {
+            while self
+                .bytes
+                .get(self.at)
+                .is_some_and(|byte| !byte.is_ascii_whitespace())
+            {
+                self.at += 1;
+            }
+            self.skip_blanks();
+        }
         let at = self.at;
         let len = self.bytes.len();
         if at >= len || matches!(self.bytes[at], b'\n' | b'\r') {

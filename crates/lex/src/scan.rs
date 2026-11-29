@@ -2,9 +2,9 @@
 //! names it declares, and what is skipped, by its language's [`Rules`]. Code between them is read
 //! a word and a mark at a time, for the brackets and the declarations.
 
-use memchr::memmem;
 use orthra_text::{TextRange, TextSize};
 
+mod comment;
 mod data;
 mod kept;
 mod markup;
@@ -51,6 +51,11 @@ pub(crate) struct Scanner<'r, 't> {
     line_at: usize,
     /// For a data format: the brackets of the flows open, innermost last, `[` or `{`.
     flows: Vec<u8>,
+    /// Where the last comment ended.
+    comment_end: usize,
+    /// The run of comments last looked past for what follows it, from where to where, and
+    /// whether it is a doc: each comment of the run is, or none.
+    doc_run: Option<(usize, usize, bool)>,
     /// How far the scan has looked, past where it is: a bare value reads the lines after it to
     /// see whether they go on with it, and a point there cannot be resumed from after an edit to
     /// them.
@@ -114,6 +119,8 @@ impl<'r, 't> Scanner<'r, 't> {
             line_at: 0,
             flows: Vec::new(),
             reach: std::cell::Cell::new(0),
+            comment_end: 0,
+            doc_run: None,
             out,
         }
     }
@@ -165,7 +172,10 @@ impl<'r, 't> Scanner<'r, 't> {
                 let lines = self.declarer.reads_lines() || self.track.is_some();
                 if lines && memchr::memchr(b'\n', &self.bytes[from..self.at]).is_some() {
                     if self.declarer.reads_lines() {
-                        self.declarer.newline(self.depth, self.out);
+                        // A comment that ends with one continues nothing: `# ^\\`.
+                        let continued =
+                            from > 0 && self.bytes[from - 1] == b'\\' && self.comment_end != from;
+                        self.declarer.newline(self.depth, continued, self.out);
                     }
                     // A line's start: a point kept, or the old scan met, whose tokens follow.
                     if self.at < self.bytes.len() && self.point() {
@@ -224,6 +234,7 @@ impl<'r, 't> Scanner<'r, 't> {
                     &self.text[start..end],
                     true,
                     self.depth,
+                    false,
                     false,
                     self.out,
                 );
@@ -385,68 +396,6 @@ impl<'r, 't> Scanner<'r, 't> {
         true
     }
 
-    fn comment(&mut self) -> bool {
-        let rest = &self.text[self.at..];
-        let Some(rule) = self.rules.comments.iter().find(|rule| {
-            rest.starts_with(&*rule.open) && !rule.not.iter().any(|not| rest.starts_with(&**not))
-        }) else {
-            return false;
-        };
-        let start = self.at;
-        let body = start + rule.open.len();
-        let end = match &rule.close {
-            None => {
-                let line = memchr::memchr(b'\n', &self.bytes[body..])
-                    .map_or(self.bytes.len(), |i| body + i);
-                rule.ends
-                    .iter()
-                    .filter_map(|end| self.text[body..line].find(&**end).map(|i| body + i))
-                    .min()
-                    .unwrap_or(line)
-            }
-            Some(close) => {
-                let mut depth = 1usize;
-                let mut at = body;
-                loop {
-                    let rest = &self.bytes[at..];
-                    let next_close = memmem::find(rest, close.as_bytes());
-                    let next_open = if rule.nested {
-                        memmem::find(rest, rule.open.as_bytes())
-                    } else {
-                        None
-                    };
-                    match (next_open, next_close) {
-                        (Some(open), Some(shut)) if open < shut => {
-                            depth += 1;
-                            at += open + rule.open.len();
-                        }
-                        (_, Some(shut)) => {
-                            depth -= 1;
-                            at += shut + close.len();
-                            if depth == 0 {
-                                break at;
-                            }
-                        }
-                        (_, None) => break self.bytes.len(),
-                    }
-                }
-            }
-        };
-        // A tool's comment, `// NOLINT(...)`, is no prose.
-        let text = self.text[body..end].trim_start();
-        if !self
-            .rules
-            .directives
-            .iter()
-            .any(|directive| text.starts_with(&**directive))
-        {
-            let kind = if rule.doc { Kind::Doc } else { Kind::Comment };
-            self.push(start, end, kind);
-        }
-        self.at = end;
-        true
-    }
-
     fn word(&mut self) {
         let start = self.at;
         let end = self.word_end(start);
@@ -534,12 +483,15 @@ impl<'r, 't> Scanner<'r, 't> {
             && self.text[end..]
                 .trim_start_matches([' ', '\t'])
                 .starts_with(is_word_start);
+        // `from . import`: a word spaced from a `.` is no member's.
+        let spaced = start > 0 && self.bytes[start - 1].is_ascii_whitespace();
         self.declarer.word(
             self.range(start, end),
             word,
             false,
             self.depth,
             modifies,
+            spaced,
             self.out,
         );
     }
@@ -549,9 +501,16 @@ impl<'r, 't> Scanner<'r, 't> {
     fn skip_end(&self, from: usize, until: char, line: bool) -> usize {
         let stop = self.rules.outside.as_ref().map(|rule| &*rule.close);
         let rest = &self.text[from..];
+        // A line a `\\` continues goes on: `#pragma message ("... \\` and the next.
+        let mut found = rest.find(until);
+        while until == '\n'
+            && let Some(at) = found
+            && rest[..at].trim_end_matches('\r').ends_with('\\')
+        {
+            found = rest[at + 1..].find(until).map(|next| at + 1 + next);
+        }
         // A comment ends it too: `#include <string.h> /* memset */`.
-        let to = rest
-            .find(until)
+        let to = found
             .into_iter()
             .chain(stop.and_then(|stop| rest.find(stop)))
             .chain(
@@ -573,7 +532,14 @@ impl<'r, 't> Scanner<'r, 't> {
                             return from + i;
                         }
                     }
-                    b'\n' if depth == 0 => return from + i,
+                    b'\n'
+                        if depth == 0
+                            && !self.text[from..from + i]
+                                .trim_end_matches('\r')
+                                .ends_with('\\') =>
+                    {
+                        return from + i;
+                    }
                     _ => {}
                 }
             }
@@ -646,6 +612,20 @@ impl<'r, 't> Scanner<'r, 't> {
                     self.push(test.start, self.at, Kind::Test);
                 }
             }
+            // A line a `\\` continues, in a language whose newlines end statements: the newline
+            // is a space, and the `\\` no mark.
+            '\\' if self
+                .rules
+                .declare
+                .statements
+                .as_ref()
+                .is_some_and(|statements| statements.ends == crate::rules::Ends::Lines)
+                && self.text[start + 1..]
+                    .trim_start_matches('\r')
+                    .starts_with('\n') =>
+            {
+                self.at += 1;
+            }
             ',' | ';' | '#' | '\\' => {
                 self.key_at = c == ',' && self.rules.keys.is_some();
                 if c == ';'
@@ -662,6 +642,7 @@ impl<'r, 't> Scanner<'r, 't> {
                 self.declarer
                     .mark(&self.text[start..self.at], self.depth, false, self.out);
             }
+            _ if self.spec(c) => {}
             _ if OPERATORS.contains(c) => {
                 // A mark ends before what opens a comment, `!// why`, a regular expression,
                 // `=/x/`, or JSX, `&&<p>`.
