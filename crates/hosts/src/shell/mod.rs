@@ -46,4 +46,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `"frtc-probe"`, `"uptime-kuma"`, `"--release"`, the `"Hello "` before a `$name`: a string of one
     // token is a name, a path or a flag, and a message has spaces.
     one_token_strings_are_values: true,
+    lex: None,
 });

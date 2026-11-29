@@ -29,4 +29,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     doc_tags: DocTags::NONE,
     // `"^1.0"`, `"commonjs"`, `"es2022"`: JSON's strings are values, and its text has spaces.
     one_token_strings_are_values: true,
+    lex: None,
 });

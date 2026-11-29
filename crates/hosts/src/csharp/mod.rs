@@ -28,4 +28,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     generated_files: &["*.g.cs", "*.g.i.cs", "*.generated.cs", "*.Designer.cs"],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: true,
+    lex: None,
 });

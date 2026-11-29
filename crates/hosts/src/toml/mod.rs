@@ -29,4 +29,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     doc_tags: DocTags::NONE,
     // `"derive"`, `"source.ocaml"`, `"1.2"`: TOML's strings are values, and its text has spaces.
     one_token_strings_are_values: true,
+    lex: None,
 });

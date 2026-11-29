@@ -24,6 +24,7 @@ const fn rust_with(query: &'static str) -> TreeSitterHost {
         generated_files: &[],
         doc_tags: DocTags::NONE,
         one_token_strings_are_values: false,
+        lex: None,
     })
 }
 

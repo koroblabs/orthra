@@ -168,78 +168,31 @@ impl Hosts {
     /// tree-sitter: the second engine, measured against the first before it replaces it.
     pub fn lexical() -> Hosts {
         let mut hosts = Hosts::builtin();
-        for lexical in LEXICAL {
+        for lexical in lexical_hosts() {
             if let Some(slot) = hosts
                 .hosts
                 .iter_mut()
                 .find(|host| host.id() == lexical.id())
             {
-                *slot = Box::new(*lexical);
+                *slot = Box::new(lexical);
             }
         }
         hosts
     }
 
     pub fn builtin() -> Hosts {
-        Hosts {
-            hosts: vec![
-                Box::new(plain_text::PlainText),
-                Box::new(markdown::Markdown),
-                Box::new(git_commit::GitCommit),
-                Box::new(&rust::HOST),
-                Box::new(&python::HOST),
-                Box::new(&go::HOST),
-                Box::new(&shell::HOST),
-                Box::new(&php::HOST),
-                Box::new(&toml::HOST),
-                Box::new(&yaml::HOST),
-                Box::new(&sql::HOST),
-                Box::new(&json::HOST),
-                Box::new(&css::HOST),
-                Box::new(&html::HOST),
-                Box::new(&typescript::HOST),
-                Box::new(&tsx::HOST),
-                Box::new(&javascript::HOST),
-                Box::new(&lua::HOST),
-                Box::new(&scss::HOST),
-                Box::new(&less::HOST),
-                Box::new(&kotlin::HOST),
-                Box::new(&java::HOST),
-                Box::new(&swift::HOST),
-                Box::new(&c::HOST),
-                Box::new(&cpp::HOST),
-                Box::new(&ruby::HOST),
-                Box::new(&vue::HOST),
-                Box::new(&svelte::HOST),
-                Box::new(&scala::HOST),
-                Box::new(&groovy::HOST),
-                Box::new(&csharp::HOST),
-                Box::new(&fsharp::HOST),
-                Box::new(&dart::HOST),
-                Box::new(&zig::HOST),
-                Box::new(&objc::HOST),
-                Box::new(&haskell::HOST),
-                Box::new(&ocaml::HOST),
-                Box::new(&ocaml::INTERFACE),
-                Box::new(&elm::HOST),
-                Box::new(&elixir::HOST),
-                Box::new(&erlang::HOST),
-                Box::new(&r::HOST),
-                Box::new(&julia::HOST),
-                Box::new(&powershell::HOST),
-                Box::new(&make::HOST),
-                Box::new(&cmake::HOST),
-                Box::new(&dockerfile::HOST),
-                Box::new(&graphql::HOST),
-                Box::new(&proto::HOST),
-                Box::new(&xml::HOST),
-                Box::new(&rst::HOST),
-                Box::new(&nix::HOST),
-                Box::new(&hcl::HOST),
-                Box::new(&ini::HOST),
-                Box::new(properties::Properties),
-            ],
-        }
+        let mut hosts: Vec<Box<dyn Host>> = vec![
+            Box::new(plain_text::PlainText),
+            Box::new(markdown::Markdown),
+            Box::new(git_commit::GitCommit),
+        ];
+        hosts.extend(
+            TREE_SITTER
+                .iter()
+                .map(|host| Box::new(*host) as Box<dyn Host>),
+        );
+        hosts.push(Box::new(properties::Properties));
+        Hosts { hosts }
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &dyn Host> {
@@ -274,14 +227,84 @@ impl Hosts {
     }
 }
 
-/// The languages read by the lexer too, from their `lex.toml`: one line each.
-const LEXICAL: &[&lexical_host::LexicalHost] = &[&rust::LEXICAL, &php::LEXICAL, &html::LEXICAL];
+/// The hosts tree-sitter reads, in the order a file is offered to them.
+const TREE_SITTER: &[&tree_sitter_host::TreeSitterHost] = &[
+    &rust::HOST,
+    &python::HOST,
+    &go::HOST,
+    &shell::HOST,
+    &php::HOST,
+    &toml::HOST,
+    &yaml::HOST,
+    &sql::HOST,
+    &json::HOST,
+    &css::HOST,
+    &html::HOST,
+    &typescript::HOST,
+    &tsx::HOST,
+    &javascript::HOST,
+    &lua::HOST,
+    &scss::HOST,
+    &less::HOST,
+    &kotlin::HOST,
+    &java::HOST,
+    &swift::HOST,
+    &c::HOST,
+    &cpp::HOST,
+    &ruby::HOST,
+    &vue::HOST,
+    &svelte::HOST,
+    &scala::HOST,
+    &groovy::HOST,
+    &csharp::HOST,
+    &fsharp::HOST,
+    &dart::HOST,
+    &zig::HOST,
+    &objc::HOST,
+    &haskell::HOST,
+    &ocaml::HOST,
+    &ocaml::INTERFACE,
+    &elm::HOST,
+    &elixir::HOST,
+    &erlang::HOST,
+    &r::HOST,
+    &julia::HOST,
+    &powershell::HOST,
+    &make::HOST,
+    &cmake::HOST,
+    &dockerfile::HOST,
+    &graphql::HOST,
+    &proto::HOST,
+    &xml::HOST,
+    &rst::HOST,
+    &nix::HOST,
+    &hcl::HOST,
+    &ini::HOST,
+];
+
+/// A lexical host for each tree-sitter host whose grammar has rules for the lexer (`lex`), made
+/// once per process: a language is read by the lexer once its `lex.toml` is written, with no list
+/// to add it to.
+fn lexical_hosts() -> &'static [lexical_host::LexicalHost] {
+    static HOSTS: std::sync::OnceLock<Vec<lexical_host::LexicalHost>> = std::sync::OnceLock::new();
+    HOSTS.get_or_init(|| {
+        TREE_SITTER
+            .iter()
+            .filter(|host| host.lex().is_some())
+            .map(|host| lexical_host::LexicalHost::new(host))
+            .collect()
+    })
+}
 
 /// Every language the lexer reads, read once per process: a region of one is another's, the HTML
-/// around PHP, so each scan needs them all.
+/// around PHP, so each scan needs them all. In the order of [`lexical_hosts`].
 fn lexical_languages() -> &'static orthra_lex::Languages {
     static LANGUAGES: std::sync::OnceLock<orthra_lex::Languages> = std::sync::OnceLock::new();
     LANGUAGES.get_or_init(|| {
-        orthra_lex::Languages::new(LEXICAL.iter().map(|host| (host.like().id(), host.rules())))
+        orthra_lex::Languages::new(
+            lexical_hosts()
+                .iter()
+                .map(|host| (host.like().id(), host.rules())),
+        )
     })
 }

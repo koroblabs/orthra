@@ -29,4 +29,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     doc_tags: DocTags::NONE,
     // `ubuntu-latest`, `"3.12"`, `stable`: YAML's strings are values, and its text has spaces.
     one_token_strings_are_values: true,
+    lex: None,
 });

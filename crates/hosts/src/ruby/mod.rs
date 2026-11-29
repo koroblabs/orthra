@@ -55,4 +55,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `"Content-Type"`, `"HTTP_HOST"`, `"rack.input"`: a string of one token in Ruby is a key, a
     // header or a name. A message has spaces.
     one_token_strings_are_values: true,
+    lex: None,
 });

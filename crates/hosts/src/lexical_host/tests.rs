@@ -11,104 +11,52 @@ fn spans(host: &dyn Host, text: &str) -> Vec<Span> {
     out
 }
 
+/// Every language with rules for the lexer reads its sample, `lex_sample.*` beside its
+/// `lex.toml`, as its tree-sitter host does. A language is added by writing the two files and
+/// naming them in its grammar's `lex`; this test is its test.
 #[test]
-fn rust_reads_the_same_with_the_lexer() {
-    let text = r##"//! Crate docs.
-/// Says hello, `/* not a comment */`.
-pub fn greet<'a, F: Fn(u32) -> u32>(person: &'a str, mut count: u32) -> String {
-    // A comment with a "quote".
-    /* outer /* nested */ still */
-    let message = "Hello\nworld, \"quoted\" and \u{1F600}";
-    let raw = r#"raw "text" here"#;
-    let bytes = b"bytes";
-    let c = 'x';
-    let total = items.iter().map(|item| item * 2).sum::<u32>();
-    if let Some(found) = maybe {}
-    message
-}
-
-pub struct Point { pub x: f64, y: f64 }
-enum Shape { Circle, Rect { width: u32 } }
-#[cfg(target_os = "linux")]
-const LIMIT: u32 = 3;
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn checks() { assert_eq!(greet("data", 1), "data"); }
-}
-"##;
-    let lexed = spans(&&super::super::rust::LEXICAL, text);
-    assert!(lexed.len() > 20, "{lexed:?}");
-    assert_eq!(lexed, spans(&&super::super::rust::HOST, text));
-}
-
-#[test]
-fn php_reads_the_same_with_the_lexer() {
-    let text = r#"<?php
-namespace App\Models;
-
-use Foo\Bar as Baz;
-
-/**
- * A user.
- *
- * @param string $name The name.
- */
-final class User
-{
-    public string $name = 'none';
-    const A = 1, B = 2;
-
-    public function greet(int $count, ...$rest): string
-    {
-        $total = 0; // a comment
-        $message = "Hi $name, {$this->name} and \"quoted\"";
-        $pattern = '{^\d+\\\\}';
-        foreach ($rest as $key => $value) {}
-        # another comment
-        return <<<EOT
-          Hello $who
-          EOT;
+fn every_language_with_rules_reads_its_sample_as_tree_sitter_does() {
+    let mut failures = Vec::new();
+    for host in crate::lexical_hosts() {
+        let sample = host.like().lex().map_or("", |lex| lex.sample);
+        let lexed = spans(&host, sample);
+        let parsed = spans(&host.like(), sample);
+        if lexed.len() < 5 {
+            failures.push(format!(
+                "{}: the sample gives {} spans",
+                host.id(),
+                lexed.len()
+            ));
+        }
+        if lexed == parsed {
+            continue;
+        }
+        let show = |span: &Span| {
+            format!(
+                "{} {:?} {:?}",
+                u32::from(span.range.start()),
+                span.kind,
+                &sample[span.range]
+            )
+        };
+        let only_lexed: Vec<String> = lexed
+            .iter()
+            .filter(|s| !parsed.contains(s))
+            .take(5)
+            .map(show)
+            .collect();
+        let only_parsed: Vec<String> = parsed
+            .iter()
+            .filter(|s| !lexed.contains(s))
+            .take(5)
+            .map(show)
+            .collect();
+        failures.push(format!(
+            "{}: the lexer alone finds {only_lexed:?}, tree-sitter alone {only_parsed:?}",
+            host.id()
+        ));
     }
-}
-enum Status { case Active; }
-require __DIR__ . '/vendor/autoload.php';
-"#;
-    let lexed = spans(&&super::super::php::LEXICAL, text);
-    assert!(lexed.len() > 15, "{lexed:?}");
-    assert_eq!(lexed, spans(&&super::super::php::HOST, text));
-}
-
-/// A page read as HTML by its tree-sitter host and by the lexer: its text, its comments, the
-/// attributes a reader reads, a page's description, and none of its code.
-#[test]
-fn html_reads_the_same_with_the_lexer() {
-    let text = r#"<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta name="description" content="A page about things.">
-  <meta charset="utf-8">
-  <title>The title</title>
-  <style>body { color: red; }</style>
-</head>
-<body>
-  <!-- A comment for the maintainers. -->
-  <p class="lead">Fish &amp; chips, and <em>more</em> text&nbsp;here.</p>
-  <img src="a.png" alt="A picture of a cat">
-  <input placeholder='Your name' type="text">
-  <p>Run <code>cargo build</code> first.</p>
-  <pre>
-  not prose
-  </pre>
-  <script>const greeting = "hello";</script>
-  <p>{{ template.value }} after the template.</p>
-</body>
-</html>
-"#;
-    let lexed = spans(&&super::super::html::LEXICAL, text);
-    assert!(lexed.len() > 10, "{lexed:?}");
-    assert_eq!(lexed, spans(&&super::super::html::HOST, text));
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// The page around PHP is HTML, read by HTML's rules, which tree-sitter's PHP host leaves
@@ -122,7 +70,11 @@ fn the_html_around_php_is_read_as_html() {
 <?xml version="1.0"?>
 <code>not prose</code>
 "#;
-    let shown: Vec<String> = spans(&&super::super::php::LEXICAL, text)
+    let php = crate::lexical_hosts()
+        .iter()
+        .find(|host| host.id() == "php")
+        .expect("PHP has rules");
+    let shown: Vec<String> = spans(&php, text)
         .iter()
         .map(|span| format!("{:?} {:?}", span.kind, &text[span.range]))
         .collect();

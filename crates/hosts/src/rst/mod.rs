@@ -37,6 +37,7 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::cutting(
         generated_files: &[],
         doc_tags: DocTags::NONE,
         one_token_strings_are_values: false,
+        lex: None,
     },
     &[("``", "``"), ("|", "|")],
 )

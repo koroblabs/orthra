@@ -46,4 +46,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `"jdk.httpclient.allowRestrictedHeaders"`, `"dd'T'HH"`: a string of one token is a key, a
     // pattern or a table entry far more often than a word. A known typo in it is still reported.
     one_token_strings_are_values: true,
+    lex: None,
 });

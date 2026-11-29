@@ -22,13 +22,12 @@ mod tests;
 
 pub(crate) struct LexicalHost {
     like: &'static TreeSitterHost,
-    rules: &'static str,
 }
 
 impl LexicalHost {
-    /// The language `like` reads, read by the lexer from `rules`.
-    pub(crate) const fn new(like: &'static TreeSitterHost, rules: &'static str) -> LexicalHost {
-        LexicalHost { like, rules }
+    /// The language `like` reads, read by the lexer from the rules its grammar has.
+    pub(crate) const fn new(like: &'static TreeSitterHost) -> LexicalHost {
+        LexicalHost { like }
     }
 
     /// The tree-sitter host of the same language: everything about it but where its prose is.
@@ -38,7 +37,7 @@ impl LexicalHost {
 
     /// Its `lex.toml`.
     pub(crate) fn rules(&self) -> &'static str {
-        self.rules
+        self.like.lex().map_or("", |lex| lex.rules)
     }
 
     /// The spans of `tokens`, all of one language, read as that language's: its doc tags, its
@@ -118,9 +117,8 @@ impl Host for &'static LexicalHost {
         let from = out.len();
         let mut swept = Vec::new();
         for group in tokens.chunk_by(|a, b| a.language == b.language) {
-            let host = crate::LEXICAL
+            let host = crate::lexical_hosts()
                 .get(usize::from(group[0].language))
-                .copied()
                 .unwrap_or(*self);
             swept.clear();
             host.sweep(text, group, &mut swept);

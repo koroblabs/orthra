@@ -58,6 +58,20 @@ pub(crate) struct Grammar {
     /// Whether a string of one token is a value rather than text ([`SpanKind::Value`]). True for
     /// a data format, whose strings are names, versions and paths, and whose text has spaces.
     pub(crate) one_token_strings_are_values: bool,
+    /// The language's rules for the lexer, the second engine, when it has them: see
+    /// `lexical_host.rs`.
+    pub(crate) lex: Option<Lex>,
+}
+
+/// A language's rules for the lexer (`orthra-lex`), and a sample of the language both engines
+/// must read alike while both exist: every construct its rules read, in one file.
+#[derive(Clone, Copy)]
+pub(crate) struct Lex {
+    /// The host's `lex.toml`.
+    pub(crate) rules: &'static str,
+    /// The host's `lex_sample.*`, read by the test that holds both engines to it.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) sample: &'static str,
 }
 
 /// Where a grammar's language comes from. Grammars publish a `LANGUAGE` constant now; the ones
@@ -121,6 +135,11 @@ impl TreeSitterHost {
     pub(crate) const fn parsed_whole(mut self) -> TreeSitterHost {
         self.whole = true;
         self
+    }
+
+    /// The language's rules for the lexer, when it has them.
+    pub(crate) fn lex(&self) -> Option<Lex> {
+        self.grammar.lex
     }
 
     /// What turns this host's captures into spans: its doc tags, and whether a string of one

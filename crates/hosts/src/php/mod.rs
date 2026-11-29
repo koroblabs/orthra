@@ -2,8 +2,7 @@
 
 use crate::{
     Conventions,
-    lexical_host::LexicalHost,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -87,7 +86,8 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         ..DocTags::NONE
     },
     one_token_strings_are_values: true,
+    lex: Some(Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.php"),
+    }),
 });
-
-/// PHP read by the lexer, from `lex.toml`.
-pub(crate) static LEXICAL: LexicalHost = LexicalHost::new(&HOST, include_str!("lex.toml"));

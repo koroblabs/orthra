@@ -46,6 +46,7 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::cutting(
         // A Gradle build script is coordinates and plugin ids: `'com.squareup.okio:okio:3.0.0'`,
         // `'java-library'`. A known typo is still reported.
         one_token_strings_are_values: true,
+        lex: None,
     },
     // `${expr}` in a double-quoted GString is code, and the grammar does not parse it.
     &[("${", "}")],

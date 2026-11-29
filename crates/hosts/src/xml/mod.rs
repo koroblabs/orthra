@@ -41,4 +41,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `title="Name"`, `android:text="OK"`: an attribute of one token is more often a key or a
     // name than a sentence.
     one_token_strings_are_values: true,
+    lex: None,
 });

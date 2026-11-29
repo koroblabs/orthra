@@ -29,4 +29,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `"aws_s3_bucket"`, `"t3.micro"`, `"10.0.0.0/16"`: a string of one token is a name or a
     // value, and a description has spaces.
     one_token_strings_are_values: true,
+    lex: None,
 });

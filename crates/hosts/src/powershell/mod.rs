@@ -30,4 +30,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     doc_tags: DocTags::NONE,
     // `'Stop'`, `"*.ps1"`, `'HKLM:\Software'`: a string of one token is a value, a name or a path.
     one_token_strings_are_values: true,
+    lex: None,
 });

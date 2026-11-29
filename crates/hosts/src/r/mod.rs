@@ -69,4 +69,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     },
     // `"mpg"`, `"%Y-%m-%d"`, `"data.frame"`: a string of one token is a column, a format or a class.
     one_token_strings_are_values: true,
+    lex: None,
 });

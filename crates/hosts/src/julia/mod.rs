@@ -28,4 +28,5 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     doc_tags: DocTags::NONE,
     // `"key"`, `"%d"`, `"data.csv"`: a string of one token is a name, a format or a path.
     one_token_strings_are_values: true,
+    lex: None,
 });
