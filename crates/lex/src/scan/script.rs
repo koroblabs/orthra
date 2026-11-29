@@ -15,7 +15,7 @@ enum Jsx {
     Children,
 }
 
-impl Scanner<'_> {
+impl Scanner<'_, '_> {
     /// A regular expression at `self.at`, its `/`, read past to its flags. One that does not close
     /// on its line is no regular expression, and the `/` divides.
     pub(super) fn regex(&mut self) -> bool {

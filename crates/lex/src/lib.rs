@@ -17,6 +17,7 @@ mod tests;
 use orthra_text::TextRange;
 
 pub use rules::Rules;
+pub use scan::Lexed;
 
 /// What a range of a file is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

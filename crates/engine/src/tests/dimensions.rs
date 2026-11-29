@@ -5,9 +5,20 @@ use orthra_harness::{
 };
 use orthra_testkit::fixture::Fixture;
 
-use super::subject::Orthra;
+use super::subject::{ByLexer, Orthra};
 
 pub(super) fn check(source: &str, edits: &[(&str, &str)], expect: Expect) {
+    check_with_lexer(source, edits, expect, None);
+}
+
+/// [`check`], for a fixture the lexer reads more of than tree-sitter: a page's script, which no
+/// tree-sitter host injects JavaScript into. `lexer` is what it finds.
+pub(super) fn check_with_lexer(
+    source: &str,
+    edits: &[(&str, &str)],
+    expect: Expect,
+    lexer: Option<Expect>,
+) {
     let fixture = Fixture::parse(source);
     let mut text = fixture.subject().text.clone();
     let edits: Vec<Edit> = edits
@@ -19,7 +30,18 @@ pub(super) fn check(source: &str, edits: &[(&str, &str)], expect: Expect) {
         })
         .collect();
     let findings = check_all(&Orthra, &fixture, &edits);
-    expect.assert_eq(&Observed::render(&fixture.subject().text, &findings));
+    let rendered = Observed::render(&fixture.subject().text, &findings);
+    expect.assert_eq(&rendered);
+    // The lexer, through the same dimensions, finds the same.
+    let by_lexer = check_all(&ByLexer, &fixture, &edits);
+    let by_lexer = Observed::render(&fixture.subject().text, &by_lexer);
+    match lexer {
+        Some(lexer) => lexer.assert_eq(&by_lexer),
+        None => assert_eq!(
+            by_lexer, rendered,
+            "the lexer's findings differ from tree-sitter's"
+        ),
+    }
 }
 
 #[test]
@@ -248,7 +270,7 @@ fn go_through_every_dimension() {
 
 #[test]
 fn html_through_every_dimension() {
-    check(
+    check_with_lexer(
         r##"
         //- /src/index.html
         <!-- Seperates teh header. -->
@@ -274,6 +296,21 @@ fn html_through_every_dimension() {
                                                        ^^^^^^^ known-typo -> occurred
             > <script>var recieve = 1;</script>
         "##]],
+        // The lexer reads the page's script as JavaScript, and the name it declares.
+        Some(expect![[r##"
+            > <!-- Seperates teh header. -->
+                   ^^^^^^^^^ known-typo -> Separates
+                             ^^^ known-typo -> the
+            > <h1 id="recieve" title="Hello occured">Welcome&nbsp;Seperates</h1>
+                                            ^^^^^^^ known-typo -> occurred
+                                                                  ^^^^^^^^^ known-typo -> Separates
+            > <a href="#recieve">teh link</a>
+                                 ^^^ known-typo -> the
+            > <p>{% if recieve %}{{ recieve.occured }} occured{% endif %}</p>
+                                                       ^^^^^^^ known-typo -> occurred
+            > <script>var recieve = 1;</script>
+                          ^^^^^^^ known-typo -> receive
+        "##]]),
     );
 }
 

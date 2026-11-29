@@ -15,6 +15,7 @@ toml.workspace = true
 
 [dev-dependencies]
 expect-test.workspace = true
+lspkit-fuzz.workspace = true
 
 [lints]
 workspace = true

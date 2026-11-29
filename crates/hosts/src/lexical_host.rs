@@ -4,8 +4,8 @@
 //! file differently only where they find its prose differently. Its captures go through the same
 //! sweep as a query's (`sweep.rs`).
 //!
-//! The lexer reads a document whole on every check, keystrokes included: one pass over the bytes,
-//! with no tree to keep.
+//! The lexer reads a document whole on a cold check, one pass over the bytes, and on a keystroke
+//! again only around the edit, from the state it kept at a line before it (`orthra_lex::Lexed`).
 
 use std::fmt;
 
@@ -13,6 +13,7 @@ use orthra_lex::{Kind, Token};
 
 use crate::{
     Conventions, Host, Span, SpanKind,
+    parsed::Parsed,
     sweep::{Captured, DocTags, Found, Sweep},
     tree_sitter_host::{Lex, TreeSitterHost},
 };
@@ -139,6 +140,27 @@ impl LexicalHost {
     }
 }
 
+impl LexicalHost {
+    /// The spans of `tokens`, each language's swept as that language's.
+    fn swept(&self, text: &str, mut tokens: Vec<Token>, out: &mut Vec<Span>) {
+        // Each language's tokens are swept as that language's: a page's script by JavaScript's
+        // rules, the PHP around a page by PHP's.
+        // Each is swept on its own, its spans after its own spans only, and they are merged after.
+        tokens.sort_by_key(|token| token.language);
+        let from = out.len();
+        let mut swept = Vec::new();
+        for group in tokens.chunk_by(|a, b| a.language == b.language) {
+            let host = crate::lexical_hosts()
+                .get(usize::from(group[0].language))
+                .unwrap_or(self);
+            swept.clear();
+            host.sweep(text, group, &mut swept);
+            out.extend_from_slice(&swept);
+        }
+        out[from..].sort_by_key(|span| (span.range.start(), span.range.end()));
+    }
+}
+
 /// What a host's grammar says, from tree-sitter's host or the lexer's own.
 macro_rules! said {
     ($host:expr, $field:ident) => {
@@ -185,23 +207,29 @@ impl Host for &'static LexicalHost {
         };
         let mut tokens: Vec<Token> = Vec::new();
         languages.scan(text, index, &mut tokens);
-        // Each language's tokens are swept as that language's: a page's script by JavaScript's
-        // rules, the PHP around a page by PHP's.
-        // Each is swept on its own, its spans after its own spans only, and they are merged after.
-        tokens.sort_by_key(|token| token.language);
-        let from = out.len();
-        let mut swept = Vec::new();
-        for group in tokens.chunk_by(|a, b| a.language == b.language) {
-            let host = crate::lexical_hosts()
-                .get(usize::from(group[0].language))
-                .unwrap_or(*self);
-            swept.clear();
-            host.sweep(text, group, &mut swept);
-            out.extend_from_slice(&swept);
-        }
-        out[from..].sort_by_key(|span| (span.range.start(), span.range.end()));
+        self.swept(text, tokens, out);
     }
 
+    /// [`Host::spans`], the lexer reading again only around the edits the document was told of
+    /// since its last check: the same spans, as `incremental == from-scratch` holds them.
+    fn spans_reusing(&self, text: &str, parsed: &mut Parsed, out: &mut Vec<Span>) {
+        let languages = crate::lexical_languages();
+        let Some(index) = languages.index(self.id()) else {
+            return;
+        };
+        let id = self.id();
+        let mut lexed = parsed
+            .lexed
+            .take()
+            .filter(|(host, _)| *host == id)
+            .map(|(_, lexed)| lexed)
+            .unwrap_or_default();
+        parsed.kept = None;
+        let mut tokens: Vec<Token> = Vec::new();
+        languages.scan_kept(text, index, &mut lexed, &mut tokens);
+        parsed.lexed = Some((id, lexed));
+        self.swept(text, tokens, out);
+    }
     fn health(&self) -> Result<(), String> {
         let languages = crate::lexical_languages();
         let index = languages

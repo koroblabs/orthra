@@ -17,7 +17,7 @@ struct Attribute {
     value: Option<(usize, usize)>,
 }
 
-impl<'a> Scanner<'a> {
+impl<'r> Scanner<'r, '_> {
     pub(super) fn markup(&mut self, markup: &Markup) {
         let len = self.bytes.len();
         let entity = markup.entity.and_then(|c| u8::try_from(c).ok());
@@ -154,7 +154,7 @@ impl<'a> Scanner<'a> {
 
     /// The embed whose open is at `at`: a tag's, `<script`, only where its name ends; a
     /// directive's, `@if`, only where no word ends and a word follows.
-    fn embed_at(&self, at: usize) -> Option<&'a Embed> {
+    fn embed_at(&self, at: usize) -> Option<&'r Embed> {
         let rest = &self.text[at..];
         let rules = self.rules;
         rules.embeds.iter().find(|embed| {

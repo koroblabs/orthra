@@ -13,12 +13,44 @@ use crate::{
 
 mod brackets;
 mod follows;
+mod shift;
 mod typed;
 
+pub(crate) use shift::shifted;
+
+/// A reference compared by what it points at, not by what that holds: a scanner's state is the
+/// same as another's when it reads by the same rules, which need not be compared field by field.
+pub(crate) struct Shared<'a, T>(&'a T);
+
+impl<T> Clone for Shared<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Shared<'_, T> {}
+
+impl<T> PartialEq for Shared<'_, T> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.0, other.0)
+    }
+}
+
+impl<T> std::ops::Deref for Shared<'_, T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        self.0
+    }
+}
+
+/// What the declarer has read so far: cloned at the points an incremental scan may resume from,
+/// and compared there with the scan before an edit, which it meets again when the two are equal.
+#[derive(Clone, PartialEq)]
 pub(crate) struct Declarer<'a> {
-    rules: &'a Declare,
+    rules: Shared<'a, Declare>,
     /// What each word the rules name is to them.
-    words: &'a FxHashMap<Box<str>, Word>,
+    words: Shared<'a, FxHashMap<Box<str>, Word>>,
     /// The language the declarations are of.
     language: u16,
     /// After a keyword of `after`, waiting for the name it declares.
@@ -74,6 +106,7 @@ enum Pending {
     Bang,
 }
 
+#[derive(Clone, PartialEq)]
 struct Waiting {
     scope: usize,
     depth: u32,
@@ -83,6 +116,7 @@ struct Waiting {
 }
 
 /// A scope's brackets or a list, and where its marks have got to.
+#[derive(Clone, PartialEq)]
 struct Frame {
     mark: Mark,
     /// The depth of the names it marks.
@@ -122,7 +156,7 @@ impl Frame {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 struct Member {
     range: TextRange,
     /// A keyword: a name only as a key is written, `{ do: "up" }`.
@@ -132,6 +166,7 @@ struct Member {
     depth: u32,
 }
 
+#[derive(Clone, PartialEq)]
 struct Tentative {
     names: Vec<TextRange>,
     /// The last thing the brackets held at their depth was a name of `names`: in a language
@@ -143,6 +178,7 @@ struct Tentative {
     member: bool,
 }
 
+#[derive(Clone, PartialEq)]
 struct Closed {
     /// The depth of its `(`.
     depth: u32,
@@ -173,7 +209,7 @@ enum Then {
     Drop,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Last {
     Nothing,
     Word {
@@ -203,8 +239,8 @@ impl<'a> Declarer<'a> {
         language: u16,
     ) -> Declarer<'a> {
         Declarer {
-            rules,
-            words,
+            rules: Shared(rules),
+            words: Shared(words),
             language,
             pending: Pending::None,
             held: None,
@@ -247,7 +283,11 @@ impl<'a> Declarer<'a> {
         out: &mut Vec<Token>,
     ) {
         // One lookup a word: most words are no keyword of any rule.
-        let known = if variable { None } else { self.words.get(word) };
+        let known = if variable {
+            None
+        } else {
+            self.words.0.get(word)
+        };
         if let Some(held) = self.held.take()
             && !known.is_some_and(|known| known.not_before)
         {

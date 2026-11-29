@@ -472,7 +472,7 @@ pub(crate) struct Scope {
     pub(crate) cancel: Vec<Box<str>>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Mark {
     /// A name right before `:`, not `::`: a parameter's, a field's.
     Named,

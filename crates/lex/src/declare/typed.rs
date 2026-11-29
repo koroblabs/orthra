@@ -44,7 +44,7 @@ pub(super) enum Role {
     Name,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone, PartialEq)]
 pub(super) struct Typed {
     /// The depth at which the next word begins a type.
     start: Option<u32>,
@@ -143,6 +143,18 @@ impl Typed {
             type_parameters: rules.type_parameters,
             ..Typed::default()
         }
+    }
+
+    /// The positions it holds, each with its depth.
+    pub(super) fn ranges_mut(&mut self) -> impl Iterator<Item = &mut (TextRange, u32)> {
+        [
+            &mut self.candidate,
+            &mut self.opened,
+            &mut self.first,
+            &mut self.held,
+        ]
+        .into_iter()
+        .flatten()
     }
 
     /// Whether a newline can end what is read: a directive's line.

@@ -1,0 +1,186 @@
+//! An incremental scan finds what a fresh scan of the same text finds, after every edit of a
+//! sweep of seeded random edits, one at a time and several between two scans.
+
+use lspkit_fuzz::Edits;
+
+use crate::{Languages, Lexed, Token};
+
+/// What the edits are made of: what opens and closes a state, a string, a comment, a bracket, a
+/// template's substitution, JSX, a regular expression, and what is no state at all.
+const PALETTE: &[&str] = &[
+    "{",
+    "}",
+    "(",
+    ")",
+    "[",
+    "]",
+    "\"",
+    "'",
+    "`",
+    "${",
+    "/*",
+    "*/",
+    "//",
+    "\n",
+    " ",
+    ";",
+    ",",
+    "=>",
+    "<p>",
+    "</p>",
+    "/",
+    "x",
+    "const ",
+    "function ",
+    "class ",
+    ": ",
+    "=",
+    "<",
+    ">",
+    "?",
+];
+
+const SCRIPT: &str = r##"
+reserved = ["const", "let", "function", "class", "return", "if", "new", "this"]
+identifier = "$"
+jsx = true
+regex = { after = ["return"] }
+[[comment]]
+open = "/**"
+close = "*/"
+doc = true
+[[comment]]
+open = "/*"
+close = "*/"
+[[comment]]
+open = "//"
+[[string]]
+open = '"'
+escape = '\'
+[[string]]
+open = "'"
+escape = '\'
+[[string]]
+open = "`"
+escape = '\'
+interpolate = ["${"]
+[declare]
+after = ["function", "class", "const", "let"]
+patterns = ["const", "let"]
+skip = ["*", "#", "static", "get", "set", "async"]
+arrow = "=>"
+types = ["as", "|"]
+[[declare.scope]]
+after = "function"
+open = "("
+mark = "params"
+[[declare.scope]]
+after = "class"
+open = "{"
+mark = "members"
+[[declare.list]]
+after = "const"
+mark = "first"
+object = "keys"
+"##;
+
+const C: &str = r##"
+reserved = ["return", "if", "for", "sizeof"]
+[[comment]]
+open = "//"
+[[comment]]
+open = "/*"
+close = "*/"
+[[string]]
+open = '"'
+escape = '\'
+[declare]
+after = ["struct", "define"]
+skip = ["static", "const", "typedef"]
+[declare.typed]
+pointers = ["*", "&"]
+directive = "#"
+after = ["for"]
+keywords = ["void", "int", "char", "long"]
+"##;
+
+const PAGE: &str = r#"/** Greets the people who asked, in a few words. */
+const greeting = "Hello, world", farewell = 'Goodbye for now';
+const settings = { verbose: true, retries: 3, describe() { return "settings"; } };
+function greet(person, title = "friend", ...others) {
+  // A line comment that says why.
+  return `Dear ${title} ${person.map((item) => `one ${item}`)} done`;
+}
+class Counter {
+  total = 0;
+  #secret = "hidden text";
+  increment(amount) { return this.total + amount / 2; }
+}
+const view = (
+  <section title="A tooltip for readers">
+    Visible text {count} more words
+  </section>
+);
+const pattern = /quick brown/g, ratio = total / parts;
+"#;
+
+const SOURCE: &str = r#"#include <stdio.h> /* printf */
+#define CLAMP(value, low) ((value) < (low) ? (low) : (value))
+typedef struct { int width; char *caption; } canvas_t;
+static unsigned long total = 0, *cursor;
+int measure(const struct canvas *surface, void (*visit)(int depth)) {
+    for (int attempt = 0; attempt < 3; attempt++) { total += attempt; }
+    printf("A message that %s says\n", "somebody");
+    return sizeof total;
+}
+"#;
+
+fn sorted(mut tokens: Vec<Token>) -> Vec<Token> {
+    tokens.sort_by_key(|token| (token.range.start(), token.range.end(), token.kind as u8));
+    tokens
+}
+
+/// Seeded edits to `text`, scanned after every `every` of them, both ways.
+fn sweep(rules: &str, text: &str, seed: u64, every: usize) {
+    let languages = Languages::new([("language", rules)]);
+    let mut lexed = Lexed::default();
+    let mut text = text.to_owned();
+    let mut first = Vec::new();
+    languages.scan_kept(&text, 0, &mut lexed, &mut first);
+    let mut edits = Edits::new(seed, PALETTE).span(3);
+    let mut made = Vec::new();
+    for round in 0..300 {
+        let edit = edits.next(&text);
+        lexed.edit(edit.range, edit.insert.len());
+        edit.apply(&mut text);
+        made.push(edit.to_string());
+        if round % every != 0 {
+            continue;
+        }
+        let mut kept = Vec::new();
+        languages.scan_kept(&text, 0, &mut lexed, &mut kept);
+        let mut fresh = Vec::new();
+        languages.scan(&text, 0, &mut fresh);
+        assert_eq!(
+            sorted(kept),
+            sorted(fresh),
+            "seed {seed}, after the edits {made:?}, the text:\n{text}"
+        );
+    }
+}
+
+#[test]
+fn a_kept_scan_of_a_script_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep(SCRIPT, PAGE, seed, 1);
+        sweep(SCRIPT, PAGE, seed + 100, 3);
+    }
+}
+
+#[test]
+fn a_kept_scan_of_c_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep(C, SOURCE, seed, 1);
+        sweep(C, SOURCE, seed + 100, 3);
+    }
+}

@@ -17,7 +17,7 @@ enum Interpolated {
     Text(usize),
 }
 
-impl Scanner<'_> {
+impl Scanner<'_, '_> {
     pub(super) fn string(&mut self) -> bool {
         let rules = self.rules;
         for (opener, index, _) in &rules.openers {

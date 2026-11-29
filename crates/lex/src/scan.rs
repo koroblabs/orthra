@@ -5,9 +5,12 @@
 use memchr::memmem;
 use orthra_text::{TextRange, TextSize};
 
+mod kept;
 mod markup;
 mod script;
 mod string;
+
+pub use kept::Lexed;
 
 use crate::{
     Kind, Languages, Token,
@@ -15,12 +18,14 @@ use crate::{
     rules::{Rules, Starts},
 };
 
-pub(crate) struct Scanner<'a> {
-    text: &'a str,
-    bytes: &'a [u8],
-    rules: &'a Rules,
+/// A scan of one text: `'r` the rules it reads by, which what it keeps of a document lives as long
+/// as, and `'t` the text and the tokens it adds to.
+pub(crate) struct Scanner<'r, 't> {
+    text: &'t str,
+    bytes: &'t [u8],
+    rules: &'r Rules,
     /// Every language, for a region another's rules read; none when scanning one alone.
-    languages: Option<&'a Languages>,
+    languages: Option<&'r Languages>,
     language: u16,
     /// Where `text` starts in the document: a region is scanned as a text of its own.
     base: usize,
@@ -28,7 +33,7 @@ pub(crate) struct Scanner<'a> {
     inside: bool,
     at: usize,
     depth: u32,
-    declarer: Declarer<'a>,
+    declarer: Declarer<'r>,
     /// A test marker, waiting for its item's `{` and then for the `}` that closes it.
     test: Option<Test>,
     /// Where a string a skip rule names starts: `from "./path"`.
@@ -38,10 +43,13 @@ pub(crate) struct Scanner<'a> {
     /// What the code being read is inside, innermost last: an interpolation's string, a JSX
     /// element, each resumed when the bracket that opened the code closes.
     suspended: Vec<Suspended>,
-    out: &'a mut Vec<Token>,
+    /// For an incremental scan: the points it keeps, and the old scan it may meet again.
+    track: Option<kept::Track<'r>>,
+    out: &'t mut Vec<Token>,
 }
 
 /// Code inside something that is not code, which resumes when its bracket closes.
+#[derive(Clone, PartialEq)]
 pub(super) struct Suspended {
     /// The depth outside the code's bracket.
     depth: u32,
@@ -49,6 +57,7 @@ pub(super) struct Suspended {
     resume: Resume,
 }
 
+#[derive(Clone, PartialEq)]
 pub(super) enum Resume {
     /// The text of the string of this rule, after an interpolation: `${name}`.
     String(usize),
@@ -58,6 +67,7 @@ pub(super) enum Resume {
     Children(u32),
 }
 
+#[derive(Clone, PartialEq)]
 struct Test {
     start: usize,
     /// The depth the marker was read at.
@@ -66,14 +76,14 @@ struct Test {
     open: bool,
 }
 
-impl<'a> Scanner<'a> {
+impl<'r, 't> Scanner<'r, 't> {
     pub(crate) fn new(
-        text: &'a str,
-        rules: &'a Rules,
-        languages: Option<&'a Languages>,
+        text: &'t str,
+        rules: &'r Rules,
+        languages: Option<&'r Languages>,
         language: u16,
-        out: &'a mut Vec<Token>,
-    ) -> Scanner<'a> {
+        out: &'t mut Vec<Token>,
+    ) -> Scanner<'r, 't> {
         Scanner {
             text,
             bytes: text.as_bytes(),
@@ -89,11 +99,22 @@ impl<'a> Scanner<'a> {
             skip_at: None,
             value_ended: false,
             suspended: Vec::new(),
+            track: None,
             out,
         }
     }
 
     pub(crate) fn run(mut self) {
+        self.read();
+    }
+
+    /// [`Scanner::run`], for an incremental scan: what it kept, and where it met the old scan.
+    pub(crate) fn run_kept(mut self) -> Option<kept::Track<'r>> {
+        self.read();
+        self.track.take()
+    }
+
+    fn read(&mut self) {
         if let Some(markup) = &self.rules.markup {
             self.markup(markup);
             return;
@@ -121,10 +142,15 @@ impl<'a> Scanner<'a> {
                 while self.bytes.get(self.at).is_some_and(u8::is_ascii_whitespace) {
                     self.at += 1;
                 }
-                if self.declarer.reads_lines()
-                    && memchr::memchr(b'\n', &self.bytes[from..self.at]).is_some()
-                {
-                    self.declarer.newline(self.depth, self.out);
+                let lines = self.declarer.reads_lines() || self.track.is_some();
+                if lines && memchr::memchr(b'\n', &self.bytes[from..self.at]).is_some() {
+                    if self.declarer.reads_lines() {
+                        self.declarer.newline(self.depth, self.out);
+                    }
+                    // A line's start: a point kept, or the old scan met, whose tokens follow.
+                    if self.at < self.bytes.len() && self.point() {
+                        return;
+                    }
                 }
                 continue;
             }

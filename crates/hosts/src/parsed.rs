@@ -7,7 +7,8 @@
 //! checked with means an edit was not told: a bug, which fails every test build, and which a
 //! release build pays for with one full parse rather than a wrong span.
 //!
-//! A host that parses whole every time keeps nothing here.
+//! A lexical host keeps the lexer's scan (`orthra_lex::Lexed`), told of the same edits, which it
+//! reads again only around them. A host that parses whole every time keeps nothing here.
 
 use std::fmt;
 
@@ -22,6 +23,8 @@ mod tests;
 #[derive(Default)]
 pub struct Parsed {
     pub(crate) kept: Option<Kept>,
+    /// The lexer's last scan of the document, and the host that made it.
+    pub(crate) lexed: Option<(&'static str, orthra_lex::Lexed<'static>)>,
 }
 
 pub(crate) struct Kept {
@@ -107,6 +110,9 @@ impl KeptCaptures {
 impl Parsed {
     /// `range` of `before`, the text as it is now, is about to become `inserted`.
     pub fn edit(&mut self, before: &str, range: TextRange, inserted: &str) {
+        if let Some((_, lexed)) = &mut self.lexed {
+            lexed.edit(range, inserted.len());
+        }
         let Some(kept) = &mut self.kept else {
             return;
         };
@@ -131,6 +137,7 @@ impl Parsed {
     /// The text is about to be replaced whole: nothing of the old tree is worth keeping.
     pub fn clear(&mut self) {
         self.kept = None;
+        self.lexed = None;
     }
 
     /// What `host` kept, if its tree describes a text of `len` bytes.

@@ -126,7 +126,9 @@ const RULES: &[Rule] = &[
     // grammar to load or pin.
     Rule::new("orthra-hosts", &["orthra-lex", "orthra-text"]),
     // A leaf: text and each language's rules in, captures out. It knows no host and no grammar.
-    Rule::new("orthra-lex", &["orthra-text"]),
+    // Its scan of a document is kept between keystrokes, and held to a fresh scan under lspkit-fuzz's
+    // seeded edits, as every layer that keeps state across edits is.
+    Rule::new("orthra-lex", &["orthra-text"]).dev(&["lspkit-fuzz"]),
     // Lines, columns and encodings come from lspkit, shared with phrost; with its `lsp` feature
     // only in the server, which is the one crate that may name a protocol type.
     Rule::new("orthra-text", &["lspkit-text"]),

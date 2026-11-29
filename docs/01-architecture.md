@@ -219,6 +219,16 @@ Kotlin, JavaScript, TypeScript, TSX, C, C++, Java and C# have rules, and each is
   and on the zero corpus. On foundry-ui's 759 files (122 315 lines, the VM), a check per 2 000 lines
   went from 18.7 to 4.6 ms, a keystroke's p95 from 0.67 to 0.44 ms, the slowest language to load
   from 38.8 to 1.1 ms, and RSS after the run from 19.9 to 16.8 MB.
+- **A keystroke read again around the edit** (built 2026-11-29, `scan/kept.rs`): a document's scan
+  keeps the scanner's state at the start of a line every kilobyte or so, and after edits resumes
+  from the last point before them and reads until, past them, its state at a line is the old scan's
+  at the same place, from where the old tokens and points are taken, moved with the text. Nothing
+  after a line's start changes what was found before it, and a token the state held from before the
+  meeting point stays where it is. Every fixture of the engine's dimensions runs through the lexer
+  too, random edits included, and a sweep of seeded edits holds a kept scan to a fresh one, the two
+  meeting about two scans in five. On foundry-ui a keystroke's p95 went from 0.44 to 0.27 ms,
+  against tree-sitter's 0.67, and the slowest, in a 111 KB file, from 3.5 to 1.9 ms, against 2.47. A
+  markup language, or one with regions another reads, is read whole.
 - **Languages only the lexer reads** (built 2026-11-29): a host may be its rules alone
   (`LexicalGrammar`), with no grammar beside it, and then serves both engines. Twig and Blade are
   such hosts: a page read by HTML's rules, a template's comments, `{# #}` and `{{-- --}}`, and its

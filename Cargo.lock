@@ -1402,6 +1402,7 @@ name = "orthra-lex"
 version = "0.2.1"
 dependencies = [
  "expect-test",
+ "lspkit-fuzz",
  "memchr",
  "orthra-text",
  "rustc-hash",
