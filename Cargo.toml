@@ -8,6 +8,7 @@ members = [
   "crates/engine",
   "crates/hosts",
   "crates/install",
+  "crates/lex",
   "crates/lexicon",
   "crates/lib/harness",
   "crates/lib/testkit",
@@ -43,6 +44,7 @@ orthra-dict = { path = "crates/dict" }
 orthra-engine = { path = "crates/engine" }
 orthra-harness = { path = "crates/lib/harness" }
 orthra-hosts = { path = "crates/hosts" }
+orthra-lex = { path = "crates/lex" }
 orthra-install = { path = "crates/install" }
 orthra-lexicon = { path = "crates/lexicon" }
 orthra-ml-http = { path = "crates/ml-http" }

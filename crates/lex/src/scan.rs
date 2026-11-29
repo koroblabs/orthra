@@ -1,0 +1,647 @@
+//! The lexer: one pass over a file's bytes, finding its comments, the text of its strings, the
+//! names it declares, and what is skipped, by its language's [`Rules`]. Code between them is read
+//! a word and a mark at a time, for the brackets and the declarations.
+
+use orthra_text::{TextRange, TextSize};
+
+use crate::{
+    Kind, Token,
+    declare::Declarer,
+    rules::{Interpolation, Rules, StringRule},
+};
+
+pub(crate) struct Scanner<'a> {
+    text: &'a str,
+    bytes: &'a [u8],
+    rules: &'a Rules,
+    at: usize,
+    depth: u32,
+    declarer: Declarer<'a>,
+    /// A test marker, waiting for its item's `{` and then for the `}` that closes it.
+    test: Option<Test>,
+    out: &'a mut Vec<Token>,
+}
+
+struct Test {
+    start: usize,
+    /// The depth the marker was read at.
+    depth: u32,
+    /// Whether its item's body has opened.
+    open: bool,
+}
+
+impl<'a> Scanner<'a> {
+    pub(crate) fn new(text: &'a str, rules: &'a Rules, out: &'a mut Vec<Token>) -> Scanner<'a> {
+        Scanner {
+            text,
+            bytes: text.as_bytes(),
+            rules,
+            at: 0,
+            depth: 0,
+            declarer: Declarer::new(&rules.declare, &rules.reserved),
+            test: None,
+            out,
+        }
+    }
+
+    pub(crate) fn run(mut self) {
+        let mut outside = self.rules.outside.is_some();
+        while self.at < self.bytes.len() {
+            if outside {
+                let Some((at, len)) = self.rules.outside.as_ref().and_then(|rule| {
+                    rule.open
+                        .iter()
+                        .filter_map(|open| {
+                            self.text[self.at..].find(&**open).map(|i| (i, open.len()))
+                        })
+                        .min()
+                }) else {
+                    return;
+                };
+                self.at += at + len;
+                outside = false;
+                continue;
+            }
+            if let Some(rule) = &self.rules.outside
+                && self.text[self.at..].starts_with(&*rule.close)
+            {
+                self.at += rule.close.len();
+                outside = true;
+                continue;
+            }
+            let byte = self.bytes[self.at];
+            if byte.is_ascii_whitespace() {
+                self.at += 1;
+                continue;
+            }
+            if self.test_marker() || self.comment() || self.heredoc() || self.string() {
+                continue;
+            }
+            if self.character() {
+                continue;
+            }
+            let c = self.char_at(self.at);
+            if is_word_start(c) {
+                self.word();
+            } else if byte.is_ascii_digit() {
+                self.number();
+            } else if Some(c) == self.rules.variable
+                && self.text[self.at + 1..].starts_with(is_word_start)
+            {
+                let start = self.at + 1;
+                let end = self.word_end(start);
+                self.declarer.word(
+                    self.range(start, end),
+                    &self.text[start..end],
+                    true,
+                    self.depth,
+                    self.out,
+                );
+                self.at = end;
+            } else {
+                self.mark(c);
+            }
+        }
+        if let Some(test) = self.test.take() {
+            self.push(test.start, self.bytes.len(), Kind::Test);
+        }
+    }
+
+    fn char_at(&self, at: usize) -> char {
+        self.text[at..].chars().next().unwrap_or('\0')
+    }
+
+    fn range(&self, start: usize, end: usize) -> TextRange {
+        TextRange::new(to_size(start), to_size(end))
+    }
+
+    fn push(&mut self, start: usize, end: usize, kind: Kind) {
+        if end > start {
+            self.out.push(Token {
+                range: self.range(start, end),
+                kind,
+            });
+        }
+    }
+
+    /// Whether the character before `at` is a word's: a string's prefix or a raw string's `r`
+    /// only opens one at the start of a word.
+    fn after_word(&self, at: usize) -> bool {
+        self.text[..at].chars().next_back().is_some_and(is_word)
+    }
+
+    fn word_end(&self, from: usize) -> usize {
+        self.text[from..]
+            .char_indices()
+            .find(|(_, c)| !is_word(*c))
+            .map_or(self.bytes.len(), |(i, _)| from + i)
+    }
+
+    fn test_marker(&mut self) -> bool {
+        let Some(marker) = self
+            .rules
+            .tests
+            .iter()
+            .find(|marker| self.text[self.at..].starts_with(&***marker))
+        else {
+            return false;
+        };
+        if self.test.is_none() {
+            self.test = Some(Test {
+                start: self.at,
+                depth: self.depth,
+                open: false,
+            });
+        }
+        self.at += marker.len();
+        true
+    }
+
+    fn comment(&mut self) -> bool {
+        let rest = &self.text[self.at..];
+        let Some(rule) = self.rules.comments.iter().find(|rule| {
+            rest.starts_with(&*rule.open) && !rule.not.iter().any(|not| rest.starts_with(&**not))
+        }) else {
+            return false;
+        };
+        let start = self.at;
+        let body = start + rule.open.len();
+        let end = match &rule.close {
+            None => {
+                let line = self.text[body..]
+                    .find('\n')
+                    .map_or(self.bytes.len(), |i| body + i);
+                rule.ends
+                    .iter()
+                    .filter_map(|end| self.text[body..line].find(&**end).map(|i| body + i))
+                    .min()
+                    .unwrap_or(line)
+            }
+            Some(close) => {
+                let mut depth = 1usize;
+                let mut at = body;
+                loop {
+                    let rest = &self.text[at..];
+                    let next_close = rest.find(&**close);
+                    let next_open = if rule.nested {
+                        rest.find(&*rule.open)
+                    } else {
+                        None
+                    };
+                    match (next_open, next_close) {
+                        (Some(open), Some(shut)) if open < shut => {
+                            depth += 1;
+                            at += open + rule.open.len();
+                        }
+                        (_, Some(shut)) => {
+                            depth -= 1;
+                            at += shut + close.len();
+                            if depth == 0 {
+                                break at;
+                            }
+                        }
+                        (_, None) => break self.bytes.len(),
+                    }
+                }
+            }
+        };
+        let kind = if rule.doc { Kind::Doc } else { Kind::Comment };
+        self.push(start, end, kind);
+        self.at = end;
+        true
+    }
+
+    fn string(&mut self) -> bool {
+        let rules = self.rules;
+        for rule in &rules.strings {
+            let prefixes = std::iter::once("").chain(rule.prefixes.iter().map(|p| &**p));
+            for prefix in prefixes {
+                let rest = &self.text[self.at..];
+                if !rest.starts_with(prefix) || !rest[prefix.len()..].starts_with(&*rule.open) {
+                    continue;
+                }
+                let worded = format!("{prefix}{}", rule.open).starts_with(is_word);
+                if worded && self.after_word(self.at) {
+                    continue;
+                }
+                let mut content = self.at + prefix.len() + rule.open.len();
+                let close = match rule.raw {
+                    Some((repeat, quote)) => {
+                        let hashes = self.text[content..]
+                            .chars()
+                            .take_while(|c| *c == repeat)
+                            .count();
+                        let after = content + hashes * repeat.len_utf8();
+                        if !self.text[after..].starts_with(quote) {
+                            continue;
+                        }
+                        content = after + quote.len_utf8();
+                        let mut close = quote.to_string();
+                        close.extend(std::iter::repeat_n(repeat, hashes));
+                        Close::Raw(close)
+                    }
+                    None => Close::Text(rule.close.clone()),
+                };
+                let start = self.at;
+                self.at = self.content(rule, content, close);
+                if rule.skip {
+                    self.out.retain(|token| {
+                        !(token.kind == Kind::String && token.range.start() >= to_size(start))
+                    });
+                    self.push(start, self.at, Kind::Skip);
+                }
+                return true;
+            }
+        }
+        false
+    }
+
+    /// The text of a string from `from` to its `close`, cut around escapes and interpolations;
+    /// where it ends, after the close.
+    fn content(&mut self, rule: &StringRule, from: usize, close: Close) -> usize {
+        let raw = matches!(close, Close::Raw(_));
+        let mut piece = from;
+        let mut at = from;
+        while at < self.bytes.len() {
+            let rest = &self.text[at..];
+            let closing = match &close {
+                Close::Raw(text) => text.as_str(),
+                Close::Text(text) => &**text,
+            };
+            if rest.starts_with(closing) {
+                self.push(piece, at, Kind::String);
+                return at + closing.len();
+            }
+            let c = self.char_at(at);
+            if !raw && Some(c) == rule.escape {
+                self.push(piece, at, Kind::String);
+                at = self.escape_end(at);
+                piece = at;
+                continue;
+            }
+            if !raw && let Some(end) = self.interpolation(at, &rule.interpolate) {
+                self.push(piece, at, Kind::String);
+                at = end;
+                piece = at;
+                continue;
+            }
+            at += c.len_utf8();
+        }
+        self.push(piece, self.bytes.len(), Kind::String);
+        self.bytes.len()
+    }
+
+    /// Where the escape at `at` ends: the escape character and the one after it, and the braces
+    /// of `\u{1F600}`.
+    fn escape_end(&self, at: usize) -> usize {
+        let mut end = at + self.char_at(at).len_utf8();
+        if end >= self.bytes.len() {
+            return end;
+        }
+        let next = self.char_at(end);
+        end += next.len_utf8();
+        if matches!(next, 'u' | 'x')
+            && self.text[end..].starts_with('{')
+            && let Some(close) = self.text[end..].find('}').filter(|i| *i < 12)
+        {
+            end += close + 1;
+        }
+        end
+    }
+
+    /// Where an interpolation at `at` ends, if one starts there.
+    fn interpolation(&self, at: usize, interpolations: &[Interpolation]) -> Option<usize> {
+        let rest = &self.text[at..];
+        for interpolation in interpolations {
+            match interpolation {
+                Interpolation::Variable(sign) => {
+                    let mut chars = rest.chars();
+                    if chars.next() != Some(*sign) || !chars.next().is_some_and(is_word_start) {
+                        continue;
+                    }
+                    let mut end = self.word_end(at + sign.len_utf8());
+                    // `$user->name` and `$rows[0]`, as PHP reads a simple interpolation.
+                    if self.text[end..].starts_with("->")
+                        && self.text[end + 2..].starts_with(is_word_start)
+                    {
+                        end = self.word_end(end + 2);
+                    } else if self.text[end..].starts_with('[')
+                        && let Some(close) = self.text[end..].find(']')
+                    {
+                        end += close + 1;
+                    }
+                    return Some(end);
+                }
+                Interpolation::Block(open) => {
+                    if !rest.starts_with(&**open) {
+                        continue;
+                    }
+                    return Some(self.balanced(at + open.len(), '{', '}'));
+                }
+            }
+        }
+        None
+    }
+
+    /// Where the bracket open just before `from` closes, past what strings hold.
+    fn balanced(&self, from: usize, open: char, close: char) -> usize {
+        let mut depth = 1usize;
+        let mut at = from;
+        while at < self.bytes.len() {
+            let c = self.char_at(at);
+            if c == open {
+                depth += 1;
+            } else if c == close {
+                depth -= 1;
+                if depth == 0 {
+                    return at + c.len_utf8();
+                }
+            } else if let Some(rule) = self
+                .rules
+                .strings
+                .iter()
+                .find(|rule| rule.raw.is_none() && self.text[at..].starts_with(&*rule.open))
+            {
+                at += rule.open.len();
+                while at < self.bytes.len() && !self.text[at..].starts_with(&*rule.close) {
+                    let inner = self.char_at(at);
+                    at = if Some(inner) == rule.escape {
+                        self.escape_end(at)
+                    } else {
+                        at + inner.len_utf8()
+                    };
+                }
+                at += rule.close.len();
+                continue;
+            }
+            at += c.len_utf8();
+        }
+        self.bytes.len()
+    }
+
+    fn heredoc(&mut self) -> bool {
+        let rules = self.rules;
+        let Some(rule) = rules
+            .heredocs
+            .iter()
+            .find(|rule| self.text[self.at..].starts_with(&*rule.open))
+        else {
+            return false;
+        };
+        let mut at = self.at + rule.open.len();
+        at += self.text[at..]
+            .chars()
+            .take_while(|c| *c == ' ' || *c == '\t')
+            .count();
+        let quote = self.text[at..]
+            .chars()
+            .next()
+            .filter(|c| *c == '"' || *c == '\'');
+        if let Some(quote) = quote {
+            at += quote.len_utf8();
+        }
+        let name_end = self.word_end(at);
+        if name_end == at {
+            return false;
+        }
+        let name = &self.text[at..name_end];
+        let mut head_end = name_end;
+        if let Some(quote) = quote {
+            if !self.text[head_end..].starts_with(quote) {
+                return false;
+            }
+            head_end += quote.len_utf8();
+        }
+        let Some(newline) = self.text[head_end..].find('\n') else {
+            return false;
+        };
+        let body = head_end + newline + 1;
+        // The terminator: the name alone at the start of a line, after its indentation.
+        let mut line = body;
+        let (body_end, end) = loop {
+            if line >= self.bytes.len() {
+                break (self.bytes.len(), self.bytes.len());
+            }
+            let indent = self.text[line..]
+                .chars()
+                .take_while(|c| *c == ' ' || *c == '\t')
+                .count();
+            let after = line + indent;
+            if self.text[after..].starts_with(name)
+                && !self.text[after + name.len()..].starts_with(is_word)
+            {
+                break (line, after + name.len());
+            }
+            match self.text[line..].find('\n') {
+                Some(i) => line += i + 1,
+                None => line = self.bytes.len(),
+            }
+        };
+        if quote.is_some() && quote == rule.raw {
+            self.push(body, body_end, Kind::String);
+        } else {
+            let string = StringRule {
+                open: rule.open.clone(),
+                close: "\u{0}".into(),
+                raw: None,
+                escape: rule.escape,
+                prefixes: Vec::new(),
+                interpolate: rule.interpolate.clone(),
+                skip: false,
+            };
+            self.content_until(&string, body, body_end);
+        }
+        self.at = end;
+        true
+    }
+
+    /// The text of a heredoc from `from` to `to`, cut around escapes and interpolations.
+    fn content_until(&mut self, rule: &StringRule, from: usize, to: usize) {
+        let mut piece = from;
+        let mut at = from;
+        while at < to {
+            let c = self.char_at(at);
+            if Some(c) == rule.escape {
+                self.push(piece, at, Kind::String);
+                at = self.escape_end(at).min(to);
+                piece = at;
+                continue;
+            }
+            if let Some(end) = self.interpolation(at, &rule.interpolate) {
+                self.push(piece, at, Kind::String);
+                at = end.min(to);
+                piece = at;
+                continue;
+            }
+            at += c.len_utf8();
+        }
+        self.push(piece, to, Kind::String);
+    }
+
+    /// A character literal, `'a'` or `'\n'`, read past; `'a` alone is a lifetime or a label, and
+    /// not one.
+    fn character(&mut self) -> bool {
+        let c = self.char_at(self.at);
+        let Some(rule) = self.rules.chars.iter().find(|rule| rule.quote == c) else {
+            return false;
+        };
+        let mut at = self.at + c.len_utf8();
+        if at >= self.bytes.len() {
+            return false;
+        }
+        let inner = self.char_at(at);
+        if Some(inner) == rule.escape {
+            at = self.escape_end(at);
+        } else if inner == rule.quote || inner == '\n' {
+            return false;
+        } else {
+            at += inner.len_utf8();
+        }
+        if !self.text[at..].starts_with(rule.quote) {
+            return false;
+        }
+        self.at = at + rule.quote.len_utf8();
+        true
+    }
+
+    fn word(&mut self) {
+        let start = self.at;
+        let end = self.word_end(start);
+        self.at = end;
+        // A lifetime or a label, `'static`, is no keyword.
+        if self.text[..start].ends_with('\'') && !self.rules.chars.is_empty() {
+            return;
+        }
+        let word = &self.text[start..end];
+        let rules = self.rules;
+        if let Some(rule) = rules.skips.iter().find(|rule| &*rule.word == word) {
+            let mut at = end;
+            at += self.text[at..]
+                .chars()
+                .take_while(|c| c.is_whitespace() || *c == '!')
+                .map(char::len_utf8)
+                .sum::<usize>();
+            if let Some(open) = rule.args
+                && self.text[at..].starts_with(open)
+            {
+                let close = match open {
+                    '(' => ')',
+                    '[' => ']',
+                    _ => '}',
+                };
+                let skipped = self.balanced(at + open.len_utf8(), open, close);
+                self.push(at, skipped, Kind::Skip);
+                self.at = skipped;
+                return;
+            }
+            if let Some(until) = rule.until {
+                let stop = self.rules.outside.as_ref().map(|rule| &*rule.close);
+                let rest = &self.text[end..];
+                let to = rest
+                    .find(until)
+                    .into_iter()
+                    .chain(stop.and_then(|stop| rest.find(stop)))
+                    .min()
+                    .map_or(self.bytes.len(), |i| end + i);
+                self.push(end, to, Kind::Skip);
+                self.at = to;
+                return;
+            }
+        }
+        self.declarer
+            .word(self.range(start, end), word, false, self.depth, self.out);
+    }
+
+    fn number(&mut self) {
+        let mut at = self.at;
+        while at < self.bytes.len() {
+            let c = self.char_at(at);
+            let decimal = c == '.' && self.text[at + 1..].starts_with(|c: char| c.is_ascii_digit());
+            if !(is_word(c) || decimal) {
+                break;
+            }
+            at += c.len_utf8();
+        }
+        self.at = at;
+    }
+
+    fn mark(&mut self, c: char) {
+        let start = self.at;
+        match c {
+            '(' | '[' | '{' => {
+                self.declarer.open(c, self.depth);
+                if c == '{'
+                    && let Some(test) = &mut self.test
+                    && !test.open
+                    && test.depth == self.depth
+                {
+                    test.open = true;
+                }
+                self.depth += 1;
+                self.at += 1;
+            }
+            ')' | ']' | '}' => {
+                self.depth = self.depth.saturating_sub(1);
+                self.declarer.close(self.depth);
+                self.at += 1;
+                if c == '}'
+                    && self
+                        .test
+                        .as_ref()
+                        .is_some_and(|test| test.open && test.depth == self.depth)
+                    && let Some(test) = self.test.take()
+                {
+                    self.push(test.start, self.at, Kind::Test);
+                }
+            }
+            ',' | ';' | '#' | '\\' => {
+                if c == ';'
+                    && self
+                        .test
+                        .as_ref()
+                        .is_some_and(|test| !test.open && test.depth == self.depth)
+                    && let Some(test) = self.test.take()
+                {
+                    self.push(test.start, self.at + 1, Kind::Test);
+                }
+                self.at += 1;
+                self.declarer
+                    .mark(&self.text[start..self.at], self.depth, self.out);
+            }
+            _ if OPERATORS.contains(c) => {
+                let end = self.text[start..]
+                    .char_indices()
+                    .find(|(_, c)| !OPERATORS.contains(*c))
+                    .map_or(self.bytes.len(), |(i, _)| start + i);
+                self.at = end;
+                self.declarer
+                    .mark(&self.text[start..end], self.depth, self.out);
+            }
+            _ => {
+                self.at += c.len_utf8();
+                self.declarer
+                    .mark(&self.text[start..self.at], self.depth, self.out);
+            }
+        }
+    }
+}
+
+enum Close {
+    Text(Box<str>),
+    Raw(String),
+}
+
+/// What runs together into one mark: `::`, `->`, `=>`, `==`.
+const OPERATORS: &str = "=<>!:&|+-*/%^~?.@";
+
+pub(crate) fn is_word_start(c: char) -> bool {
+    c == '_' || c.is_alphabetic()
+}
+
+pub(crate) fn is_word(c: char) -> bool {
+    c == '_' || c.is_alphanumeric()
+}
+
+fn to_size(at: usize) -> TextSize {
+    TextSize::try_from(at).unwrap_or(TextSize::new(u32::MAX))
+}

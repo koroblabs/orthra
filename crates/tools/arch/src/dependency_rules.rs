@@ -122,7 +122,11 @@ const RULES: &[Rule] = &[
     Rule::new("orthra-install", &["orthra-packs", "orthra-context"]),
     Rule::new("orthra-dict", &["orthra-text"]),
     Rule::new("orthra-segment", &["orthra-text"]),
-    Rule::new("orthra-hosts", &["orthra-text"]),
+    // The lexer is the second engine hosts are read with, beside tree-sitter: rules as data, and no
+    // grammar to load or pin.
+    Rule::new("orthra-hosts", &["orthra-lex", "orthra-text"]),
+    // A leaf: text and each language's rules in, captures out. It knows no host and no grammar.
+    Rule::new("orthra-lex", &["orthra-text"]),
     // Lines, columns and encodings come from lspkit, shared with phrost; with its `lsp` feature
     // only in the server, which is the one crate that may name a protocol type.
     Rule::new("orthra-text", &["lspkit-text"]),

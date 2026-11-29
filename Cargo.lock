@@ -1397,6 +1397,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "orthra-lex"
+version = "0.2.1"
+dependencies = [
+ "expect-test",
+ "orthra-text",
+ "toml",
+]
+
+[[package]]
 name = "orthra-lexicon"
 version = "0.2.1"
 dependencies = [
