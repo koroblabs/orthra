@@ -1,0 +1,95 @@
+# Where prose is in Dart, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Comments, documentation, the text of strings, and the names a file declares. A name
+# written after a type, `String name` or `List<int> numbers`, has no keyword before it, and is only
+# found here after `var` or a built-in type with nothing between.
+
+reserved = [
+  "abstract", "as", "assert", "async", "await", "base", "break", "case", "catch", "class", "const",
+  "continue", "default", "do", "else", "enum", "export", "extends", "extension", "external",
+  "factory", "false", "final", "finally", "for", "if", "implements", "import", "in", "interface",
+  "is", "late", "library", "mixin", "new", "null", "on", "part", "required", "return", "sealed",
+  "static", "super", "switch", "this", "throw", "true", "try", "typedef", "var", "while", "with",
+  "yield",
+]
+
+# `///` and `/** */` are documentation. Block comments nest.
+[[comment]]
+open = "///"
+doc = true
+[[comment]]
+open = "//"
+[[comment]]
+open = "/**"
+close = "*/"
+nested = true
+doc = true
+not = ["/**/"]
+[[comment]]
+open = "/*"
+close = "*/"
+nested = true
+
+# The text of a string, in pieces between its escapes and its `$name` and `${...}`. A raw string is
+# mostly a pattern or a path, and is read past: the grammar holds it to known typos only.
+[[string]]
+open = "r'''"
+close = "'''"
+skip = true
+[[string]]
+open = 'r"""'
+close = '"""'
+skip = true
+[[string]]
+open = "r'"
+close = "'"
+skip = true
+[[string]]
+open = 'r"'
+close = '"'
+skip = true
+[[string]]
+open = "'''"
+escape = '\'
+interpolate = ["$", "${"]
+[[string]]
+open = '"""'
+escape = '\'
+interpolate = ["$", "${"]
+[[string]]
+open = "'"
+escape = '\'
+interpolate = ["$", "${"]
+[[string]]
+open = '"'
+escape = '\'
+interpolate = ["$", "${"]
+
+# Names being declared, never a use. `var` and a built-in type before a name are read past; a name
+# after any other type is not found.
+[declare]
+after = [
+  "class", "mixin", "extension", "enum", "typedef", "get", "set", "var", "void", "int", "double",
+  "bool", "num", "dynamic",
+]
+skip = [
+  "var", "void", "int", "double", "bool", "num", "dynamic", "class", "get", "set", "Function",
+]
+# An enum's entries.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "first"
+
+# What a file imports, exports or is a part of names other people's modules.
+[[skip]]
+word = "import"
+until = ";"
+[[skip]]
+word = "export"
+until = ";"
+[[skip]]
+word = "part"
+until = ";"
+[[skip]]
+word = "library"
+until = ";"

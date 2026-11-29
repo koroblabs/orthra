@@ -1,0 +1,61 @@
+# Where prose is in Java, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Comments, Javadoc, the text of strings and text blocks, and the names a file declares.
+# A name written after a type, `String name` or `List<User> users`, has no keyword before it, and
+# is only found here after a primitive type with nothing between.
+
+reserved = [
+  "abstract", "assert", "break", "case", "catch", "class", "continue", "default", "do", "else",
+  "enum", "extends", "final", "finally", "for", "if", "implements", "import", "instanceof",
+  "interface", "native", "new", "package", "private", "protected", "public", "return", "static",
+  "strictfp", "super", "switch", "synchronized", "this", "throw", "throws", "transient", "try",
+  "volatile", "while", "true", "false", "null",
+]
+
+# A Javadoc block opens with `/**`; `/**/` is an empty comment. `///` is a plain line comment.
+[[comment]]
+open = "//"
+[[comment]]
+open = "/**"
+close = "*/"
+doc = true
+not = ["/**/"]
+[[comment]]
+open = "/*"
+close = "*/"
+
+# The text of a string and of a text block, in pieces between escapes.
+[[string]]
+open = '"""'
+escape = '\'
+[[string]]
+open = '"'
+escape = '\'
+
+# `'a'` and `'\n'` are characters.
+[[char]]
+quote = "'"
+escape = '\'
+
+# Names being declared, never a use. A primitive type before a name is read past: `final int count`.
+[declare]
+after = [
+  "class", "interface", "enum", "record", "int", "long", "short", "byte", "char", "float", "double",
+  "boolean", "var", "void",
+]
+skip = [
+  "int", "long", "short", "byte", "char", "float", "double", "boolean", "var", "void", "final", "static",
+  "abstract",
+]
+# An enum's constants.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "first"
+
+# A package or an import is a dotted path, not prose.
+[[skip]]
+word = "package"
+until = ";"
+[[skip]]
+word = "import"
+until = ";"

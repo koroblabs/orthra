@@ -1,0 +1,75 @@
+# Where prose is in Objective-C, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules: C's, and what Objective-C adds. A name written after a type, `NSString *name`
+# or `int count`, has no keyword before it, and is only found here after a C type keyword with
+# nothing between. A selector's parts and a method's parameters are not read.
+
+reserved = [
+  "break", "case", "continue", "default", "do", "else", "for", "goto", "if", "return", "sizeof",
+  "switch", "typedef", "while",
+]
+
+# A Doxygen or HeaderDoc comment opens with `/**`, `/*!`, `///` or `//!`.
+[[comment]]
+open = "///"
+doc = true
+not = ["////"]
+[[comment]]
+open = "//!"
+doc = true
+[[comment]]
+open = "//"
+[[comment]]
+open = "/**"
+close = "*/"
+doc = true
+not = ["/**/", "/***"]
+[[comment]]
+open = "/*!"
+close = "*/"
+doc = true
+[[comment]]
+open = "/*"
+close = "*/"
+
+# The text of a string, `"..."` or `@"..."`, in pieces between its escapes.
+[[string]]
+open = '@"'
+close = '"'
+escape = '\'
+[[string]]
+open = '"'
+escape = '\'
+prefixes = ["L", "u", "U", "u8"]
+
+[[char]]
+quote = "'"
+escape = '\'
+
+# Names being declared, never a use. A class is named where `@interface` declares it, not where it
+# reopens as a category, `@interface Greeter (Extras)`: a name that a bracket follows is dropped.
+[declare]
+after = [
+  "interface", "protocol", "struct", "union", "enum", "define", "int", "char", "short", "long",
+  "float", "double", "void", "bool", "BOOL", "_Bool", "signed", "unsigned",
+]
+skip = [
+  "int", "char", "short", "long", "float", "double", "void", "bool", "BOOL", "_Bool", "signed",
+  "unsigned", "const", "volatile", "static", "register", "inline", "extern",
+]
+patterns = ["interface"]
+# An enum's constants.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "first"
+
+# An include or import path is no prose.
+[[skip]]
+word = "include"
+until = "\n"
+[[skip]]
+word = "import"
+until = "\n"
+[[skip]]
+word = "pragma"
+until = "\n"

@@ -1,0 +1,80 @@
+# Where prose is in C#, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Comments, XML docs, the text of strings, and the names a file declares. A name written
+# after a type, `User user` or `List<int> numbers`, has no keyword before it, and is only found
+# here after a built-in type with nothing between.
+
+reserved = [
+  "abstract", "as", "base", "break", "case", "catch", "checked", "class", "const", "continue",
+  "default", "delegate", "do", "else", "enum", "event", "explicit", "extern", "false", "finally",
+  "fixed", "for", "foreach", "goto", "if", "implicit", "in", "interface", "internal", "is", "lock",
+  "namespace", "new", "null", "operator", "out", "override", "params", "private", "protected",
+  "public", "readonly", "ref", "return", "sealed", "sizeof", "stackalloc", "static", "struct",
+  "switch", "this", "throw", "true", "try", "typeof", "unchecked", "unsafe", "virtual", "volatile",
+  "while",
+]
+
+# An XML doc is `///` or `/** */`; `/**/` is an empty comment. The grammar reads each `///` line as
+# a comment of its own, and `////` is one too.
+[[comment]]
+open = "///"
+doc = true
+[[comment]]
+open = "//"
+[[comment]]
+open = "/**"
+close = "*/"
+doc = true
+not = ["/**/"]
+[[comment]]
+open = "/*"
+close = "*/"
+
+# The text of a string, in pieces between its escapes. A raw string has no escapes. An interpolated
+# string is read whole, `{name}` and all: an interpolation's `{` cannot be written as a rule. A
+# verbatim string, `@"..."`, is read between its quotes, and its doubled quote closes it and opens
+# another.
+[[string]]
+open = '$@"'
+close = '"'
+[[string]]
+open = '@$"'
+close = '"'
+[[string]]
+open = '$"'
+close = '"'
+escape = '\'
+[[string]]
+open = '@"'
+close = '"'
+[[string]]
+open = '"""'
+[[string]]
+open = '"'
+escape = '\'
+
+# `'a'` and `'\n'` are characters.
+[[char]]
+quote = "'"
+escape = '\'
+
+# Names being declared, never a use. A built-in type before a name is read past: `readonly int count`.
+[declare]
+after = [
+  "class", "struct", "interface", "enum", "record", "delegate", "int", "long", "short", "byte",
+  "sbyte", "uint", "ulong", "ushort", "char", "float", "double", "decimal", "bool", "string",
+  "object", "var", "void",
+]
+skip = [
+  "int", "long", "short", "byte", "sbyte", "uint", "ulong", "ushort", "char", "float", "double",
+  "decimal", "bool", "string", "object", "var", "void", "class", "struct",
+]
+# An enum's members.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "first"
+
+# A `using` names a namespace or a type, and ends at its `;`.
+[[skip]]
+word = "using"
+until = ";"

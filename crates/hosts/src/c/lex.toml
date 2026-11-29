@@ -1,0 +1,88 @@
+# Where prose is in C, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Comments, Doxygen, the text of strings, and the names a file declares. A name written
+# after a type, `size_t length` or `char *name`, has no keyword before it, and is only found here
+# after a type keyword with nothing between.
+
+# Words never declared as the name after a keyword.
+reserved = [
+  "break", "case", "continue", "default", "do", "else", "for", "goto", "if", "return", "sizeof",
+  "switch", "typedef", "while",
+]
+
+# A Doxygen comment opens with `/**`, `/*!`, `///` or `//!`; `/**/` and `////` are not, and nor is
+# `/***`.
+[[comment]]
+open = "///"
+doc = true
+not = ["////"]
+[[comment]]
+open = "//!"
+doc = true
+[[comment]]
+open = "//"
+[[comment]]
+open = "/**"
+close = "*/"
+doc = true
+not = ["/**/", "/***"]
+[[comment]]
+open = "/*!"
+close = "*/"
+doc = true
+[[comment]]
+open = "/*"
+close = "*/"
+
+# The text of a string, in pieces between its escapes: "%s: %d\n" is `%s: %d`. `L"..."`, `u8"..."`
+# and the like read as written.
+[[string]]
+open = '"'
+escape = '\'
+prefixes = ["L", "u", "U", "u8"]
+
+# `'a'` and `'\n'` are characters.
+[[char]]
+quote = "'"
+escape = '\'
+
+# Names being declared, never a use. What a type keyword leaves before the name is read past:
+# `unsigned long count`, `const char`.
+[declare]
+after = [
+  "struct", "union", "enum", "define", "int", "char", "short", "long", "float", "double", "void",
+  "bool", "_Bool", "signed", "unsigned",
+]
+skip = [
+  "int", "char", "short", "long", "float", "double", "void", "bool", "_Bool", "signed", "unsigned",
+  "const", "volatile", "restrict", "static", "register", "inline", "extern",
+]
+# An enum's constants.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "first"
+
+# An include path is no prose, and nor is what an `asm` holds.
+[[skip]]
+word = "include"
+until = "\n"
+[[skip]]
+word = "asm"
+args = "("
+[[skip]]
+word = "__asm__"
+args = "("
+[[skip]]
+word = "__asm"
+args = "("
+# A `#pragma` holds options and messages, which the grammar reads as raw text.
+[[skip]]
+word = "pragma"
+until = "\n"
+# `asm volatile (` and `__asm__ __volatile__ (`: the `(` follows `volatile`, not `asm`.
+[[skip]]
+word = "volatile"
+args = "("
+[[skip]]
+word = "__volatile__"
+args = "("
