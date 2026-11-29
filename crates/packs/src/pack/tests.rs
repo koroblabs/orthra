@@ -18,7 +18,8 @@ fn corrections_come_from_the_dictionary_and_the_vocabulary_nearest_first() {
     .map(|word| {
         let mut out = Vec::new();
         en.suggest(word, 5, &mut out);
-        format!("{word} -> {}", out.join(", "))
+        let words: Vec<String> = out.into_iter().map(|candidate| candidate.word).collect();
+        format!("{word} -> {}", words.join(", "))
     })
     .collect();
     expect_test::expect![[r#"
@@ -45,7 +46,8 @@ fn a_plain_word_from_the_vocabulary_waits_for_nothing_nearer_and_a_name_is_offer
     .map(|word| {
         let mut out = Vec::new();
         en.suggest(word, 5, &mut out);
-        format!("{word} -> {}", out.join(", "))
+        let words: Vec<String> = out.into_iter().map(|candidate| candidate.word).collect();
+        format!("{word} -> {}", words.join(", "))
     })
     .collect();
     expect_test::expect![[r#"

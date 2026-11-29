@@ -452,17 +452,24 @@ known typo.
 
 ## 8. Suggestions
 
-Suggestions are computed for **one word**, on request, and cached per `(WordId, epoch)`.
+Suggestions are computed for **one word**, on request, and not kept.
 
-**Candidates come from three sources, merged:**
+**Candidates come from three sources, merged** (`orthra-suggest`):
 
-1. the exact fix from `typos.tsv`, when there is one;
-2. the dictionary's own `suggest`;
-3. project-lexicon words within edit distance 2.
+1. the exact fix from `typos.tsv`, when there is one: a known typo's fixes are its finding's own;
+2. every enabled pack for the word's script, each with its dictionary's and its vocabulary's
+   corrections: with both spellings of English on, `favourit` gets en-GB's `favourite`;
+3. the project's words, what it declares and what its words files list, within an edit of a word of
+   four letters or fewer, or two of a longer one: `Kubeflowmsh` gets the `Kubeflowmesh` a file
+   declares. A known typo the project declares, a test's `fix_recieve`, is never offered.
 
-**Ranking** combines a weighted edit distance (keyboard adjacency is cheap, a transposition costs
-1), word frequency, project frequency and, if enabled, the context score (`04-context.md`). The
-context score can reorder candidates; it can never add one.
+**Ranking:** the nearest first, by optimal string alignment (a swap of neighbors is one edit); among
+those as near, the project's words first, then each pack's in its own order, how often a word is
+written before its spelling. A word one edit away is offered without those two away. If enabled, the
+context score (`04-context.md`) can reorder candidates; it can never add one. Keyboard adjacency and
+how often the project writes a word are not used. On phrost and helix the project's words cost a
+suggestion about 0.1 ms; asking en-GB as well as en-US doubles one, to about 1.8 ms on the VM
+(2026-11-29).
 
 **Casing and position are restored.** `Recieve` → `Receive`, `RECIEVE` → `RECEIVE`, and the part of
 an identifier is replaced in place: `recieveMessage` → `receiveMessage`.

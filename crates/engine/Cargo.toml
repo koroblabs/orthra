@@ -14,6 +14,7 @@ orthra-hosts.workspace = true
 orthra-lexicon.workspace = true
 orthra-packs.workspace = true
 orthra-segment.workspace = true
+orthra-suggest.workspace = true
 orthra-text.workspace = true
 rustc-hash.workspace = true
 

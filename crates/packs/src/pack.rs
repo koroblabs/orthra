@@ -534,13 +534,13 @@ impl Pack {
         self.typos.get(&self.normalized(word))
     }
 
-    /// Corrections for `word`, best first, at most `limit`, written with the apostrophe `word` was
-    /// written with.
+    /// Corrections for `word`, best first, at most `limit`, each with its distance from it, written
+    /// with the apostrophe `word` was written with.
     ///
     /// With the pack's frequencies, the nearest come first and, among those as near, the most
     /// written, a correction split in two last. The dictionary's own order put the right fix
     /// first 41.7 % of the time on UA-GEC; by frequency alone, 47.1 % (2026-11-06).
-    pub fn suggest(&self, word: &str, limit: usize, out: &mut Vec<String>) {
+    pub fn suggest(&self, word: &str, limit: usize, out: &mut Vec<Candidate>) {
         let normalized = self.normalized(word);
         let mut candidates: Vec<Candidate> = Vec::new();
         self.dictionaries
@@ -584,18 +584,18 @@ impl Pack {
         // `Schedulor` gets `Scheduler`, not `Schedules` and three more beside it. On the typo
         // sample it cost one typo's right fix in the first five, of 1 618 (2026-11-09).
         let nearest = ranked.first().map(|(_, candidate)| candidate.edits);
-        let mut corrections: Vec<String> = ranked
+        let mut corrections: Vec<Candidate> = ranked
             .into_iter()
             .filter(|(_, candidate)| nearest != Some(1) || candidate.edits == 1)
             .take(limit)
-            .map(|(_, candidate)| candidate.word)
+            .map(|(_, candidate)| candidate)
             .collect();
         // `мʼята` gets `обʼєкт`, not `об'єкт`: each normalized character the word was written with
         // is put back.
         for (from, to) in &self.normalize {
             if word.contains(*from) {
                 for correction in &mut corrections {
-                    *correction = correction.replace(*to, &from.to_string());
+                    correction.word = correction.word.replace(*to, &from.to_string());
                 }
             }
         }

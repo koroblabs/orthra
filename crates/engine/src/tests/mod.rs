@@ -8,5 +8,6 @@ mod incumbent;
 mod lazy_packs;
 mod rare_words;
 mod subject;
+mod suggestions;
 mod translations;
 mod words_files;

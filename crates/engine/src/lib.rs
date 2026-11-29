@@ -514,11 +514,9 @@ impl Engine {
 
     /// Corrections for one word, best first. For a code action, never for diagnostics.
     pub fn suggest(&self, word: &str, limit: usize) -> Vec<String> {
-        let mut out = Vec::new();
-        if let Some(pack) = self.packs.for_script(Script::of(word)).next() {
-            pack.suggest(word, limit, &mut out);
-        }
-        out
+        // The project's words: what it declares, and what its words files list.
+        let project = self.declared.iter().chain(&self.words).map(|word| &**word);
+        orthra_suggest::suggest(word, &self.packs, project, limit)
     }
 
     /// The sentence at `at` in a document an editor has open, for a model to rewrite when somebody
