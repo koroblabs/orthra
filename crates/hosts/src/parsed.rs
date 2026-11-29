@@ -14,7 +14,7 @@ use std::fmt;
 use orthra_text::{TextRange, TextSize};
 use tree_sitter::{InputEdit, Point, Tree};
 
-use crate::tree_sitter_host::Captured;
+use crate::sweep::Captured;
 
 #[cfg(test)]
 mod tests;

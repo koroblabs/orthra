@@ -20,7 +20,7 @@
 //! load is that host's alone: it yields no spans, says why through [`Host::health`], and never
 //! panics, so one broken grammar cannot take the other hosts down with it (`CLAUDE.md` §8.1).
 
-use std::{cmp::Reverse, fmt, sync::OnceLock};
+use std::{fmt, sync::OnceLock};
 
 use orthra_text::{TextRange, TextSize};
 use tree_sitter::{Language, Node, Parser, Query, QueryCursor, StreamingIterator, Tree};
@@ -29,13 +29,13 @@ use tree_sitter_language::LanguageFn;
 use crate::{
     Conventions, Host, Span, SpanKind,
     parsed::{Kept, KeptCaptures, Parsed},
+    sweep::{Captured, Found, Sweep},
 };
 
-mod doc;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use doc::DocTags;
+pub(crate) use crate::sweep::DocTags;
 
 /// Everything a tree-sitter host is, apart from the code that runs it.
 pub(crate) struct Grammar {
@@ -178,7 +178,7 @@ impl TreeSitterHost {
 
     /// `range` as a span of `kind`, without the whitespace at its ends, unless nothing is left.
     fn keep(text: &str, range: std::ops::Range<usize>, kind: SpanKind, out: &mut Vec<Span>) {
-        if let Some(range) = Loaded::trimmed(text, range) {
+        if let Some(range) = Sweep::trimmed(text, range) {
             out.push(Span { range, kind });
         }
     }
@@ -226,7 +226,7 @@ impl Host for &'static TreeSitterHost {
                 &mut found,
             );
             let from = out.len();
-            loaded.sweep(text, found, out);
+            loaded.sweep.sweep(text, found, out);
             self.cut_out(text, from, out);
         }
     }
@@ -251,7 +251,7 @@ impl Host for &'static TreeSitterHost {
                 .map(|Kept { tree, captured, .. }| (&*tree, captured)),
         );
         let from = out.len();
-        loaded.sweep(text, found, out);
+        loaded.sweep.sweep(text, found, out);
         self.cut_out(text, from, out);
         parsed.kept = Some(Kept {
             host: self.grammar.id,
@@ -277,26 +277,6 @@ impl Host for &'static TreeSitterHost {
     fn generated_files(&self) -> &'static [&'static str] {
         self.grammar.generated_files
     }
-}
-
-/// One capture of the query, as the sweep reads it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Captured {
-    range: TextRange,
-    what: Found,
-    /// The pattern that captured it: of two at the same range, the earlier pattern's wins.
-    pattern: u32,
-    /// A piece of a string between escapes or substitutions, `Hello` of `"Hello\nworld"`, which
-    /// is never a string of one token whatever its own text.
-    piece: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Found {
-    Span(SpanKind),
-    /// Claims its range for nothing.
-    Skip,
-    Test,
 }
 
 /// The largest node a kept document is queried in whole; anything larger is opened, and its
@@ -325,8 +305,7 @@ struct Loaded {
     query: Query,
     /// By capture index.
     captures: Vec<Capture>,
-    doc_tags: DocTags,
-    one_token_strings_are_values: bool,
+    sweep: Sweep,
 }
 
 impl Loaded {
@@ -359,8 +338,10 @@ impl Loaded {
             language,
             query,
             captures,
-            doc_tags: grammar.doc_tags,
-            one_token_strings_are_values: grammar.one_token_strings_are_values,
+            sweep: Sweep {
+                doc_tags: grammar.doc_tags,
+                one_token_strings_are_values: grammar.one_token_strings_are_values,
+            },
         })
     }
 
@@ -394,9 +375,9 @@ impl Loaded {
                 };
                 let range = match what {
                     Found::Span(SpanKind::Declaration) => {
-                        Self::name(text, capture.node.byte_range())
+                        Sweep::name(text, capture.node.byte_range())
                     }
-                    _ => Self::trimmed(text, capture.node.byte_range()),
+                    _ => Sweep::trimmed(text, capture.node.byte_range()),
                 };
                 if let Some(range) = range {
                     out.push(Captured {
@@ -404,7 +385,7 @@ impl Loaded {
                         what,
                         pattern: found_match.pattern_index as u32,
                         piece: what == Found::Span(SpanKind::String)
-                            && Self::piece(text, capture.node.byte_range()),
+                            && Sweep::piece(text, capture.node.byte_range()),
                     });
                 }
             }
@@ -496,132 +477,5 @@ impl Loaded {
             nodes.push((range, node.kind_id(), kept));
         }
         (found, KeptCaptures::new(nodes), queried_again)
-    }
-
-    /// The spans the captures make: the outer capture where they nest, the earliest pattern's
-    /// where two capture one range, and no string of test code.
-    fn sweep(&self, text: &str, mut found: Vec<Captured>, out: &mut Vec<Span>) {
-        let tests: Vec<TextRange> = found
-            .iter()
-            .filter(|capture| capture.what == Found::Test)
-            .map(|capture| capture.range)
-            .collect();
-        found.retain(|capture| capture.what != Found::Test);
-        // Outer before inner at the same start, so the sweep keeps the outer capture and drops
-        // whatever it holds. At the same range a skip comes first, then a value, which is code, then
-        // the rest by pattern: `run: cargo test` is one node captured both as a value and as a
-        // string. A match found twice, by an opened node and inside its child, sorts next to
-        // itself and is dropped as covered.
-        found.sort_by_key(|capture| {
-            let rank = match capture.what {
-                Found::Skip => 0,
-                Found::Span(SpanKind::Value) => 1,
-                Found::Span(_) | Found::Test => 2,
-            };
-            (
-                capture.range.start(),
-                Reverse(capture.range.end()),
-                rank,
-                capture.pattern,
-            )
-        });
-        let found = found.into_iter().map(|capture| {
-            let kind = match capture.what {
-                Found::Span(kind) => Some(kind),
-                Found::Skip | Found::Test => None,
-            };
-            (capture.range, kind, capture.piece)
-        });
-        let mut covered = TextSize::from(0);
-        let mut in_fence = false;
-        for (range, kind, piece) in found {
-            if range.start() < covered {
-                continue;
-            }
-            covered = range.end();
-            match kind {
-                None => {}
-                Some(SpanKind::String) if tests.iter().any(|test| test.contains_range(range)) => {}
-                Some(SpanKind::DocComment) => self.doc_lines(text, range, &mut in_fence, out),
-                Some(SpanKind::String)
-                    if self.one_token_strings_are_values
-                        && !piece
-                        && Self::one_token(&text[range]) =>
-                {
-                    in_fence = false;
-                    out.push(Span {
-                        range,
-                        kind: SpanKind::Value,
-                    });
-                }
-                Some(kind) => {
-                    in_fence = false;
-                    // A string the grammar split only at an apostrophe, escaped or not, is one
-                    // span, so that `didn\'t` is one word: `It didn` and `t work` are not.
-                    // tree-sitter-dart ends a piece of a double-quoted string at a bare `'`.
-                    if let Some(last) = out.last_mut()
-                        && kind == SpanKind::String
-                        && last.kind == SpanKind::String
-                        && matches!(
-                            &text[last.range.end().into()..range.start().into()],
-                            "\\'" | "\\’" | "'" | "’"
-                        )
-                    {
-                        last.range = TextRange::new(last.range.start(), range.end());
-                        continue;
-                    }
-                    out.push(Span { range, kind });
-                }
-            }
-        }
-    }
-
-    /// Whether the node at `range` of `text` is a piece of a string the query captures between its
-    /// escapes and substitutions, and not all of it: an escape or a substitution ends just before
-    /// it, `\n` or `${name}`, or starts just after it. A grammar that captures a string whole,
-    /// TOML's or YAML's, has a quote or a delimiter there instead.
-    fn piece(text: &str, range: std::ops::Range<usize>) -> bool {
-        let (before, after) = (&text[..range.start], &text[range.end..]);
-        let escape_before = {
-            let mut back = before.chars().rev();
-            back.next().is_some() && back.next() == Some('\\')
-        };
-        let substitution_after = after.starts_with(['\\', '{'])
-            || after.starts_with("#{")
-            || after
-                .strip_prefix('$')
-                .is_some_and(|rest| rest.starts_with(|c: char| c == '{' || c.is_alphabetic()));
-        escape_before || before.ends_with('}') || substitution_after
-    }
-
-    /// Whether a string is one token: no space in it, written or escaped. `"Hello\nworld"` is two.
-    fn one_token(string: &str) -> bool {
-        !string.contains(char::is_whitespace)
-            && !["\\n", "\\t", "\\r"]
-                .iter()
-                .any(|escape| string.contains(escape))
-    }
-
-    /// A declared name's range from its first letter or digit, or `None` if it has none: CSS's
-    /// `--brand-color` declares `brand-color`. A name is never a flag, as a chunk that starts with
-    /// `-` otherwise reads, and `--recieve-color` went unreported.
-    fn name(text: &str, range: std::ops::Range<usize>) -> Option<TextRange> {
-        let lead = text.get(range.clone())?.find(char::is_alphanumeric)?;
-        Self::trimmed(text, range.start + lead..range.end)
-    }
-
-    /// A node's range without the whitespace at its ends, or `None` if nothing is left. A line
-    /// comment's node holds its line break, and JSX text the indentation around it.
-    fn trimmed(text: &str, range: std::ops::Range<usize>) -> Option<TextRange> {
-        let piece = text.get(range.clone())?;
-        let start = range.start + (piece.len() - piece.trim_start().len());
-        let end = range.end - (piece.len() - piece.trim_end().len());
-        if start >= end {
-            return None;
-        }
-        Some(TextRange::new(
-            TextSize::try_from(start).ok()?,
-            TextSize::try_from(end).ok()?,
-        ))
     }
 }

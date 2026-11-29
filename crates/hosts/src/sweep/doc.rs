@@ -2,7 +2,7 @@
 
 use orthra_text::TextRange;
 
-use super::Loaded;
+use super::Sweep;
 use crate::{Span, SpanKind};
 
 /// The tags at the start of a doc comment's line, and what follows each. Data, per host: PHPDoc's
@@ -59,7 +59,7 @@ struct TypeScan {
     named: bool,
 }
 
-impl Loaded {
+impl Sweep {
     /// A doc comment's lines, without its fenced code and its tags' arguments. Rustdoc, JSDoc and
     /// TSDoc are Markdown, and the example between ```` ``` ```` fences is code: `"Watsons"` in a
     /// doc example is not a word of the doc. A fence can open in one `///` line and close several

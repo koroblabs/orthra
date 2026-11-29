@@ -58,6 +58,7 @@ mod scss;
 mod shell;
 mod sql;
 mod svelte;
+mod sweep;
 mod swift;
 pub mod test_files;
 mod toml;
