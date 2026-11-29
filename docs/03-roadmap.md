@@ -282,6 +282,17 @@ Nothing in this phase checks a word. It builds everything that will judge the wo
   - `large` is to be measured.
   - Each size beyond the smallest is an installable part of the pack, so `small` never downloads the
     rest. The default is chosen by measurement, since most people never change it.
+  - **Measured on 2026-11-29, and not built.** English's rare tier is now size 70's dictionary, size
+    80's list (`en_US-huge.txt`), the names of commands and the affixes software English makes. Left
+    out whole, as `small` would be, the zero corpus went from 1 126 findings to 1 622, and the typo
+    sample's recall rose by about eight typos of 1 618 (code 82.2 → 82.6 %, prose 80.2 → 80.9 %):
+    sixty findings for each typo, and RSS 1 MB less (helix 20.9 → 20.0 MB). Size 95 accepted as rare
+    words, as `large` would, took the zero corpus to 1 079, among the 47 gone real words
+    (`borealis`, `unclosable`, `writability`) and things no writer meant (`ated`, `syllab`,
+    `sinked`), and lost five typos (`concreate`, `Aircrafts` and `Plote` accepted; `crete` and
+    `Healder` out of the first five), for 224 000 more words to carry. `standard` stays the only
+    size: `small` is a trade nobody would take, and `large` is one to offer when somebody asks for
+    it, as an installable part.
 - `orthra pack install` with checksums.
 - Suggestions ranked by the project lexicon, casing restored, and `inconsistent-spelling`.
   **`inconsistent-spelling` built (2026-11-29), per file** (`01-architecture.md` §5): VarCon's pairs
