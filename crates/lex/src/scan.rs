@@ -5,8 +5,10 @@
 use memchr::memmem;
 use orthra_text::{TextRange, TextSize};
 
+mod markup;
+
 use crate::{
-    Kind, Token,
+    Kind, Languages, Token,
     declare::Declarer,
     rules::{Interpolation, Rules, Starts, StringRule},
 };
@@ -15,6 +17,11 @@ pub(crate) struct Scanner<'a> {
     text: &'a str,
     bytes: &'a [u8],
     rules: &'a Rules,
+    /// Every language, for a region another's rules read; none when scanning one alone.
+    languages: Option<&'a Languages>,
+    language: u16,
+    /// Where `text` starts in the document: a region is scanned as a text of its own.
+    base: usize,
     at: usize,
     depth: u32,
     declarer: Declarer<'a>,
@@ -32,34 +39,46 @@ struct Test {
 }
 
 impl<'a> Scanner<'a> {
-    pub(crate) fn new(text: &'a str, rules: &'a Rules, out: &'a mut Vec<Token>) -> Scanner<'a> {
+    pub(crate) fn new(
+        text: &'a str,
+        rules: &'a Rules,
+        languages: Option<&'a Languages>,
+        language: u16,
+        out: &'a mut Vec<Token>,
+    ) -> Scanner<'a> {
         Scanner {
             text,
             bytes: text.as_bytes(),
             rules,
+            languages,
+            language,
+            base: 0,
             at: 0,
             depth: 0,
-            declarer: Declarer::new(&rules.declare, &rules.words),
+            declarer: Declarer::new(&rules.declare, &rules.words, language),
             test: None,
             out,
         }
     }
 
     pub(crate) fn run(mut self) {
+        if let Some(markup) = &self.rules.markup {
+            self.markup(markup);
+            return;
+        }
         let mut outside = self.rules.outside.is_some();
         while self.at < self.bytes.len() {
             if outside {
-                let Some((at, len)) = self.rules.outside.as_ref().and_then(|rule| {
-                    rule.open
-                        .iter()
-                        .filter_map(|open| {
-                            self.text[self.at..].find(&**open).map(|i| (i, open.len()))
-                        })
-                        .min()
-                }) else {
-                    return;
-                };
-                self.at += at + len;
+                let (end, resume) = self.next_open();
+                if let Some(language) = self
+                    .rules
+                    .outside
+                    .as_ref()
+                    .and_then(|o| o.language.as_deref())
+                {
+                    self.region(self.at, end, language);
+                }
+                self.at = resume;
                 outside = false;
                 continue;
             }
@@ -123,12 +142,70 @@ impl<'a> Scanner<'a> {
         self.declarer.finish(self.out);
     }
 
+    /// Where the text outside the language ends, at its next open, and where the language
+    /// starts again after it: the longest open at the earliest place, and not one that `not`
+    /// names (`<?xml` beside PHP's `<?`).
+    fn next_open(&self) -> (usize, usize) {
+        let Some(rule) = &self.rules.outside else {
+            return (self.bytes.len(), self.bytes.len());
+        };
+        let mut from = self.at;
+        loop {
+            let found = rule
+                .open
+                .iter()
+                .filter_map(|open| {
+                    self.text[from..]
+                        .find(&**open)
+                        .map(|i| (from + i, open.len()))
+                })
+                .min_by_key(|(at, len)| (*at, std::cmp::Reverse(*len)));
+            match found {
+                None => return (self.bytes.len(), self.bytes.len()),
+                Some((at, _))
+                    if rule
+                        .not
+                        .iter()
+                        .any(|not| self.text[at..].starts_with(&**not)) =>
+                {
+                    from = at + 1;
+                }
+                Some((at, len)) => return (at, at + len),
+            }
+        }
+    }
+
+    /// The text from `start` to `end`, read by `language`'s rules, if the lexer knows it.
+    fn region(&mut self, start: usize, end: usize, language: &str) {
+        let Some(languages) = self.languages else {
+            return;
+        };
+        let Some(index) = languages.index(language) else {
+            return;
+        };
+        let Ok(rules) = languages.rules(index) else {
+            return;
+        };
+        if end <= start {
+            return;
+        }
+        let mut inner = Scanner::new(
+            &self.text[start..end],
+            rules,
+            Some(languages),
+            u16::try_from(index).unwrap_or(u16::MAX),
+            self.out,
+        );
+        inner.base = self.base + start;
+        inner.run();
+    }
+
     fn char_at(&self, at: usize) -> char {
         self.text[at..].chars().next().unwrap_or('\0')
     }
 
     fn range(&self, start: usize, end: usize) -> TextRange {
-        TextRange::new(to_size(start), to_size(end))
+        TextRange::new(to_size(self.base + start), to_size(self.base + end))
     }
 
     fn push(&mut self, start: usize, end: usize, kind: Kind) {
@@ -136,6 +213,7 @@ impl<'a> Scanner<'a> {
             self.out.push(Token {
                 range: self.range(start, end),
                 kind,
+                language: self.language,
             });
         }
     }
@@ -273,9 +351,9 @@ impl<'a> Scanner<'a> {
             self.declarer.value(self.out);
             self.at = self.content(rule, content, close);
             if rule.skip {
-                self.out.retain(|token| {
-                    !(token.kind == Kind::String && token.range.start() >= to_size(start))
-                });
+                let from = to_size(self.base + start);
+                self.out
+                    .retain(|token| !(token.kind == Kind::String && token.range.start() >= from));
                 self.push(start, self.at, Kind::Skip);
             }
             return true;

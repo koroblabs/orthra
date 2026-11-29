@@ -2,6 +2,7 @@
 
 use crate::{
     Conventions,
+    lexical_host::LexicalHost,
     tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
 };
 
@@ -36,3 +37,6 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::cutting(
     },
     &[("{{", "}}"), ("{%", "%}"), ("{#", "#}"), ("<%", "%>")],
 );
+
+/// HTML read by the lexer, from `lex.toml`: the page around PHP too.
+pub(crate) static LEXICAL: LexicalHost = LexicalHost::new(&HOST, include_str!("lex.toml"));

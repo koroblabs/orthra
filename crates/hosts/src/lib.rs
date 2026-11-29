@@ -275,4 +275,13 @@ impl Hosts {
 }
 
 /// The languages read by the lexer too, from their `lex.toml`: one line each.
-const LEXICAL: &[&lexical_host::LexicalHost] = &[&rust::LEXICAL, &php::LEXICAL];
+const LEXICAL: &[&lexical_host::LexicalHost] = &[&rust::LEXICAL, &php::LEXICAL, &html::LEXICAL];
+
+/// Every language the lexer reads, read once per process: a region of one is another's, the HTML
+/// around PHP, so each scan needs them all.
+fn lexical_languages() -> &'static orthra_lex::Languages {
+    static LANGUAGES: std::sync::OnceLock<orthra_lex::Languages> = std::sync::OnceLock::new();
+    LANGUAGES.get_or_init(|| {
+        orthra_lex::Languages::new(LEXICAL.iter().map(|host| (host.like().id(), host.rules())))
+    })
+}

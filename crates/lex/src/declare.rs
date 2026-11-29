@@ -14,6 +14,8 @@ pub(crate) struct Declarer<'a> {
     rules: &'a Declare,
     /// What each word the rules name is to them.
     words: &'a FxHashMap<Box<str>, Word>,
+    /// The language the declarations are of.
+    language: u16,
     /// After a keyword of `after`, waiting for the name it declares.
     pending: Pending,
     /// A pattern's name, declared unless what follows makes it a constructor: `let Some(x)`.
@@ -82,10 +84,15 @@ enum Last {
 }
 
 impl<'a> Declarer<'a> {
-    pub(crate) fn new(rules: &'a Declare, words: &'a FxHashMap<Box<str>, Word>) -> Declarer<'a> {
+    pub(crate) fn new(
+        rules: &'a Declare,
+        words: &'a FxHashMap<Box<str>, Word>,
+        language: u16,
+    ) -> Declarer<'a> {
         Declarer {
             rules,
             words,
+            language,
             pending: Pending::None,
             held: None,
             pattern: false,
@@ -97,10 +104,11 @@ impl<'a> Declarer<'a> {
         }
     }
 
-    fn declare(range: TextRange, out: &mut Vec<Token>) {
+    fn declare(&self, range: TextRange, out: &mut Vec<Token>) {
         out.push(Token {
             range,
             kind: Kind::Declaration,
+            language: self.language,
         });
     }
 
@@ -113,7 +121,7 @@ impl<'a> Declarer<'a> {
         out: &mut Vec<Token>,
     ) {
         if let Some(held) = self.held.take() {
-            Self::declare(held, out);
+            self.declare(held, out);
         }
         // One lookup a word: most words are no keyword of any rule.
         let known = if variable { None } else { self.words.get(word) };
@@ -130,7 +138,7 @@ impl<'a> Declarer<'a> {
         };
         if self.path == Some(depth) && !variable {
             if !reserved {
-                Self::declare(range, out);
+                self.declare(range, out);
             }
             return;
         }
@@ -144,7 +152,7 @@ impl<'a> Declarer<'a> {
                 if self.pattern {
                     self.held = Some(range);
                 } else {
-                    Self::declare(range, out);
+                    self.declare(range, out);
                 }
                 return;
             }
@@ -183,7 +191,7 @@ impl<'a> Declarer<'a> {
             if pattern {
                 self.held = Some(range);
             } else {
-                Self::declare(range, out);
+                self.declare(range, out);
             }
             return;
         }
@@ -230,7 +238,7 @@ impl<'a> Declarer<'a> {
         if let Some(held) = self.held.take()
             && !(mark.starts_with("::") || mark.starts_with('!'))
         {
-            Self::declare(held, out);
+            self.declare(held, out);
         }
         let last = self.last;
         self.last = Last::Mark {
@@ -268,7 +276,7 @@ impl<'a> Declarer<'a> {
                     _ => false,
                 });
             if marked || (assigned && variable && self.rules.assign) {
-                Self::declare(range, out);
+                self.declare(range, out);
             }
         }
         for frame in self.frames.iter_mut().filter(|frame| frame.depth == depth) {
@@ -325,7 +333,7 @@ impl<'a> Declarer<'a> {
         if let Some(held) = self.held.take()
             && bracket == '['
         {
-            Self::declare(held, out);
+            self.declare(held, out);
         }
         self.last = Last::Open;
         self.pending = Pending::None;
@@ -358,7 +366,7 @@ impl<'a> Declarer<'a> {
     /// A literal: a number, a string, a character. What follows it is not a closure's `|`.
     pub(crate) fn value(&mut self, out: &mut Vec<Token>) {
         if let Some(held) = self.held.take() {
-            Self::declare(held, out);
+            self.declare(held, out);
         }
         self.pending = Pending::None;
         self.last = Last::Value;
@@ -366,7 +374,7 @@ impl<'a> Declarer<'a> {
 
     pub(crate) fn close(&mut self, depth: u32, out: &mut Vec<Token>) {
         if let Some(held) = self.held.take() {
-            Self::declare(held, out);
+            self.declare(held, out);
         }
         self.last = Last::Value;
         self.pending = Pending::None;
@@ -380,7 +388,7 @@ impl<'a> Declarer<'a> {
     /// The end of the code: a pattern's name still held is declared.
     pub(crate) fn finish(&mut self, out: &mut Vec<Token>) {
         if let Some(held) = self.held.take() {
-            Self::declare(held, out);
+            self.declare(held, out);
         }
     }
 }

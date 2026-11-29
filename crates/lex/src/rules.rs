@@ -5,7 +5,26 @@
 //! ```toml
 //! reserved = ["fn", "let", "mut"]       # words never declared
 //! variable = "$"                         # a name after it is a variable: PHP's `$user`
-//! outside = { open = ["<?php"], close = "?>" }  # text outside these is not the language's
+//! outside = { open = ["<?php"], close = "?>", language = "html" }
+//!                                        # text outside these is another language's, or none's;
+//!                                        # `not = ["<?xml"]` names what looks like an open
+//!
+//! [[embed]]
+//! open = "<script"                       # a region another language reads: from here,
+//! head = ">"                             # past this, which ends its head,
+//! close = "</script"                     # to this, found first whatever the region holds
+//! language = "javascript"
+//! nocase = true                          # `<SCRIPT>` too
+//!
+//! [markup]                               # a markup language: text between tags is prose
+//! entity = "&"                           # `&amp;` cuts the text; it is no part of a word
+//! attributes = ["alt", "title"]          # whose quoted value is text a reader reads
+//! skip = ["code", "pre"]                 # elements whose content is not the page's words
+//! [[markup.when]]
+//! tag = "meta"                           # `<meta name="description" content="...">`: the value
+//! attribute = "content"                  # of `attribute` is text when one of `keys` has one of
+//! keys = ["name", "property"]            # `values`
+//! values = ["description"]
 //!
 //! [[comment]]
 //! open = "///"
@@ -92,6 +111,8 @@ pub struct Rules {
     pub(crate) declare: Declare,
     pub(crate) skips: Vec<SkipRule>,
     pub(crate) tests: Vec<Box<str>>,
+    pub(crate) embeds: Vec<Embed>,
+    pub(crate) markup: Option<Markup>,
     /// What may start at each first byte ([`Starts`]): a byte that starts nothing, a letter or a
     /// space, is passed without asking any rule.
     pub(crate) first: Vec<u8>,
@@ -138,6 +159,35 @@ pub(crate) struct Word {
 pub(crate) struct Outside {
     pub(crate) open: Vec<Box<str>>,
     pub(crate) close: Box<str>,
+    /// The language the text outside is, if any reads it.
+    pub(crate) language: Option<Box<str>>,
+    /// What looks like an `open` and is not one: `<?xml` beside PHP's short `<?`.
+    pub(crate) not: Vec<Box<str>>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Embed {
+    pub(crate) open: Box<str>,
+    pub(crate) head: Option<Box<str>>,
+    pub(crate) close: Box<str>,
+    pub(crate) language: Box<str>,
+    pub(crate) nocase: bool,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Markup {
+    pub(crate) entity: Option<char>,
+    pub(crate) attributes: Vec<Box<str>>,
+    pub(crate) skip: Vec<Box<str>>,
+    pub(crate) when: Vec<When>,
+}
+
+#[derive(Debug)]
+pub(crate) struct When {
+    pub(crate) tag: Box<str>,
+    pub(crate) attribute: Box<str>,
+    pub(crate) keys: Vec<Box<str>>,
+    pub(crate) values: Vec<Box<str>>,
 }
 
 #[derive(Debug)]
@@ -282,6 +332,8 @@ impl Rules {
                 open: strings(outside.get("open"), "outside.open")?,
                 close: text_of(outside.get("close"), "outside.close")?
                     .ok_or("outside has no `close`")?,
+                language: text_of(outside.get("language"), "outside.language")?,
+                not: strings(outside.get("not"), "outside.not")?,
             });
         }
         for comment in tables(table.get("comment"), "comment")? {
@@ -398,6 +450,36 @@ impl Rules {
             rules
                 .tests
                 .push(text_of(test.get("marker"), "test.marker")?.ok_or("a test has no `marker`")?);
+        }
+        for embed in tables(table.get("embed"), "embed")? {
+            rules.embeds.push(Embed {
+                open: text_of(embed.get("open"), "embed.open")?.ok_or("an embed has no `open`")?,
+                head: text_of(embed.get("head"), "embed.head")?,
+                close: text_of(embed.get("close"), "embed.close")?
+                    .ok_or("an embed has no `close`")?,
+                language: text_of(embed.get("language"), "embed.language")?
+                    .ok_or("an embed has no `language`")?,
+                nocase: flag(embed.get("nocase"), "embed.nocase")?,
+            });
+        }
+        if let Some(markup) = table.get("markup") {
+            let mut read = Markup {
+                entity: char_of(markup.get("entity"), "markup.entity")?,
+                attributes: strings(markup.get("attributes"), "markup.attributes")?,
+                skip: strings(markup.get("skip"), "markup.skip")?,
+                when: Vec::new(),
+            };
+            for when in tables(markup.get("when"), "markup.when")? {
+                read.when.push(When {
+                    tag: text_of(when.get("tag"), "markup.when.tag")?
+                        .ok_or("a `when` has no `tag`")?,
+                    attribute: text_of(when.get("attribute"), "markup.when.attribute")?
+                        .ok_or("a `when` has no `attribute`")?,
+                    keys: strings(when.get("keys"), "markup.when.keys")?,
+                    values: strings(when.get("values"), "markup.when.values")?,
+                });
+            }
+            rules.markup = Some(read);
         }
         rules.index();
         Ok(rules)

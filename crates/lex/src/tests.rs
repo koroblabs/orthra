@@ -279,3 +279,54 @@ echo Foo::class; # a comment ?> trailing <?= 'x' ?>
             String "x""##]],
     );
 }
+
+/// A region of one language read by another's rules, each token tagged with its language: a page's
+/// script is the script's, and its text the page's.
+#[test]
+fn a_region_is_read_by_its_own_languages_rules() {
+    let languages = crate::Languages::new([
+        (
+            "page",
+            r#"
+[markup]
+entity = "&"
+[[embed]]
+open = "<script"
+head = ">"
+close = "</script"
+language = "script"
+nocase = true
+"#,
+        ),
+        (
+            "script",
+            r#"
+[[comment]]
+open = "//"
+[[string]]
+open = '"'
+escape = '\'
+"#,
+        ),
+    ]);
+    let text = "<p>Some &amp; text</p><SCRIPT type=\"x\">// a note\nlet s = \"</p>\";</SCRIPT><p>after</p>";
+    let mut out = Vec::new();
+    languages.scan(text, 0, &mut out);
+    out.sort_by_key(|token| token.range.start());
+    let shown: Vec<String> = out
+        .iter()
+        .map(|token| {
+            format!(
+                "{} {:?} {:?}",
+                token.language, token.kind, &text[token.range]
+            )
+        })
+        .collect();
+    expect![[r#"
+        0 Prose "Some "
+        0 Prose " text"
+        1 Comment "// a note"
+        1 String "</p>"
+        0 Prose "after""#]]
+    .assert_eq(&shown.join("\n"));
+}

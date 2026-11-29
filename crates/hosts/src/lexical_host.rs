@@ -7,9 +7,9 @@
 //! The lexer reads a document whole on every check, keystrokes included: one pass over the bytes,
 //! with no tree to keep.
 
-use std::{fmt, sync::OnceLock};
+use std::fmt;
 
-use orthra_lex::{Kind, Rules, Token};
+use orthra_lex::{Kind, Token};
 
 use crate::{
     Conventions, Host, Span, SpanKind,
@@ -23,24 +23,55 @@ mod tests;
 pub(crate) struct LexicalHost {
     like: &'static TreeSitterHost,
     rules: &'static str,
-    loaded: OnceLock<Result<Rules, String>>,
 }
 
 impl LexicalHost {
     /// The language `like` reads, read by the lexer from `rules`.
     pub(crate) const fn new(like: &'static TreeSitterHost, rules: &'static str) -> LexicalHost {
-        LexicalHost {
-            like,
-            rules,
-            loaded: OnceLock::new(),
-        }
+        LexicalHost { like, rules }
     }
 
-    fn rules(&self) -> Result<&Rules, &str> {
-        self.loaded
-            .get_or_init(|| Rules::parse(self.rules).map_err(|err| format!("lex.toml: {err}")))
-            .as_ref()
-            .map_err(String::as_str)
+    /// The tree-sitter host of the same language: everything about it but where its prose is.
+    pub(crate) fn like(&self) -> &'static TreeSitterHost {
+        self.like
+    }
+
+    /// Its `lex.toml`.
+    pub(crate) fn rules(&self) -> &'static str {
+        self.rules
+    }
+
+    /// The spans of `tokens`, all of one language, read as that language's: its doc tags, its
+    /// strings of one token, its template delimiters cut out.
+    fn sweep(&self, text: &str, tokens: &[Token], out: &mut Vec<Span>) {
+        let found = tokens
+            .iter()
+            .filter_map(|token| {
+                let range = std::ops::Range::<usize>::from(token.range);
+                let what = match token.kind {
+                    Kind::Prose => Found::Span(SpanKind::Prose),
+                    Kind::Comment => Found::Span(SpanKind::Comment),
+                    Kind::Doc => Found::Span(SpanKind::DocComment),
+                    Kind::String => Found::Span(SpanKind::String),
+                    Kind::Declaration => Found::Span(SpanKind::Declaration),
+                    Kind::Skip => Found::Skip,
+                    Kind::Test => Found::Test,
+                };
+                let trimmed = match what {
+                    Found::Span(SpanKind::Declaration) => Sweep::name(text, range.clone()),
+                    _ => Sweep::trimmed(text, range.clone()),
+                }?;
+                Some(Captured {
+                    range: trimmed,
+                    what,
+                    pattern: 0,
+                    piece: what == Found::Span(SpanKind::String) && Sweep::piece(text, range),
+                })
+            })
+            .collect();
+        let from = out.len();
+        self.like.sweeper().sweep(text, found, out);
+        self.like.cut_out(text, from, out);
     }
 }
 
@@ -74,42 +105,39 @@ impl Host for &'static LexicalHost {
     }
 
     fn spans(&self, text: &str, out: &mut Vec<Span>) {
-        let Ok(rules) = self.rules() else {
+        let languages = crate::lexical_languages();
+        let Some(index) = languages.index(self.id()) else {
             return;
         };
         let mut tokens: Vec<Token> = Vec::new();
-        orthra_lex::scan(text, rules, &mut tokens);
-        let found = tokens
-            .into_iter()
-            .filter_map(|token| {
-                let range = std::ops::Range::<usize>::from(token.range);
-                let what = match token.kind {
-                    Kind::Comment => Found::Span(SpanKind::Comment),
-                    Kind::Doc => Found::Span(SpanKind::DocComment),
-                    Kind::String => Found::Span(SpanKind::String),
-                    Kind::Declaration => Found::Span(SpanKind::Declaration),
-                    Kind::Skip => Found::Skip,
-                    Kind::Test => Found::Test,
-                };
-                let trimmed = match what {
-                    Found::Span(SpanKind::Declaration) => Sweep::name(text, range.clone()),
-                    _ => Sweep::trimmed(text, range.clone()),
-                }?;
-                Some(Captured {
-                    range: trimmed,
-                    what,
-                    pattern: 0,
-                    piece: what == Found::Span(SpanKind::String) && Sweep::piece(text, range),
-                })
-            })
-            .collect();
+        languages.scan(text, index, &mut tokens);
+        // Each language's tokens are swept as that language's: a page's script by JavaScript's
+        // rules, the PHP around a page by PHP's.
+        // Each is swept on its own, its spans after its own spans only, and they are merged after.
+        tokens.sort_by_key(|token| token.language);
         let from = out.len();
-        self.like.sweeper().sweep(text, found, out);
-        self.like.cut_out(text, from, out);
+        let mut swept = Vec::new();
+        for group in tokens.chunk_by(|a, b| a.language == b.language) {
+            let host = crate::LEXICAL
+                .get(usize::from(group[0].language))
+                .copied()
+                .unwrap_or(*self);
+            swept.clear();
+            host.sweep(text, group, &mut swept);
+            out.extend_from_slice(&swept);
+        }
+        out[from..].sort_by_key(|span| (span.range.start(), span.range.end()));
     }
 
     fn health(&self) -> Result<(), String> {
-        self.rules().map(|_| ()).map_err(str::to_owned)
+        let languages = crate::lexical_languages();
+        let index = languages
+            .index(self.id())
+            .ok_or_else(|| format!("{}: no lexical rules", self.id()))?;
+        languages
+            .rules(index)
+            .map(|_| ())
+            .map_err(|err| format!("lex.toml: {err}"))
     }
 
     fn vocabulary(&self) -> &'static str {

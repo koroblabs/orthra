@@ -192,8 +192,17 @@ rules:
   0.58 ms, 1.56 to 1.05, 1.07 to 0.58 and 1.19 to 0.73, below tree-sitter's reparse of what changed;
   RSS 1.5 to 1.8 MB less. A restart point before an edit would cut a keystroke in a large file
   further.
-- **Languages inside languages are the next part of its design:** a region another language's rules
-  read, PHP's HTML, a page's `<script>` and `<style>`, which neither engine reads today.
+- **Languages inside languages** (built 2026-11-29): a language's rules may name regions another
+  language reads, `[[embed]]` from an open through a head to a close found first whatever the region
+  holds, as `</script>` closes a page's script, and `outside` with a language for what is outside
+  its own tags. Every language's rules are one registry (`Languages`), each token carries its
+  language, and each language's tokens are swept as that language's, its doc tags and its strings. A
+  markup language has its own mode (`[markup]`): text between tags is prose, cut at entities; a tag
+  is read for the attributes whose value is text; an element of `skip` is passed whole. HTML has
+  rules: on a page of every kind it holds, and on the 48 pages of the projects beside orthra, the
+  same spans as tree-sitter to the byte. A PHP file's page is read as HTML, which tree-sitter's PHP
+  host leaves unread, and PHP's short open tag `<?` opens PHP where `<?xml` does not. A page's
+  `<script>` and `<style>` are JavaScript's and CSS's, read once their rules are written.
 
 When the lexer reads every language as well as tree-sitter, measured this way, tree-sitter and its
 grammars leave orthra.

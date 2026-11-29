@@ -1,0 +1,34 @@
+# Where prose is in HTML, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. What is not read is not checked: `class`, `id`, `href`, `src`, `style`, `data-*` and
+# `type` are values, and a tag or an attribute's name is no word.
+
+[markup]
+# The text of the page is prose, not a string: a sentence, not a value. An entity (`&amp;`,
+# `&nbsp;`, `&#8212;`) cuts it, and never glues onto a word.
+entity = "&"
+# The attributes whose value is text for a reader, or for a screen reader.
+attributes = ["alt", "title", "placeholder", "aria-label", "aria-description", "label"]
+# Code and keyboard input in the middle of a sentence is not the page's words.
+skip = ["code", "kbd", "samp", "var", "tt", "pre"]
+
+# What a page says about itself: `<meta name="description" content="...">`.
+[[markup.when]]
+tag = "meta"
+attribute = "content"
+keys = ["name", "property"]
+values = ["description", "og:title", "og:description", "twitter:title", "twitter:description"]
+
+# A page's script is JavaScript and its style CSS, read by their own rules where the lexer has
+# them, and by nothing until then.
+[[embed]]
+open = "<script"
+head = ">"
+close = "</script"
+language = "javascript"
+nocase = true
+[[embed]]
+open = "<style"
+head = ">"
+close = "</style"
+language = "css"
+nocase = true

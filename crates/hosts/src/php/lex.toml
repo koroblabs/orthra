@@ -1,6 +1,5 @@
 # Where prose is in a PHP file, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Text outside `<?php ... ?>` is HTML, and no host here reads HTML yet, so it
-# is left unchecked.
+# tree-sitter, as rules. Text outside `<?php ... ?>` is HTML, read by HTML's rules.
 
 reserved = [
   "abstract", "and", "array", "as", "bool", "break", "callable", "case", "catch", "class", "clone",
@@ -13,7 +12,8 @@ reserved = [
   "unset", "use", "var", "void", "while", "xor", "yield",
 ]
 variable = "$"
-outside = { open = ["<?php", "<?="], close = "?>" }
+# `<?` is the short open tag; `<?xml` in the page around it is XML's declaration, and no PHP.
+outside = { open = ["<?php", "<?=", "<?"], close = "?>", language = "html", not = ["<?xml"] }
 
 # A `/** */` docblock documents what follows it; `//`, `#` and `/* */` are comments. `#[` opens an
 # attribute, and `?>` ends a line comment with the code.
