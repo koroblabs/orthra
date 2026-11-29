@@ -4,13 +4,10 @@
 # here after a built-in type with nothing between.
 
 reserved = [
-  "abstract", "as", "base", "break", "case", "catch", "checked", "class", "const", "continue",
-  "default", "delegate", "do", "else", "enum", "event", "explicit", "extern", "false", "finally",
-  "fixed", "for", "foreach", "goto", "if", "implicit", "in", "interface", "internal", "is", "lock",
-  "namespace", "new", "null", "operator", "out", "override", "params", "private", "protected",
-  "public", "readonly", "ref", "return", "sealed", "sizeof", "stackalloc", "static", "struct",
-  "switch", "this", "throw", "true", "try", "typeof", "unchecked", "unsafe", "virtual", "volatile",
-  "while",
+  "as", "base", "break", "case", "catch", "checked", "continue", "default", "do", "else", "false",
+  "finally", "fixed", "for", "foreach", "goto", "if", "is", "lock", "namespace", "new", "null",
+  "return", "sizeof", "stackalloc", "switch", "this", "throw", "true", "try", "typeof",
+  "unchecked", "using", "when", "where", "while", "yield", "await", "operator",
 ]
 
 # An XML doc is `///` or `/** */`; `/**/` is an empty comment. The grammar reads each `///` line as
@@ -59,22 +56,37 @@ escape = '\'
 
 # Names being declared, never a use. A built-in type before a name is read past: `readonly int count`.
 [declare]
-after = [
-  "class", "struct", "interface", "enum", "record", "delegate", "int", "long", "short", "byte",
-  "sbyte", "uint", "ulong", "ushort", "char", "float", "double", "decimal", "bool", "string",
-  "object", "var", "void",
-]
+after = ["class", "struct", "interface", "enum", "record"]
 skip = [
-  "int", "long", "short", "byte", "sbyte", "uint", "ulong", "ushort", "char", "float", "double",
-  "decimal", "bool", "string", "object", "var", "void", "class", "struct",
+  "public", "private", "protected", "internal", "static", "readonly", "const", "abstract",
+  "virtual", "override", "sealed", "async", "extern", "unsafe", "volatile", "partial", "required",
+  "ref", "out", "params", "in", "delegate", "event", "implicit", "explicit", "scoped", "file",
 ]
-# An enum's members.
+# A lambda's parameters, `item => item.Name`, `(a, b) => a + b`.
+arrow = "=>"
+# A name after its type: `List<string> names`, `int? count`, a method's and its parameters, a
+# property's, `public string Name { get; set; }`, `foreach (var item in items)`.
+[declare.typed]
+pointers = ["*", "[]"]
+suffixes = ["?"]
+paths = ["."]
+after = ["for", "foreach", "catch", "using", "fixed", "lock"]
+before = ["in"]
+keywords = [
+  "bool", "byte", "sbyte", "char", "decimal", "double", "float", "int", "uint", "nint", "nuint",
+  "long", "ulong", "short", "ushort", "object", "string", "var", "void", "dynamic",
+]
+classes = ["class", "struct", "interface", "record"]
+type_parameters = true
 [[declare.scope]]
 after = "enum"
 open = "{"
 mark = "first"
+cancel = ["=", "("]
 
 # A `using` names a namespace or a type, and ends at its `;`.
 [[skip]]
 word = "using"
 until = ";"
+# A `using` statement declares what it disposes of: `using (var reader = ...)`, `using var file`.
+not = ["(", "var "]

@@ -12,6 +12,11 @@ impl Declarer<'_> {
         {
             self.declare(name, out);
         }
+        // A function's parameters these rules read: no arrow's to find, `Add(int a) => a`.
+        let claimed = self
+            .typed
+            .as_ref()
+            .is_some_and(|typed| typed.lists(depth + 1));
         if let Some(held) = self.held.take()
             && bracket == '['
         {
@@ -50,6 +55,9 @@ impl Declarer<'_> {
             .filter(|frame| frame.depth == depth && frame.strict)
         {
             frame.first = false;
+            if let Some(tentative) = &mut frame.tentative {
+                tentative.named_last = false;
+            }
         }
         let rules = self.rules;
         // `enum kind lookup(`: a bracket that says the word named no scope.
@@ -79,10 +87,11 @@ impl Declarer<'_> {
         let took = !entered.is_empty();
         self.frames.extend(entered);
         // Parentheses no keyword named, which what follows them may make a function's.
-        if bracket == '(' && !took && rules.arrow.is_some() {
+        if bracket == '(' && !took && !claimed && rules.arrow.is_some() {
             let mut frame = Frame::new(Mark::Params, depth + 1, depth);
             frame.tentative = Some(Tentative {
                 names: Vec::new(),
+                named_last: false,
                 // A method named by a keyword, `delete(key) {`, is named all the same.
                 named: named || member,
                 member,
@@ -102,6 +111,7 @@ impl Declarer<'_> {
             if matches!(frame.mark, Mark::Keys) {
                 frame.tentative = Some(Tentative {
                     names: Vec::new(),
+                    named_last: false,
                     named: false,
                     member: false,
                 });
@@ -152,6 +162,9 @@ impl Declarer<'_> {
             .filter(|frame| frame.depth == depth && frame.strict)
         {
             frame.first = false;
+            if let Some(tentative) = &mut frame.tentative {
+                tentative.named_last = false;
+            }
         }
     }
 

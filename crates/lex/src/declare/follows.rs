@@ -140,7 +140,9 @@ impl Declarer<'_> {
                 }
                 Event::Open('{') if closed.typed && fresh => Then::Keep,
                 // A method's body, `area(scale) {`, or its return type's object, `(): { a: T } =>`.
-                Event::Open('{') if closed.named => Then::Declare,
+                // In a language whose parameters name a type first, `void run(int count) {` is the
+                // typed rules' to read, and only an arrow makes parameters here: `(a, b) -> a`.
+                Event::Open('{') if closed.named && self.rules.typed.is_none() => Then::Declare,
                 Event::Open(_) | Event::Word | Event::Value | Event::Close if closed.typed => {
                     Then::Keep
                 }

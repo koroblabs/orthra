@@ -4,11 +4,9 @@
 # is only found here after a primitive type with nothing between.
 
 reserved = [
-  "abstract", "assert", "break", "case", "catch", "class", "continue", "default", "do", "else",
-  "enum", "extends", "final", "finally", "for", "if", "implements", "import", "instanceof",
-  "interface", "native", "new", "package", "private", "protected", "public", "return", "static",
-  "strictfp", "super", "switch", "synchronized", "this", "throw", "throws", "transient", "try",
-  "volatile", "while", "true", "false", "null",
+  "assert", "break", "case", "catch", "continue", "do", "else", "extends", "finally", "for", "if",
+  "implements", "import", "instanceof", "new", "package", "return", "super", "switch", "this",
+  "throw", "throws", "try", "while", "yield", "true", "false", "null",
 ]
 
 # A Javadoc block opens with `/**`; `/**/` is an empty comment. `///` is a plain line comment.
@@ -38,19 +36,28 @@ escape = '\'
 
 # Names being declared, never a use. A primitive type before a name is read past: `final int count`.
 [declare]
-after = [
-  "class", "interface", "enum", "record", "int", "long", "short", "byte", "char", "float", "double",
-  "boolean", "var", "void",
-]
+after = ["class", "interface", "enum", "record"]
 skip = [
-  "int", "long", "short", "byte", "char", "float", "double", "boolean", "var", "void", "final", "static",
-  "abstract",
+  "public", "private", "protected", "static", "final", "abstract", "native", "synchronized",
+  "transient", "volatile", "strictfp", "default", "sealed",
 ]
-# An enum's constants.
+# A lambda's parameters, `item -> item.name()`, `(a, b) -> a + b`.
+arrow = "->"
+# A name after its type: `List<String> names`, `Map.Entry<K, V> entry`, `String... args`, a
+# method's and its parameters, after modifiers and annotations, `@Override public String name()`.
+[declare.typed]
+pointers = ["..."]
+paths = ["."]
+annotation = "@"
+after = ["for", "catch", "try"]
+keywords = ["boolean", "byte", "char", "short", "int", "long", "float", "double", "void", "var"]
+classes = ["class", "interface", "enum", "record"]
+constructors = true
 [[declare.scope]]
 after = "enum"
 open = "{"
 mark = "first"
+cancel = ["=", "("]
 
 # A package or an import is a dotted path, not prose.
 [[skip]]

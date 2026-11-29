@@ -123,6 +123,11 @@
 //! templates = ["template"]               # words whose `<...>` lists type parameters
 //! parameters = ["typename"]              # words a type parameter's name follows in one
 //! operators = ["operator"]               # a word whose name runs to its `(`: `operator+=`
+//! constructors = true                    # a constructor's name is declared, `Widget(int size)`
+//! type_parameters = true                 # a declaration's type parameters are declared,
+//!                                        # `class Box<T>`, `Collect<K>(`
+//! suffixes = ["?"]                       # marks written against a type that it goes on past:
+//!                                        # `int? count`, and not a ternary's spaced `?`
 //!
 //! [[declare.scope]]
 //! after = "fn"                           # in the first `(` after this word
@@ -160,6 +165,9 @@
 //! [[skip]]
 //! word = "include"
 //! after = "#"                            # only right after this: `#include`, not `include(x)`
+//! [[skip]]
+//! word = "using"
+//! not = ["(", "var "]                    # not before these: C#'s `using (var file = ...)`
 //! [[skip]]
 //! word = "from"
 //! string = true                          # the string right after it, or right after its `args`
@@ -447,6 +455,9 @@ pub(crate) struct Typed {
     pub(crate) templates: Vec<Box<str>>,
     pub(crate) parameters: Vec<Box<str>>,
     pub(crate) operators: Vec<Box<str>>,
+    pub(crate) constructors: bool,
+    pub(crate) type_parameters: bool,
+    pub(crate) suffixes: Vec<Box<str>>,
 }
 
 #[derive(Debug)]
@@ -505,6 +516,8 @@ pub(crate) struct SkipRule {
     pub(crate) string: bool,
     /// What must come right before the word: `#`.
     pub(crate) after: Option<Box<str>>,
+    /// What the word must not come before.
+    pub(crate) not: Vec<Box<str>>,
 }
 
 impl Rules {

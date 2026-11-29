@@ -155,6 +155,15 @@ impl Rules {
                         templates: strings(typed.get("templates"), "declare.typed.templates")?,
                         parameters: strings(typed.get("parameters"), "declare.typed.parameters")?,
                         operators: strings(typed.get("operators"), "declare.typed.operators")?,
+                        constructors: flag(
+                            typed.get("constructors"),
+                            "declare.typed.constructors",
+                        )?,
+                        type_parameters: flag(
+                            typed.get("type_parameters"),
+                            "declare.typed.type_parameters",
+                        )?,
+                        suffixes: strings(typed.get("suffixes"), "declare.typed.suffixes")?,
                     }),
                 },
                 scopes: Vec::new(),
@@ -200,6 +209,7 @@ impl Rules {
                 line: flag(skip.get("line"), "skip.line")?,
                 string: flag(skip.get("string"), "skip.string")?,
                 after: text_of(skip.get("after"), "skip.after")?,
+                not: strings(skip.get("not"), "skip.not")?,
             });
         }
         for test in tables(table.get("test"), "test")? {

@@ -125,12 +125,22 @@ pub(super) struct Typed {
     /// `[&](int depth)`: the depth of a `]` just closed, after which a `(` lists a lambda's
     /// parameters.
     captured: Option<u32>,
+    /// A constructor's name is declared, as Java's query declares it.
+    constructors: bool,
+    /// A declaration's type parameters are declared, `class Box<T>`, as C#'s query declares them.
+    type_parameters: bool,
+    /// A name held through its generics, `Collect<K>(`, and whether a parameter's name is next
+    /// in them: after their `<` or a `,`.
+    held: Option<(TextRange, u32)>,
+    item: bool,
 }
 
 impl Typed {
-    pub(super) fn new() -> Typed {
+    pub(super) fn new(rules: &Rules) -> Typed {
         Typed {
             start: Some(0),
+            constructors: rules.constructors,
+            type_parameters: rules.type_parameters,
             ..Typed::default()
         }
     }
@@ -138,6 +148,11 @@ impl Typed {
     /// Whether a newline can end what is read: a directive's line.
     pub(super) fn reads_lines(&self) -> bool {
         self.directive
+    }
+
+    /// Whether the brackets open at `depth` are a parameter list these rules read.
+    pub(super) fn lists(&self, depth: u32) -> bool {
+        self.params.last() == Some(&depth)
     }
 
     fn clear(&mut self) {
@@ -183,6 +198,10 @@ impl Typed {
                 return Some(range);
             }
             self.parameter = template && parameter;
+            // `class Box<T>`, `Collect<K>(`: a declaration's own.
+            if at == depth && std::mem::take(&mut self.item) && role == Role::Name {
+                return Some(range);
+            }
             return opened;
         }
         if self.operator == Some(depth) {
@@ -316,7 +335,8 @@ impl Typed {
             return None;
         }
         let opened = self.function(depth);
-        let opens = if tight {
+        // Generics are written against a name, `List<T>`, or where a type begins, `public <T>`.
+        let opens = if tight || self.start == Some(depth) {
             mark.matches('<').count() as i32
         } else {
             0
@@ -330,6 +350,10 @@ impl Typed {
             && *at == depth
         {
             *angle += opens - closes;
+            self.item = self.item && *angle == 1 && mark == ",";
+            if mark == "," && *angle == 1 && self.held.is_some() && self.type_parameters {
+                self.item = true;
+            }
             if *angle <= 0 {
                 if *restore {
                     self.start = Some(depth);
@@ -337,12 +361,16 @@ impl Typed {
                     self.end = Some(depth);
                 }
                 self.angle = None;
-                // `Cursor<A>::step`: the scanner reads `>::` as one mark.
+                // `Collect<K>(`: the name again, its generics read.
+                self.candidate = self.held.take();
+                // `Cursor<A>::step`: the scanner reads `>::` as one mark, and the name held was a
+                // path's.
                 if rules
                     .paths
                     .iter()
                     .any(|path| &**path == mark.trim_start_matches('>'))
                 {
+                    self.candidate = None;
                     self.end = None;
                     self.path = true;
                     self.qualified = true;
@@ -373,6 +401,10 @@ impl Typed {
         if self.operator == Some(depth) {
             return opened;
         }
+        // `int? count`: a mark written against its type, as no ternary's `?` is.
+        if tight && self.end == Some(depth) && rules.suffixes.iter().any(|s| &**s == mark) {
+            return opened;
+        }
         if self.pointer == Some(depth) && mark.starts_with(['*', '^']) {
             self.pointer = None;
             self.end = Some(depth);
@@ -400,6 +432,8 @@ impl Typed {
             } else if opens > 0 {
                 self.end = None;
                 self.angle = Some((depth, opens - closes, false));
+                self.held = Some((name, at));
+                self.item = self.type_parameters;
                 return opened;
             } else if rules.paths.iter().any(|p| &**p == mark) {
                 // `void Widget::draw(`: a name declared elsewhere, and its parameters here.
@@ -449,8 +483,11 @@ impl Typed {
                 && (self.end == Some(depth) || self.start == Some(depth)) =>
             {
                 let restore = self.end != Some(depth);
+                // `class Box<T>`: a tag's name, whose parameters are declared.
+                let tagged = self.tagged && !restore;
                 self.clear();
                 self.angle = Some((depth, opens - closes, restore));
+                self.item = tagged && self.type_parameters;
             }
             // A directive's line, wherever the line before ended: `MACRO(x)` then `#if`.
             _ if rules.directive.as_deref() == Some(mark) => {
@@ -530,11 +567,15 @@ impl Typed {
             .filter(|(_, at)| *at == depth && ended && depth > 0)
             .filter(|_| bracket == '(' && self.classes.last() == Some(&(depth - 1)));
         self.clear();
-        // Its name is its class's, declared there; its parameters are its own.
-        if constructor.is_some() {
+        // Its parameters are its own, and its name its class's, declared there unless the
+        // language's rules say a constructor's is declared too.
+        if let Some((name, _)) = constructor {
             self.declared = Some(depth);
             self.params.push(depth + 1);
             self.start = Some(depth + 1);
+            if self.constructors {
+                self.opened = Some((name, depth));
+            }
             return opened;
         }
         if self.directive {

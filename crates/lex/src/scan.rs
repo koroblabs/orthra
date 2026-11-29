@@ -411,6 +411,11 @@ impl<'a> Scanner<'a> {
             // `pragma(env)` is no `#pragma`.
             .filter(|rule| {
                 !(self.text[end..].starts_with(['.', ':']) || self.text[..start].ends_with('.'))
+                    && !rule.not.iter().any(|not| {
+                        self.text[end..]
+                            .trim_start_matches([' ', '\t'])
+                            .starts_with(&**not)
+                    })
                     && rule.after.as_deref().is_none_or(|after| {
                         self.text[..start]
                             .trim_end_matches([' ', '\t'])

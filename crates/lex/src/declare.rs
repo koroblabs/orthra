@@ -134,6 +134,9 @@ struct Member {
 
 struct Tentative {
     names: Vec<TextRange>,
+    /// The last thing the brackets held at their depth was a name of `names`: in a language
+    /// whose parameters name a type first, the word after it is the parameter, `(int count) =>`.
+    named_last: bool,
     /// A name came right before the `(`: a method's `area(scale) {`, and not `if (x) {`.
     named: bool,
     /// The name was a member's: a method's signature, `area(scale: number);`.
@@ -219,7 +222,7 @@ impl<'a> Declarer<'a> {
             colon: None,
             type_start: None,
             began: 0,
-            typed: rules.typed.as_ref().map(|_| typed::Typed::new()),
+            typed: rules.typed.as_ref().map(typed::Typed::new),
             last: Last::Nothing,
         }
     }
@@ -329,6 +332,7 @@ impl<'a> Declarer<'a> {
         let mut pattern = false;
         let mut member = false;
         let mut key = false;
+        let types_first = self.typed.is_some();
         for frame in self
             .frames
             .iter_mut()
@@ -337,6 +341,21 @@ impl<'a> Declarer<'a> {
         {
             match &frame.mark {
                 Mark::Variables if variable => declared = true,
+                // `(int count) =>`: the word after a type is the parameter.
+                Mark::Params
+                    if types_first
+                        && !skip
+                        && frame
+                            .tentative
+                            .as_ref()
+                            .is_some_and(|tentative| tentative.named_last) =>
+                {
+                    if let Some(tentative) = &mut frame.tentative
+                        && let Some(last) = tentative.names.last_mut()
+                    {
+                        *last = range;
+                    }
+                }
                 Mark::First | Mark::Params if frame.first => {
                     // `|mut total|`: read past to the name.
                     if skip {
@@ -345,7 +364,10 @@ impl<'a> Declarer<'a> {
                     frame.first = false;
                     if !variable && !reserved {
                         match &mut frame.tentative {
-                            Some(tentative) => tentative.names.push(range),
+                            Some(tentative) => {
+                                tentative.names.push(range);
+                                tentative.named_last = true;
+                            }
                             None => {
                                 declared = true;
                                 // `|PackError(why)|` is a pattern's, `|name|` a name.
@@ -450,10 +472,12 @@ impl<'a> Declarer<'a> {
         self.settle(Event::Mark(mark), depth, out);
         // `async *stream()`: a member's name read past by a mark, and still to come.
         let kept = self.member.is_some_and(|member| member.depth == depth);
+        let mut typed_name = false;
         if let (Some(typed), Some(rules)) = (&mut self.typed, &self.rules.typed)
             && let Some(name) = typed.mark(rules, mark, depth, tight)
         {
             self.declare(name, out);
+            typed_name = true;
         }
         let last = self.last;
         // `enum Kind KINDS[2] = {`: a mark that says the word named no scope.
@@ -512,6 +536,7 @@ impl<'a> Declarer<'a> {
         if let Some(arrow) = &self.rules.arrow
             && mark == &**arrow
             && !typed
+            && !typed_name
             && let Last::Word {
                 range,
                 variable: false,
@@ -559,6 +584,9 @@ impl<'a> Declarer<'a> {
             .filter(|frame| frame.depth == depth)
         {
             frame.angle = (frame.angle + opens - closes).max(0);
+            if let Some(tentative) = &mut frame.tentative {
+                tentative.named_last = false;
+            }
             if mark == "," {
                 if frame.angle == 0 {
                     frame.first = true;

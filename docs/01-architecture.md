@@ -175,7 +175,7 @@ sweep (`sweep.rs`). Everything else about a language is still its tree-sitter ho
 
 `orthra check --engine lex` and `orthra perf --engine lex` read with it;
 `orthra spans [--engine lex] <file>` prints a file's spans, to diff the engines. Rust, PHP, HTML,
-Kotlin, JavaScript, TypeScript and TSX have rules, and each is held to its sample
+Kotlin, JavaScript, TypeScript, TSX, C, C++, Java and C# have rules, and each is held to its sample
 (`lexical_host/tests.rs`):
 
 - **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
@@ -243,8 +243,12 @@ Kotlin, JavaScript, TypeScript and TSX have rules, and each is held to its sampl
   `template <typename T>`, a class's body after a macro, `class EXPORT Widget {`, where
   `Widget(int size)` declares its parameters, `public:`, operators' parameters, a lambda's, and
   `extern "C"`. 21 of 32 C++ files give tree-sitter's spans; on aws-lc's 1 160 findings in C and
-  C++, the lexer reports 1 153, the seven an `asm` block's.
-- **Rules written, not yet held** (2026-11-29): 38 more languages have a `lex.toml` and a sample,
+  C++, the lexer reports 1 153, the seven an `asm` block's. Java adds `.` paths, `Map.Entry<K, V>`,
+  annotations, `@Override`, records' and constructors' names, and a lambda's parameters,
+  `item -> item.name()`; C# a property, `string Name { get; set; }`, `int? count`,
+  `foreach (var item in items)`, a declaration's type parameters, `Collect<K>(`, and a `using`
+  statement's name. Their samples read alike; no Java or C# beyond them is on this machine.
+- **Rules written, not yet held** (2026-11-29): 36 more languages have a `lex.toml` and a sample,
   written by one agent per family. Some wait only on their rules taking up the string forms the
   engine now reads: a string whole with its quotes, as most queries capture one, or uncut, a value,
   a doubled close, an interpolation that closes with `)`. The rest wait on what the lexer cannot say
