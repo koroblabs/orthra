@@ -9,8 +9,11 @@
 //! comments of OCaml's shops, `CR rgrinberg:` and `CR-someday amokhov:`. On dune they were 114 of
 //! 347 findings, and `TODO(username)` is Dart's and Go's style (2026-11-09).
 
+use std::borrow::Cow;
+
 use orthra_hosts::SpanKind;
 use orthra_segment::Word;
+use rustc_hash::FxHashSet;
 
 #[cfg(test)]
 mod tests;
@@ -22,23 +25,42 @@ pub(crate) struct NameLabels {
     /// Words that start a line of names without a colon: `copyright`, `created by`.
     lines: Vec<Box<str>>,
     /// The first word of each label: a line can only be labeled if its first word is one.
-    firsts: Vec<Box<str>>,
+    firsts: FxHashSet<Box<str>>,
+    /// The first word of each of `lines`, and those of one word: a line's first word is looked up
+    /// once in each, where comparing it with every label of every pack cost 0.58 ms a check of a
+    /// file of six thousand comment words (2026-11-29).
+    line_firsts: FxHashSet<Box<str>>,
+    notices: FxHashSet<Box<str>>,
 }
 
 impl NameLabels {
     pub(crate) fn new(labels: Vec<Box<str>>, lines: Vec<Box<str>>) -> NameLabels {
-        let mut firsts: Vec<Box<str>> = labels
-            .iter()
-            .filter_map(|label| label.split(' ').next())
-            .map(Box::from)
-            .collect();
-        firsts.sort_unstable();
-        firsts.dedup();
+        let first = |entry: &str| entry.split(' ').next().map(Box::from);
         NameLabels {
+            firsts: labels.iter().filter_map(|label| first(label)).collect(),
+            line_firsts: lines.iter().filter_map(|line| first(line)).collect(),
+            notices: lines
+                .iter()
+                .filter(|line| !line.contains(' '))
+                .cloned()
+                .collect(),
             labels,
             lines,
-            firsts,
         }
+    }
+
+    /// Whether `word`, lower-cased as the labels are, a letter at a time, is in `set`: an ASCII
+    /// word of up to 32 bytes is lowered on the stack.
+    fn holds(set: &FxHashSet<Box<str>>, word: &str) -> bool {
+        if word.len() <= 32 && word.is_ascii() {
+            let mut lowered = [0u8; 32];
+            let lowered = &mut lowered[..word.len()];
+            lowered.copy_from_slice(word.as_bytes());
+            lowered.make_ascii_lowercase();
+            return std::str::from_utf8(lowered).is_ok_and(|lowered| set.contains(lowered));
+        }
+        let lowered: Cow<'_, str> = Cow::Owned(word.chars().flat_map(char::to_lowercase).collect());
+        set.contains(&*lowered)
     }
 
     /// Drops the words of every comment line that names people: one that starts with a label and a
@@ -104,12 +126,7 @@ impl NameLabels {
 
     /// Whether `word` is the first word of a label, ignoring case.
     fn begins_a_label(&self, word: &str) -> bool {
-        Self::is_one_of(word, &self.firsts)
-    }
-
-    /// Whether `word` is one of `words`, lower-cased, ignoring its case.
-    fn is_one_of(word: &str, words: &[Box<str>]) -> bool {
-        words.iter().any(|one| Self::same(word, one))
+        Self::holds(&self.firsts, word)
     }
 
     /// Whether `word` is `lowered`, ignoring its case.
@@ -123,11 +140,7 @@ impl NameLabels {
     /// `COPYRIGHT`, which starts its holders' names wherever it is in a line: `<!-- Original image
     /// Copyright Dave Gandy -->`. A sentence about copyright writes it in lower case.
     fn is_notice(&self, word: &str) -> bool {
-        word.starts_with(char::is_uppercase)
-            && self
-                .lines
-                .iter()
-                .any(|line| !line.contains(' ') && Self::same(word, line))
+        word.starts_with(char::is_uppercase) && Self::holds(&self.notices, word)
     }
 
     /// Whether `line`, whose first word is `first`, starts with the words of a name line:
@@ -135,6 +148,9 @@ impl NameLabels {
     /// segmenter's, so a colon or a bracket after it does not matter; the rest are read word by
     /// word.
     fn begins_a_name_line(&self, first: &str, line: &str) -> bool {
+        if !Self::holds(&self.line_firsts, first) {
+            return false;
+        }
         self.lines.iter().any(|entry| {
             let mut wanted = entry.split(' ');
             let mut written = line.split_whitespace().skip(1);
