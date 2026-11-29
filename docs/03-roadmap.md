@@ -284,6 +284,15 @@ Nothing in this phase checks a word. It builds everything that will judge the wo
     rest. The default is chosen by measurement, since most people never change it.
 - `orthra pack install` with checksums.
 - Suggestions ranked by the project lexicon, casing restored, and `inconsistent-spelling`.
+  **`inconsistent-spelling` built (2026-11-29), per file** (`01-architecture.md` §5): VarCon's pairs
+  each English writes only its own way, as en-GB's `variants`. Telling a file's fewer words whatever
+  the counts was 27 findings on the zero corpus with both Englishes on, among them the LSP's
+  American text with three words one way and two the other; told only when one way has three or more
+  and three times the other's, and a hyphen's `rust-analyzer` left out, 11, each one word in a file
+  written the other way throughout (phrost 7, Helix 4). Of those, `just zero` sees phrost's 7, the
+  one project it checks with en-GB. A keystroke and a cold check cost what they did (helix p95
+  1.26-1.33 ms against 1.29-1.31; phrost cold 11.45-11.67 ms against 11.34-11.40, over its 10 on
+  this VM before and after), and RSS 0.1 to 0.4 MB more, the index of the pairs.
 - **Suggestions ranked by how often a word is written** (built 2026-11-06): a pack may name a
   `frequency` file, and its dictionary's corrections are ordered by it among those as near. uk-UA
   installs FrequencyWords' list as a second source of its `install.toml`. On UA-GEC this took top-1

@@ -31,3 +31,7 @@ name-labels = ["author", "authors", "contributor", "contributors", "credits", "m
 # A comment line that starts with one of these, colon or not, names people too: `Copyright (c)
 # 2009 Salvatore Sanfilippo`, and Xcode's `Created by Olivier Poitrey on 9/21/09.`
 name-lines = ["copyright", "created by"]
+# Words en-GB writes one way and en-US another, neither writing the other's: `colour` for `color`,
+# `centre` for `center`. A file with both packs on that writes words both ways is told which of
+# its words are the fewer (`inconsistent-spelling`).
+variants = { of = "en-US", file = "variants.tsv" }

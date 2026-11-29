@@ -15,6 +15,7 @@ use orthra_packs::Packs;
 use orthra_segment::Word;
 use orthra_text::TextRange;
 
+pub mod inconsistent_spelling;
 pub mod known_typo;
 pub mod mixed_script;
 pub mod unknown_word;
@@ -44,6 +45,10 @@ pub struct DocFacts<'a> {
     pub verdicts: &'a [Verdict],
     /// The kind of span each word was found in, in the same order.
     pub places: &'a [SpanKind],
+    /// One per word, in the same order: whether a words file, an `orthra: ignore` directive or the
+    /// host's own words accepted it, rather than the packs. A person listed it, so it is meant as
+    /// written.
+    pub listed: &'a [bool],
     /// What the document's strings are, read off its path.
     pub strings: Strings,
     pub packs: &'a Packs,
@@ -109,5 +114,6 @@ pub fn builtin() -> Vec<Box<dyn Check>> {
         // Before unknown-word: a word that is another layout's word is that finding at its site.
         Box::new(wrong_layout::WrongLayout),
         Box::new(unknown_word::UnknownWord),
+        Box::new(inconsistent_spelling::InconsistentSpelling),
     ]
 }

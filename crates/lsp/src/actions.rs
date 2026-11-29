@@ -102,7 +102,10 @@ pub(crate) fn plan(state: &mut State, uri: &Uri, range: Range) -> Option<Plan> {
             continue;
         };
         if let [fix] = finding.fixes.as_slice()
-            && matches!(finding.code.0, "known-typo" | "mixed-script")
+            && matches!(
+                finding.code.0,
+                "known-typo" | "mixed-script" | "inconsistent-spelling"
+            )
         {
             exact.push((
                 diagnostic.range,
@@ -129,8 +132,12 @@ pub(crate) fn plan(state: &mut State, uri: &Uri, range: Range) -> Option<Plan> {
         };
         planned.push(Planned {
             window: (unknown && fixes.len() > 1).then(|| Window::around(&text, finding.range)),
-            // A known typo's fix, and a mixed word in one script, are the fix: nothing to choose.
-            preferred: matches!(finding.code.0, "known-typo" | "mixed-script"),
+            // A known typo's fix, a mixed word in one script, and the file's own way of spelling a
+            // word are the fix: nothing to choose.
+            preferred: matches!(
+                finding.code.0,
+                "known-typo" | "mixed-script" | "inconsistent-spelling"
+            ),
             ignore: comment.and_then(|(open, close)| {
                 ignore_edit(&text, &index, encoding, listed, open, close)
             }),

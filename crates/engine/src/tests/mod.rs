@@ -4,6 +4,7 @@ mod escapes;
 mod explained;
 mod generated;
 mod host_agnostic;
+mod inconsistent_spelling;
 mod incumbent;
 mod lazy_packs;
 mod rare_words;

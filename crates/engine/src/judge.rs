@@ -33,6 +33,14 @@ pub enum Why {
     Packs,
 }
 
+impl Why {
+    /// Whether a person or the host listed the word, rather than a rule finding it: what a list
+    /// names is meant as written (`DocFacts::listed`).
+    pub(crate) fn is_listed(self) -> bool {
+        matches!(self, Why::WordsFile | Why::Directive | Why::HostVocabulary)
+    }
+}
+
 /// Everything a verdict reads beyond the word itself, for one document.
 pub(crate) struct Judge<'a> {
     pub(crate) packs: &'a Packs,

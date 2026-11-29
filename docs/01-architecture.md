@@ -250,14 +250,23 @@ to say so in its commit and report a measured delta.
 
 **The built-in checks:**
 
-| code                    | fires when                                              | confidence                           | default severity |
-| ----------------------- | ------------------------------------------------------- | ------------------------------------ | ---------------- |
-| `known-typo`            | a pack's `typos.tsv` lists the word                     | high; the fix is exact and preferred | warning          |
-| `unknown-word`          | no enabled pack for the word's script accepts it        | medium                               | information      |
-| `mixed-script`          | the word mixes letters from two scripts                 | high                                 | warning          |
-| `repeated-word`         | "the the", in prose spans only                          | high                                 | information      |
-| `inconsistent-spelling` | the project writes one word two ways (`colour`/`color`) | medium; needs the lexicon            | hint             |
-| `confusable`            | the context tier only (`04-context.md`)                 | an opinion; separate `source`        | hint             |
+| code                    | fires when                                           | confidence                           | default severity |
+| ----------------------- | ---------------------------------------------------- | ------------------------------------ | ---------------- |
+| `known-typo`            | a pack's `typos.tsv` lists the word                  | high; the fix is exact and preferred | warning          |
+| `unknown-word`          | no enabled pack for the word's script accepts it     | medium                               | information      |
+| `mixed-script`          | the word mixes letters from two scripts              | high                                 | warning          |
+| `repeated-word`         | "the the", in prose spans only                       | high                                 | information      |
+| `inconsistent-spelling` | a file writes a word the way it clearly writes fewer | high; the fix is the file's way      | warning          |
+| `confusable`            | the context tier only (`04-context.md`)              | an opinion; separate `source`        | hint             |
+
+**`inconsistent-spelling` is per file** (built 2026-11-29,
+`crates/checks/src/inconsistent_spelling.rs`): a pack's `variants` names another pack and the words
+each writes only its own way, en-GB's from VarCon against en-US's (`packs/en-GB/variants.tsv`, 1 312
+rows). With both on, a file's prose words in lower case that one pack's dictionary has and the
+other's has not are counted each way, and when one way has three or more and three times the
+other's, the other's are told, with the first way as their fix. A word a list names, a capital, code
+and a word joined by a hyphen (`rust-analyzer`) are not counted. A file is enough: what one file
+writes says how it was meant, and its findings stay a function of its own text (§1.2).
 
 **One finding per site.** When two checks claim the same range, the first one in the registry's
 order wins. `known-typo` comes before `unknown-word`, so a known typo is never reported twice. That

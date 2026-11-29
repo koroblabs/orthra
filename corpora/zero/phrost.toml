@@ -5,5 +5,6 @@
 # is the diff somebody reads.
 
 [counts]
+"inconsistent-spelling" = 7
 "known-typo" = 34
 "unknown-word" = 390

@@ -25,6 +25,7 @@ mod tests;
 use crate::{
     installed::{self, Install},
     typos::{Fixes, KnownTypos},
+    variants::Variants,
     vocabulary::Vocabulary,
     word_list::WordList,
 };
@@ -75,6 +76,8 @@ pub struct Pack {
     name_labels: Vec<Box<str>>,
     /// Lower-cased words that start a comment line naming people, colon or not: `copyright`.
     name_lines: Vec<Box<str>>,
+    /// The words this pack writes its own way and another pack another: en-GB's `colour`.
+    variants: Option<Variants>,
 }
 
 impl Pack {
@@ -389,6 +392,22 @@ impl Pack {
         };
         let name_labels = lowered_list("name-labels");
         let name_lines = lowered_list("name-lines");
+        let variants = match table.get("variants") {
+            None => None,
+            Some(value) => {
+                let field = |key: &str| {
+                    value
+                        .get(key)
+                        .and_then(toml::Value::as_str)
+                        .ok_or_else(|| PackError(format!("`variants.{key}` is not a string")))
+                };
+                let file = field("file")?;
+                Some(
+                    Variants::new(field("of")?, embedded(file)?)
+                        .map_err(|why| PackError(format!("{file}: {why}")))?,
+                )
+            }
+        };
         Ok(Pack {
             tag,
             script,
@@ -405,6 +424,7 @@ impl Pack {
             normalize,
             name_labels,
             name_lines,
+            variants,
         })
     }
 
@@ -425,6 +445,11 @@ impl Pack {
         &self.name_labels
     }
 
+    /// The words this pack writes its own way and another pack another, when it says which.
+    pub fn variants(&self) -> Option<&Variants> {
+        self.variants.as_ref()
+    }
+
     /// Words that start a comment line naming people, colon or not: `Copyright`.
     pub fn name_lines(&self) -> &[Box<str>] {
         &self.name_lines
@@ -435,6 +460,13 @@ impl Pack {
     pub fn accepts(&self, word: &str) -> bool {
         let word = self.normalized(word);
         self.vocabulary.accepts(&word) || self.dictionaries.get().main.check(&word)
+    }
+
+    /// Whether the pack's own dictionary accepts `word`, after normalization, leaving out the
+    /// vocabulary: en-GB shares en-US's words of software, and accepts `behavior` from them, which
+    /// says nothing of how British English writes it.
+    pub fn dictionary_accepts(&self, word: &str) -> bool {
+        self.dictionaries.get().main.check(&self.normalized(word))
     }
 
     /// Whether the pack's rare words accept `word`, after normalization: its rare dictionary, its

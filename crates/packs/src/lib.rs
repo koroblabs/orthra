@@ -8,6 +8,7 @@ pub mod installed;
 pub mod locale_path;
 pub mod pack;
 pub mod typos;
+pub mod variants;
 mod vocabulary;
 mod word_list;
 

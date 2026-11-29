@@ -282,6 +282,9 @@ down. A rise fails until `--update-baseline` records it, and the commit that doe
 `--baseline <file>` names a baseline kept elsewhere: `just zero` ratchets every project of the zero
 corpus against `corpora/zero/<project>.toml`, committed here because the projects live in `.cache/`,
 which is not. A planted rise fails it; a planted slack is lowered and written back.
+`inconsistent-spelling` came in as phrost's 7 (2026-11-29): one word a file writes the American way
+in docs written British throughout (`artifact`, `analyzer`), and `modelled` in a Rust file written
+American. Each is a real inconsistency of phrost v0.1.0, not a word orthra misread.
 
 ---
 

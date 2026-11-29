@@ -14,6 +14,7 @@ import io
 import os
 import re
 import sys
+import tarfile
 import urllib.request
 import zipfile
 
@@ -207,6 +208,13 @@ EN_GB = {
     "en_GB.dic": (f"{GB}/index.dic", "869fe17ba4ee4b5401c60a666ee2d6a3dcc237f460b7294435df1cc6a799aa57"),
     "LICENSE.dictionary": (f"{GB}/license", "81b644347b40804c25811267efbea024a30b2bb1642fefa9c9c50f7b0bbcb67f"),
 }
+# VarCon, from the same 2020.12.07 release as SCOWL: each word's American, British, Canadian and
+# Australian spellings. `variants.tsv` is the pairs each of en-US and en-GB writes only its own way,
+# which `inconsistent-spelling` reads.
+VARCON = (
+    "https://downloads.sourceforge.net/project/wordlist/VarCon/2020.12.07/varcon-2020.12.07.tar.gz",
+    "3b0720c5718008f37c02658a83d51d5598dd86531f0a2206d410c854006cb184",
+)
 EN_GB_TOML = """\
 # en-GB: built by tools/packs.py from the sources in SOURCES.md. Do not edit by hand.
 tag = "en-GB"
@@ -241,6 +249,10 @@ name-labels = ["author", "authors", "contributor", "contributors", "credits", "m
 # A comment line that starts with one of these, colon or not, names people too: `Copyright (c)
 # 2009 Salvatore Sanfilippo`, and Xcode's `Created by Olivier Poitrey on 9/21/09.`
 name-lines = ["copyright", "created by"]
+# Words en-GB writes one way and en-US another, neither writing the other's: `colour` for `color`,
+# `centre` for `center`. A file with both packs on that writes words both ways is told which of
+# its words are the fewer (`inconsistent-spelling`).
+variants = { of = "en-US", file = "variants.tsv" }
 """
 EN_GB_SOURCES = """\
 # en-GB — sources
@@ -248,10 +260,11 @@ EN_GB_SOURCES = """\
 Built by `python3 -I tools/packs.py en-GB`. Every file is fetched from a pinned source and checked
 by SHA-256 before it is written.
 
-| file                     | source                                                                                                                                                      | license                              |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `en_GB.aff`, `en_GB.dic` | [wooorm/dictionaries](https://github.com/wooorm/dictionaries) `dictionary-en-gb` at `8cfea406`: the SCOWL en_GB-ise Hunspell dictionary, version 2020.12.07 | MIT AND BSD, in `LICENSE.dictionary` |
-| known typos, vocabulary  | en-US's, by relative path (`../en-US/SOURCES.md`)                                                                                                           | as there                             |
+| file                     | source                                                                                                                                                                                                                                                                                                                                                                                                                                                                | license                                           |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `en_GB.aff`, `en_GB.dic` | [wooorm/dictionaries](https://github.com/wooorm/dictionaries) `dictionary-en-gb` at `8cfea406`: the SCOWL en_GB-ise Hunspell dictionary, version 2020.12.07                                                                                                                                                                                                                                                                                                           | MIT AND BSD, in `LICENSE.dictionary`              |
+| known typos, vocabulary  | en-US's, by relative path (`../en-US/SOURCES.md`)                                                                                                                                                                                                                                                                                                                                                                                                                     | as there                                          |
+| `variants.tsv`           | [VarCon](http://wordlist.aspell.net/varcon-readme/) `varcon-2020.12.07.tar.gz` from SourceForge: the lines of `varcon.txt` with one preferred American spelling (`A`) that is not British (no `B` or `Z`, preferred or variant) and one preferred British spelling (`B`) that is not American (no `A`), both in lower case, under a headword of SCOWL level 70 or less in a cluster marked `<verified>`, without the lines whose spelling depends on the sense (`\\|`) | SCOWL's; VarCon's README is in `LICENSE.variants` |
 """
 WORDS_CSV = (f"{TYPOS}/crates/typos-dict/assets/words.csv", "bcd34f5e29d82ae21f6b1d7c6268c69166c51949537a11354d70eb542f4bf39e")
 
@@ -570,12 +583,58 @@ def is_british(lower, british):
     return any(len(c) > 2 and c in british for c in candidates)
 
 
+def varcon_pairs():
+    """VarCon's pairs each of American and British English writes only its own way, as
+    `(american, british)`, and its README, which is its license (see `VARCON`)."""
+    archive = tarfile.open(fileobj=io.BytesIO(get(*VARCON)), mode="r:gz")
+    read = lambda name: archive.extractfile(f"varcon-2020.12.07/{name}").read()
+    pairs = set()
+    level = None
+    for line in read("varcon.txt").decode("iso-8859-1").splitlines():
+        if line.startswith("#"):
+            # Only a cluster VarCon's author checked: an unchecked one has `perv` as American and
+            # `prev` as British.
+            found = re.search(r"\(level (\d+)\)", line)
+            level = int(found.group(1)) if found and "<verified>" in line else None
+            continue
+        # A spelling that depends on the sense, `prize | reward` beside `prise | otherwise`, is
+        # left out: either spelling is right in one of them.
+        if not line.strip() or " | " in line or level is None or level > 70:
+            continue
+        entries = []
+        for part in line.split(" / "):
+            tags, _, word = part.partition(": ")
+            entries.append((tags.split(), word.strip()))
+        # With no `Z` on the line, `B` is `Z` too (VarCon's README).
+        has_z = any(tag[0] == "Z" for tags, _ in entries for tag in tags)
+        def categories(tags):
+            out = {tag[0] for tag in tags}
+            return out | {"Z"} if "B" in out and not has_z else out
+        american = [(tags, word) for tags, word in entries if "A" in tags]
+        british = [(tags, word) for tags, word in entries if "B" in tags]
+        if len(american) != 1 or len(british) != 1:
+            continue
+        (us_tags, us), (gb_tags, gb) = american[0], british[0]
+        if us == gb or categories(us_tags) & {"B", "Z"} or "A" in categories(gb_tags):
+            continue
+        if us.islower() and gb.islower():
+            pairs.add((us, gb))
+    return sorted(pairs), read("README")
+
+
 def en_gb():
     out = os.path.join(ROOT, "packs", "en-GB")
     os.makedirs(out, exist_ok=True)
     for name, (url, digest) in EN_GB.items():
         with open(os.path.join(out, name), "wb") as f:
             f.write(get(url, digest))
+    pairs, license = varcon_pairs()
+    with open(os.path.join(out, "variants.tsv"), "w", encoding="utf-8") as f:
+        f.write("# en-US's spelling, then en-GB's, of words each writes only its own way (see SOURCES.md).\n")
+        for us, gb in pairs:
+            f.write(f"{us}\t{gb}\n")
+    with open(os.path.join(out, "LICENSE.variants"), "wb") as f:
+        f.write(license)
     with open(os.path.join(out, "pack.toml"), "w", encoding="utf-8") as f:
         f.write(EN_GB_TOML)
     with open(os.path.join(out, "SOURCES.md"), "w", encoding="utf-8") as f:

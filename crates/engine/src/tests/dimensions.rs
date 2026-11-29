@@ -7,7 +7,7 @@ use orthra_testkit::fixture::Fixture;
 
 use super::subject::Orthra;
 
-fn check(source: &str, edits: &[(&str, &str)], expect: Expect) {
+pub(super) fn check(source: &str, edits: &[(&str, &str)], expect: Expect) {
     let fixture = Fixture::parse(source);
     let mut text = fixture.subject().text.clone();
     let edits: Vec<Edit> = edits

@@ -19,7 +19,7 @@ fn a_flag_says_which_host_reads_a_file_and_whether_its_text_is_as_written() {
         > Teh end, $0 and @a@ as written.
           ^^^ known-typo
 
-        //- /src/lib.rs
+        //- /src/lib.rs  lang=en-US,en-GB
         /// Retruns the fi$0rst item.
         "#,
     );
@@ -28,9 +28,10 @@ fn a_flag_says_which_host_reads_a_file_and_whether_its_text_is_as_written() {
         .iter()
         .map(|file| {
             format!(
-                "{} host={:?} raw={} expected={:?}\n{}",
+                "{} host={:?} lang={:?} raw={} expected={:?}\n{}",
                 file.path,
                 file.host,
+                file.languages,
                 file.raw,
                 file.expected.as_ref().map(Vec::len),
                 file.text
@@ -38,16 +39,16 @@ fn a_flag_says_which_host_reads_a_file_and_whether_its_text_is_as_written() {
         })
         .collect();
     expect![[r#"
-        /orthra.toml host=None raw=false expected=None
+        /orthra.toml host=None lang=None raw=false expected=None
         languages = ["en-US", "uk-UA"]
         ---
-        /run.sh host=Some("shell") raw=true expected=None
+        /run.sh host=Some("shell") lang=None raw=true expected=None
         echo "$0 @a@b"
         ---
-        /notes.md host=None raw=false expected=Some(1)
+        /notes.md host=None lang=None raw=false expected=Some(1)
         Teh end, $0 and @a@ as written.
         ---
-        /src/lib.rs host=None raw=false expected=None
+        /src/lib.rs host=None lang=Some(["en-US", "en-GB"]) raw=false expected=None
         /// Retruns the first item.
     "#]]
     .assert_eq(&rendered.join("---\n"));

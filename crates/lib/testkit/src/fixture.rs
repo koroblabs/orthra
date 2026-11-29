@@ -15,6 +15,7 @@
 //!
 //! What the flags mean is orthra's:
 //! - `host=<id>` checks the file with that host instead of the one its path implies;
+//! - `lang=<tag>,<tag>` checks it with those packs instead of en-US alone;
 //! - `raw` (the kit's) leaves markers in the text, for a host whose own syntax collides with them;
 //! - `expect` says the file is written as an annotated rendering (`annotate`), so its text and its
 //!   expected findings are one artifact. Its text is left as written, since cutting a marker would
@@ -40,6 +41,8 @@ pub struct FixtureFile {
     pub path: String,
     pub text: String,
     pub host: Option<String>,
+    /// `lang=`: the packs to check the file with, when not en-US alone.
+    pub languages: Option<Vec<String>>,
     pub raw: bool,
     /// `expect`: the file was written as an annotated rendering, and these are its annotations;
     /// `text` is the text it renders.
@@ -90,12 +93,15 @@ impl FixtureFile {
     fn new(file: &lspkit_fixture::File) -> FixtureFile {
         let path = file.path();
         let mut host = None;
+        let mut languages = None;
         let mut expect = false;
         for flag in file.flags() {
             if flag == "expect" {
                 expect = true;
             } else if let Some(id) = flag.strip_prefix("host=") {
                 host = Some(id.to_owned());
+            } else if let Some(tags) = flag.strip_prefix("lang=") {
+                languages = Some(tags.split(',').map(str::to_owned).collect());
             } else {
                 panic!("unknown fixture flag {flag:?} on {path}");
             }
@@ -110,6 +116,7 @@ impl FixtureFile {
             path: path.to_owned(),
             text,
             host,
+            languages,
             raw: file.is_verbatim() && !expect,
             expected,
         }

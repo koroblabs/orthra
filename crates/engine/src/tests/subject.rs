@@ -1,6 +1,9 @@
 //! The engine as the harness's subject, so every dimension runs on the real pipeline.
 
-use std::sync::{Arc, OnceLock};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, OnceLock},
+};
 
 use orthra_harness::subject::{Edit, Observed, Session, Subject};
 use orthra_packs::Packs;
@@ -13,6 +16,24 @@ pub(super) fn packs() -> Arc<Packs> {
     static PACKS: OnceLock<Arc<Packs>> = OnceLock::new();
     PACKS
         .get_or_init(|| Arc::new(Packs::builtin(&["en-US"]).expect("en-US loads")))
+        .clone()
+}
+
+/// The packs a fixture's subject asks for with `lang=`, each set read once per test process.
+fn packs_for(fixture: &Fixture) -> Arc<Packs> {
+    let Some(tags) = &fixture.subject().languages else {
+        return packs();
+    };
+    static SETS: OnceLock<Mutex<HashMap<Vec<String>, Arc<Packs>>>> = OnceLock::new();
+    let mut sets = SETS
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    sets.entry(tags.clone())
+        .or_insert_with(|| {
+            let tags: Vec<&str> = tags.iter().map(String::as_str).collect();
+            Arc::new(Packs::builtin(&tags).expect("the fixture's packs load"))
+        })
         .clone()
 }
 
@@ -45,7 +66,7 @@ impl Subject for Orthra {
 
     fn open(&self, fixture: &Fixture, text: &str) -> OrthraSession {
         OrthraSession {
-            engine: Engine::with_packs(packs()),
+            engine: Engine::with_packs(packs_for(fixture)),
             language: Orthra::language(fixture),
             text: text.to_owned(),
             parsed: Parsed::default(),

@@ -34,6 +34,10 @@ findings at all.
 - **`wrong-layout`**: `руддщ цщкдв` is `hello world` typed with the Ukrainian layout still on. The
   fix is the same keys in the other layout. It only fires when every word of the run is another
   layout's word, so Ukrainian prose stays Ukrainian.
+- **`inconsistent-spelling`**: with both Englishes on, as they are by default, a word written the
+  other way from the rest of its file: `colour` once in a file that writes `color` nine times. The
+  fix is the file's way. A file written both ways about as often says nothing, since there is no
+  telling which was meant, and neither does a word your words file lists.
 
 Things that are never words are never checked:
 

@@ -37,6 +37,12 @@ pub(crate) fn diagnostic(
             None => format!("`{word}` is a known misspelling"),
         },
         "mixed-script" => format!("`{word}` mixes letters from more than one script"),
+        "inconsistent-spelling" => match finding.fixes.first() {
+            Some(fix) => {
+                format!("`{word}` is spelled unlike most of this file, which writes `{fix}`")
+            }
+            None => format!("`{word}` is spelled unlike most of this file"),
+        },
         _ => format!("`{word}` is not a known word"),
     };
     Some(Diagnostic {

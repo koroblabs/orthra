@@ -289,11 +289,14 @@ impl Engine {
             declared: &self.declared,
         };
         let lexicon = &mut self.lexicon;
-        let verdicts: Vec<Verdict> = words
+        let (verdicts, listed): (Vec<Verdict>, Vec<bool>) = words
             .iter()
             .zip(&places)
-            .map(|(word, place)| judge.verdict(lexicon, text, word, *place).0)
-            .collect();
+            .map(|(word, place)| {
+                let (verdict, why) = judge.verdict(lexicon, text, word, *place);
+                (verdict, why.is_listed())
+            })
+            .unzip();
         let packs = &self.packs;
 
         let facts = DocFacts {
@@ -301,6 +304,7 @@ impl Engine {
             words: &words,
             verdicts: &verdicts,
             places: &places,
+            listed: &listed,
             strings,
             packs,
         };
