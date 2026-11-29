@@ -27,3 +27,25 @@ int greet(int length) {
     __asm__("nop");
     return index;
 }
+
+/* Names declared after their type, which no keyword names. */
+#include <string.h> /* memset and the like */
+#define CLAMP(value, low, high) ((value) < (low) ? (low) : (value))
+// NOLINT(readability-magic-numbers)
+typedef unsigned long counter_t;
+typedef struct {
+    int width, height;
+    char *caption;
+    unsigned flags : 3;
+} canvas_t;
+typedef int (*visitor_fn)(const char *path, void *context);
+static const char *const greetings[] = {"Hello", "Goodbye"};
+size_t measure(const struct canvas *surface, size_t limit);
+void register_handler(void (*handler)(int signal), int priority) {
+    counter_t visits = 0, misses = 0;
+    for (int attempt = 0; attempt < 3; attempt++) {
+        visits += attempt;
+    }
+    memset(&visits, 0, sizeof visits);
+}
+Array(char) buffer;

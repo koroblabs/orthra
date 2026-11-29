@@ -5,7 +5,7 @@ use toml::{Table, Value};
 
 use super::{
     CharRule, CommentRule, Declare, Embed, HeredocRule, Interpolation, List, Mark, Markup, Outside,
-    Rules, Scope, SkipRule, Starts, StringRule, When, Word,
+    Rules, Scope, SkipRule, Starts, StringRule, Typed, When, Word,
 };
 
 impl Rules {
@@ -18,6 +18,7 @@ impl Rules {
             reserved: strings(table.get("reserved"), "reserved")?,
             variable: char_of(table.get("variable"), "variable")?,
             jsx: flag(table.get("jsx"), "jsx")?,
+            directives: strings(table.get("directives"), "directives")?,
             ..Rules::default()
         };
         let identifier = text_of(table.get("identifier"), "identifier")?.unwrap_or_default();
@@ -140,6 +141,18 @@ impl Rules {
                 closure: char_of(declare.get("closure"), "declare.closure")?,
                 arrow: text_of(declare.get("arrow"), "declare.arrow")?,
                 rest: text_of(declare.get("rest"), "declare.rest")?,
+                typed: match declare.get("typed") {
+                    None => None,
+                    Some(typed) => Some(Typed {
+                        pointers: strings(typed.get("pointers"), "declare.typed.pointers")?,
+                        paths: strings(typed.get("paths"), "declare.typed.paths")?,
+                        annotation: text_of(typed.get("annotation"), "declare.typed.annotation")?,
+                        directive: text_of(typed.get("directive"), "declare.typed.directive")?,
+                        after: strings(typed.get("after"), "declare.typed.after")?,
+                        before: strings(typed.get("before"), "declare.typed.before")?,
+                        keywords: strings(typed.get("keywords"), "declare.typed.keywords")?,
+                    }),
+                },
                 scopes: Vec::new(),
                 lists: Vec::new(),
             };
@@ -160,6 +173,7 @@ impl Rules {
                         Some(Value::Integer(depth @ 1..=4)) => *depth as u32,
                         Some(_) => return Err("`declare.scope.depth` is not 1 to 4".to_owned()),
                     },
+                    cancel: strings(scope.get("cancel"), "declare.scope.cancel")?,
                 });
             }
             for list in tables(declare.get("list"), "declare.list")? {
@@ -181,6 +195,7 @@ impl Rules {
                 until: char_of(skip.get("until"), "skip.until")?,
                 line: flag(skip.get("line"), "skip.line")?,
                 string: flag(skip.get("string"), "skip.string")?,
+                after: text_of(skip.get("after"), "skip.after")?,
             });
         }
         for test in tables(table.get("test"), "test")? {
@@ -323,6 +338,17 @@ impl Rules {
         }
         for word in type_words {
             words.entry(word.clone()).or_default().type_start = true;
+        }
+        if let Some(typed) = &declare.typed {
+            for word in &typed.after {
+                words.entry(word.clone()).or_default().opens = true;
+            }
+            for word in &typed.before {
+                words.entry(word.clone()).or_default().ends = true;
+            }
+            for word in &typed.keywords {
+                words.entry(word.clone()).or_default().primitive = true;
+            }
         }
         if let Some(markup) = &self.markup {
             let mut values: Vec<u8> = self

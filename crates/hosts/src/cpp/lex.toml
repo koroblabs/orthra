@@ -11,6 +11,13 @@ reserved = [
 
 # A Doxygen comment opens with `/**`, `/*!`, `///` or `//!`; `/**/` and `////` are not, and nor is
 # `/***`.
+# A comment that is a directive to a tool, not prose: `// NOLINT(cppcoreguidelines-avoid-goto)`,
+# `// clang-format off`, `// IWYU pragma: keep`, `// SPDX-License-Identifier: MIT`.
+directives = [
+  "NOLINT", "clang-format", "clang-tidy", "cppcheck-suppress", "IWYU", "coverity", "LCOV_EXCL",
+  "SPDX-",
+]
+
 [[comment]]
 open = "///"
 doc = true

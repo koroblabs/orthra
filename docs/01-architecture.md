@@ -227,7 +227,19 @@ Kotlin, JavaScript, TypeScript and TSX have rules, and each is held to its sampl
   tree-sitter's PHP read a Blade template's `<?php` alone, and nothing read a Twig template. On
   Drupal's core, 708 templates, they report 13 findings: words in their comments and text, a
   `RESTFul` among them.
-- **Rules written, not yet held** (2026-11-29): 40 more languages have a `lex.toml` and a sample,
+- **Names after their type** (built 2026-11-29, `[declare.typed]`, `declare/typed.rs`): C's
+  declarations name the type first, `size_t length`, `char *name`, `struct point *origin`, a
+  function's parameters, a struct's fields, what a `typedef` names. A type begins where a
+  declaration may, at a statement's or a parameter's start or after a modifier, and runs over its
+  words, paths, generics, brackets and pointer marks; the word after it is a name when what follows
+  ends a declarator, `=`, `;`, `,`, `:`, `(`, `[` or `)`, and a function's `(` is one only when it
+  does not open with `*`, as a pointer's does, `void (*handler)(int)`. On 163 C files of the crates
+  beside orthra (mimalloc, zstd, tree-sitter, blake3, ring, aws-lc, sqlite), 129 give tree-sitter's
+  spans to the byte; the rest are tree-sitter's recovery from macros (`mi_decl_restrict void* f()`
+  declares `mi_decl_restrict`), the strings and comments of a directive's line, which the lexer
+  reads, and an `asm` block, which it skips. The findings are the same or fewer: zstd 285 to 270,
+  blake3 13 to 9, ring 82 to 81, the instructions of `asm` blocks.
+- **Rules written, not yet held** (2026-11-29): 39 more languages have a `lex.toml` and a sample,
   written by one agent per family. Some wait only on their rules taking up the string forms the
   engine now reads: a string whole with its quotes, as most queries capture one, or uncut, a value,
   a doubled close, an interpolation that closes with `)`. The rest wait on what the lexer cannot say

@@ -4,19 +4,24 @@
 
 use crate::{Token, rules::Mark};
 
-use super::{Declarer, Event, Last, Then};
+use super::{Declarer, Event, Last, Then, typed};
 
 impl Declarer<'_> {
     /// Whether a newline can end a member, which the scanner then says.
     pub(crate) fn reads_lines(&self) -> bool {
-        self.frames
-            .iter()
-            .any(|frame| matches!(frame.mark, Mark::Members))
+        self.typed.as_ref().is_some_and(typed::Typed::reads_lines)
+            || self
+                .frames
+                .iter()
+                .any(|frame| matches!(frame.mark, Mark::Members))
     }
 
     /// A newline at `depth`, which ends a member after a value: `size = 1` and then `area()`; a
     /// class's member alone on its line is a field, `static instances`.
     pub(crate) fn newline(&mut self, depth: u32, out: &mut Vec<Token>) {
+        if let Some(typed) = &mut self.typed {
+            typed.newline(depth);
+        }
         if let Some(member) = self.member
             && !member.key
             && member.depth == depth

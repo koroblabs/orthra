@@ -6,7 +6,12 @@ use crate::{Token, rules::Mark};
 use super::{Closed, Declarer, Event, Frame, Last, Pending, Tentative};
 
 impl Declarer<'_> {
-    pub(crate) fn open(&mut self, bracket: char, depth: u32, out: &mut Vec<Token>) {
+    pub(crate) fn open(&mut self, bracket: char, depth: u32, tight: bool, out: &mut Vec<Token>) {
+        if let Some(typed) = &mut self.typed
+            && let Some(name) = typed.open(bracket, depth, tight)
+        {
+            self.declare(name, out);
+        }
         if let Some(held) = self.held.take()
             && bracket == '['
         {
@@ -47,6 +52,16 @@ impl Declarer<'_> {
             frame.first = false;
         }
         let rules = self.rules;
+        // `enum kind lookup(`: a bracket that says the word named no scope.
+        let mut open = [0; 4];
+        let bracket_text: &str = bracket.encode_utf8(&mut open);
+        self.waiting.retain(|waiting| {
+            waiting.depth != depth
+                || !rules.scopes[waiting.scope]
+                    .cancel
+                    .iter()
+                    .any(|c| &**c == bracket_text)
+        });
         let mut entered = Vec::new();
         self.waiting.retain(|waiting| {
             if waiting.depth != depth {
@@ -115,6 +130,11 @@ impl Declarer<'_> {
 
     /// A literal: a number, a string, a character. What follows it is not a closure's `|`.
     pub(crate) fn value(&mut self, depth: u32, out: &mut Vec<Token>) {
+        if let Some(typed) = &mut self.typed
+            && let Some(name) = typed.value(depth)
+        {
+            self.declare(name, out);
+        }
         if let Some(held) = self.held.take() {
             self.declare(held, out);
         }
@@ -135,7 +155,12 @@ impl Declarer<'_> {
         }
     }
 
-    pub(crate) fn close(&mut self, depth: u32, out: &mut Vec<Token>) {
+    pub(crate) fn close(&mut self, bracket: char, depth: u32, out: &mut Vec<Token>) {
+        if let Some(typed) = &mut self.typed
+            && let Some(name) = typed.close(bracket, depth)
+        {
+            self.declare(name, out);
+        }
         if let Some(held) = self.held.take() {
             self.declare(held, out);
         }

@@ -13,6 +13,7 @@ use crate::{
 
 mod brackets;
 mod follows;
+mod typed;
 
 pub(crate) struct Declarer<'a> {
     rules: &'a Declare,
@@ -59,6 +60,8 @@ pub(crate) struct Declarer<'a> {
     /// How many scopes the word just read began waiting for: none, when a mark that a name
     /// takes follows it, `{ class: "card" }`.
     began: usize,
+    /// Names declared after their type, for a language with `[declare.typed]`.
+    typed: Option<typed::Typed>,
     last: Last,
 }
 
@@ -216,6 +219,7 @@ impl<'a> Declarer<'a> {
             colon: None,
             type_start: None,
             began: 0,
+            typed: rules.typed.as_ref().map(|_| typed::Typed::new()),
             last: Last::Nothing,
         }
     }
@@ -254,6 +258,23 @@ impl<'a> Declarer<'a> {
         self.began = 0;
         let reserved = known.is_some_and(|known| known.reserved);
         let skip = modifies && known.is_some_and(|known| known.skip);
+        if let Some(typed) = &mut self.typed {
+            let role = if known.is_some_and(|known| known.after || known.path) {
+                typed::Role::Tag
+            } else if reserved {
+                typed::Role::Reserved
+            } else if skip {
+                typed::Role::Modifier
+            } else {
+                typed::Role::Name
+            };
+            let opens = known.is_some_and(|known| known.opens);
+            let ends = known.is_some_and(|known| known.ends);
+            let primitive = known.is_some_and(|known| known.primitive);
+            if let Some(name) = typed.word(range, role, opens, ends, primitive, depth) {
+                self.declare(name, out);
+            }
+        }
         // A keyword after `::` or `->` is a name: `Foo::class`.
         let accessed = matches!(self.last, Last::Mark { access: true });
         self.last = Last::Word {
@@ -421,7 +442,17 @@ impl<'a> Declarer<'a> {
         self.settle(Event::Mark(mark), depth, out);
         // `async *stream()`: a member's name read past by a mark, and still to come.
         let kept = self.member.is_some_and(|member| member.depth == depth);
+        if let (Some(typed), Some(rules)) = (&mut self.typed, &self.rules.typed)
+            && let Some(name) = typed.mark(rules, mark, depth, tight)
+        {
+            self.declare(name, out);
+        }
         let last = self.last;
+        // `enum Kind KINDS[2] = {`: a mark that says the word named no scope.
+        let scopes = &self.rules.scopes;
+        self.waiting.retain(|waiting| {
+            waiting.depth != depth || !scopes[waiting.scope].cancel.iter().any(|c| &**c == mark)
+        });
         // A keyword followed as a name is, `{ type: "card" }`, `item.class`, begins nothing.
         if matches!(mark, ":" | "," | "." | "?." | "?:" | "?" | "=") {
             let began = std::mem::take(&mut self.began);

@@ -377,8 +377,17 @@ impl<'a> Scanner<'a> {
                 }
             }
         };
-        let kind = if rule.doc { Kind::Doc } else { Kind::Comment };
-        self.push(start, end, kind);
+        // A tool's comment, `// NOLINT(...)`, is no prose.
+        let text = self.text[body..end].trim_start();
+        if !self
+            .rules
+            .directives
+            .iter()
+            .any(|directive| text.starts_with(&**directive))
+        {
+            let kind = if rule.doc { Kind::Doc } else { Kind::Comment };
+            self.push(start, end, kind);
+        }
         self.at = end;
         true
     }
@@ -398,9 +407,15 @@ impl<'a> Scanner<'a> {
         if let Some(rule) = known
             .and_then(|known| known.skip_rule)
             .map(|index| &rules.skips[index])
-            // `import.meta`, `info.import`, `{ import: 102 }`: an object's, and no keyword.
-            .filter(|_| {
+            // `import.meta`, `info.import`, `{ import: 102 }`: an object's, and no keyword; and
+            // `pragma(env)` is no `#pragma`.
+            .filter(|rule| {
                 !(self.text[end..].starts_with(['.', ':']) || self.text[..start].ends_with('.'))
+                    && rule.after.as_deref().is_none_or(|after| {
+                        self.text[..start]
+                            .trim_end_matches([' ', '\t'])
+                            .ends_with(after)
+                    })
             })
         {
             let mut at = end;
@@ -474,10 +489,17 @@ impl<'a> Scanner<'a> {
     fn skip_end(&self, from: usize, until: char, line: bool) -> usize {
         let stop = self.rules.outside.as_ref().map(|rule| &*rule.close);
         let rest = &self.text[from..];
+        // A comment ends it too: `#include <string.h> /* memset */`.
         let to = rest
             .find(until)
             .into_iter()
             .chain(stop.and_then(|stop| rest.find(stop)))
+            .chain(
+                self.rules
+                    .comments
+                    .iter()
+                    .filter_map(|rule| rest.find(&*rule.open)),
+            )
             .min()
             .map_or(self.bytes.len(), |i| from + i);
         if line {
@@ -519,7 +541,9 @@ impl<'a> Scanner<'a> {
         match c {
             '(' | '[' | '{' => {
                 self.value_ended = false;
-                self.declarer.open(c, self.depth, self.out);
+                // Right after a name, as a call's `(` is: `swap(*a, *b)`, not `int (*handler)`.
+                let tight = start > 0 && self.rules.names(self.bytes[start - 1]);
+                self.declarer.open(c, self.depth, tight, self.out);
                 if c == '{'
                     && let Some(test) = &mut self.test
                     && !test.open
@@ -543,7 +567,7 @@ impl<'a> Scanner<'a> {
                     }
                     return;
                 }
-                self.declarer.close(self.depth, self.out);
+                self.declarer.close(c, self.depth, self.out);
                 self.at += 1;
                 // A block's `}` ends a statement, after which a `/` opens a regular expression.
                 self.value_ended = c != '}';

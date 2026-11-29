@@ -1,16 +1,21 @@
 # Where prose is in C, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Comments, Doxygen, the text of strings, and the names a file declares. A name written
-# after a type, `size_t length` or `char *name`, has no keyword before it, and is only found here
-# after a type keyword with nothing between.
+# as rules. Comments, Doxygen, the text of strings, and the names a file declares.
 
 # Words never declared as the name after a keyword.
 reserved = [
   "break", "case", "continue", "default", "do", "else", "for", "goto", "if", "return", "sizeof",
-  "switch", "typedef", "while",
+  "switch", "while",
 ]
 
 # A Doxygen comment opens with `/**`, `/*!`, `///` or `//!`; `/**/` and `////` are not, and nor is
 # `/***`.
+# A comment that is a directive to a tool, not prose: `// NOLINT(cppcoreguidelines-avoid-goto)`,
+# `// clang-format off`, `// IWYU pragma: keep`, `// SPDX-License-Identifier: MIT`.
+directives = [
+  "NOLINT", "clang-format", "clang-tidy", "cppcheck-suppress", "IWYU", "coverity", "LCOV_EXCL",
+  "SPDX-",
+]
+
 [[comment]]
 open = "///"
 doc = true
@@ -45,26 +50,33 @@ prefixes = ["L", "u", "U", "u8"]
 quote = "'"
 escape = '\'
 
-# Names being declared, never a use. What a type keyword leaves before the name is read past:
-# `unsigned long count`, `const char`.
+# Names being declared, never a use: a name after its type, `size_t length`, `char *name`,
+# `struct point *origin`, a function's and its parameters', a struct's fields, and what a
+# `typedef` names. Modifiers come before a type, or between its parts, `char const *`.
 [declare]
-after = [
-  "struct", "union", "enum", "define", "int", "char", "short", "long", "float", "double", "void",
-  "bool", "_Bool", "signed", "unsigned",
-]
+after = ["struct", "union", "enum", "define"]
 skip = [
-  "int", "char", "short", "long", "float", "double", "void", "bool", "_Bool", "signed", "unsigned",
-  "const", "volatile", "restrict", "static", "register", "inline", "extern",
+  "typedef", "const", "volatile", "restrict", "static", "register", "inline", "extern", "_Noreturn",
+  "_Thread_local", "__restrict", "__inline", "__extension__",
 ]
-# An enum's constants.
+[declare.typed]
+pointers = ["*", "**", "***", "&"]
+directive = "#"
+after = ["for"]
+keywords = [
+  "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "bool", "_Bool",
+]
+# An enum's constants; not what an `enum` type's variable is assigned, `enum kind KINDS[2] = {`.
 [[declare.scope]]
 after = "enum"
 open = "{"
 mark = "first"
+cancel = ["=", "("]
 
 # An include path is no prose, and nor is what an `asm` holds.
 [[skip]]
 word = "include"
+after = "#"
 until = "\n"
 [[skip]]
 word = "asm"
@@ -78,6 +90,7 @@ args = "("
 # A `#pragma` holds options and messages, which the grammar reads as raw text.
 [[skip]]
 word = "pragma"
+after = "#"
 until = "\n"
 # `asm volatile (` and `__asm__ __volatile__ (`: the `(` follows `volatile`, not `asm`.
 [[skip]]

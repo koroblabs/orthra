@@ -6,6 +6,8 @@
 //! reserved = ["fn", "let", "mut"]       # words never declared
 //! variable = "$"                         # a name after it is a variable: PHP's `$user`
 //! identifier = "$"                       # what a name holds besides letters, digits and `_`
+//! directives = ["NOLINT", "SPDX-"]       # a comment whose text begins with one of these is a
+//!                                        # tool's, and no prose: `// NOLINT(...)`
 //! regex = { after = ["return"] }         # a `/` where a value begins opens a regular expression:
 //!                                        # after a mark or one of these words, not after a value
 //! jsx = true                             # a `<Tag` where a value begins is JSX: its text is prose
@@ -106,6 +108,17 @@
 //! assign = true                          # a variable right before `=` is declared
 //! closure = "|"                          # names between two of these where a value begins:
 //!                                        # Rust's `|a, b|`, not the `|` of `a | b`
+//! [declare.typed]                         # a name declared after its type, `char *name`, where
+//!                                        # a type begins a statement or a parameter
+//! pointers = ["*", "&"]                  # marks between a type and its name
+//! paths = ["::", "."]                    # what joins a type's parts, `std::vector`
+//! annotation = "@"                       # an annotation's, after which a type may begin
+//! directive = "#"                        # a directive's, whose line ends at its newline
+//! after = ["for", "catch"]               # words whose `(` opens declarations
+//! before = ["in"]                        # words that end a name, `foreach (var item in items)`
+//! keywords = ["void", "int"]             # the language's own types: a `(` right after one is a
+//!                                        # pointer's, `void(*handler)(int)`, not a call's
+//!
 //! [[declare.scope]]
 //! after = "fn"                           # in the first `(` after this word
 //! open = "("
@@ -120,6 +133,8 @@
 //!                                        # when a mark or a `(` follows it, `size: number`;
 //!                                        # keys: an object's, by `,` only, `{ verbose: true }`
 //! generics = true                        # a `(` inside `<...>` before it is not the one
+//! cancel = ["=", "("]                    # what says the word named no scope: an `enum` type's
+//!                                        # `enum Kind KINDS[2] = {`, which holds no constants
 //! depth = 2                              # the names one bracket further in: the fields of
 //!                                        # `Shape { Rect { width: u32 } }` (1 unless given)
 //! [[declare.list]]
@@ -134,8 +149,12 @@
 //! args = "("                             # what the brackets after the word hold
 //! [[skip]]
 //! word = "require"
-//! until = ";"                            # up to the character outside brackets, or the end
+//! until = ";"                            # up to the character outside brackets, or the end, or
+//!                                        # a comment
 //! line = true                            # or the end of the line outside brackets
+//! [[skip]]
+//! word = "include"
+//! after = "#"                            # only right after this: `#include`, not `include(x)`
 //! [[skip]]
 //! word = "from"
 //! string = true                          # the string right after it, or right after its `args`
@@ -159,6 +178,8 @@ pub struct Rules {
     pub(crate) variable: Option<char>,
     /// The ASCII bytes a name holds, a bit each: letters, digits, `_`, and `identifier`'s.
     pub(crate) name_bytes: u128,
+    /// What a tool's comment begins with: see `directives`.
+    pub(crate) directives: Vec<Box<str>>,
     /// Whether a `/` where a value begins opens a regular expression.
     pub(crate) regex: bool,
     pub(crate) jsx: bool,
@@ -227,6 +248,12 @@ pub(crate) struct Word {
     pub(crate) not_before: bool,
     /// A type follows it: `as`.
     pub(crate) type_start: bool,
+    /// Its `(` opens declarations: `for`, `catch`.
+    pub(crate) opens: bool,
+    /// A name before it is declared: `item in items`.
+    pub(crate) ends: bool,
+    /// One of the language's own types: `void`.
+    pub(crate) primitive: bool,
 }
 
 #[derive(Debug)]
@@ -388,8 +415,21 @@ pub(crate) struct Declare {
     pub(crate) closure: Option<char>,
     pub(crate) arrow: Option<Box<str>>,
     pub(crate) rest: Option<Box<str>>,
+    pub(crate) typed: Option<Typed>,
     pub(crate) scopes: Vec<Scope>,
     pub(crate) lists: Vec<List>,
+}
+
+/// What a language declares after a type: see `declare/typed.rs`.
+#[derive(Debug, Default)]
+pub(crate) struct Typed {
+    pub(crate) pointers: Vec<Box<str>>,
+    pub(crate) paths: Vec<Box<str>>,
+    pub(crate) annotation: Option<Box<str>>,
+    pub(crate) directive: Option<Box<str>>,
+    pub(crate) after: Vec<Box<str>>,
+    pub(crate) before: Vec<Box<str>>,
+    pub(crate) keywords: Vec<Box<str>>,
 }
 
 #[derive(Debug)]
@@ -400,6 +440,8 @@ pub(crate) struct Scope {
     pub(crate) generics: bool,
     /// How many brackets in from the scope's own its names are: 1, or 2 for a variant's fields.
     pub(crate) depth: u32,
+    /// Marks that cancel the scope while it waits for its bracket.
+    pub(crate) cancel: Vec<Box<str>>,
 }
 
 #[derive(Debug, Clone)]
@@ -444,6 +486,8 @@ pub(crate) struct SkipRule {
     pub(crate) line: bool,
     /// The string right after the word.
     pub(crate) string: bool,
+    /// What must come right before the word: `#`.
+    pub(crate) after: Option<Box<str>>,
 }
 
 impl Rules {
