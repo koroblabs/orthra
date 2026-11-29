@@ -238,8 +238,13 @@ Kotlin, JavaScript, TypeScript and TSX have rules, and each is held to its sampl
   spans to the byte; the rest are tree-sitter's recovery from macros (`mi_decl_restrict void* f()`
   declares `mi_decl_restrict`), the strings and comments of a directive's line, which the lexer
   reads, and an `asm` block, which it skips. The findings are the same or fewer: zstd 285 to 270,
-  blake3 13 to 9, ring 82 to 81, the instructions of `asm` blocks.
-- **Rules written, not yet held** (2026-11-29): 39 more languages have a `lex.toml` and a sample,
+  blake3 13 to 9, ring 82 to 81, the instructions of `asm` blocks. C++ adds paths,
+  `Cursor<A>::step`, whose `(` lists a definition's parameters, a template's parameters,
+  `template <typename T>`, a class's body after a macro, `class EXPORT Widget {`, where
+  `Widget(int size)` declares its parameters, `public:`, operators' parameters, a lambda's, and
+  `extern "C"`. 21 of 32 C++ files give tree-sitter's spans; on aws-lc's 1 160 findings in C and
+  C++, the lexer reports 1 153, the seven an `asm` block's.
+- **Rules written, not yet held** (2026-11-29): 38 more languages have a `lex.toml` and a sample,
   written by one agent per family. Some wait only on their rules taking up the string forms the
   engine now reads: a string whole with its quotes, as most queries capture one, or uncut, a value,
   a doubled close, an interpolation that closes with `)`. The rest wait on what the lexer cannot say
