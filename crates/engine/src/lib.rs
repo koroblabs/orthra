@@ -466,24 +466,70 @@ impl Engine {
         };
         let mut spans = Vec::new();
         host.spans_reusing(text, &mut parsed.host, &mut spans);
-        let (mut words, mut places, mut old) = parsed.words(text, &spans, host.id(), &rules);
+        let kept::Segmented {
+            mut words,
+            mut places,
+            origins: mut old,
+            changed,
+        } = parsed.words(text, &spans, host.id(), &rules);
         let kept = words.len();
         let mut new: Vec<u32> = (0..u32::try_from(kept).unwrap_or(u32::MAX)).collect();
-        let dropped = self
-            .name_labels
-            .drop_named_lines(text, &mut words, &mut places);
-        if !dropped.is_empty() {
-            let mut flags = dropped.iter();
-            old.retain(|_| !flags.next().is_some_and(|dropped| *dropped));
-            let mut flags = dropped.iter();
-            new.retain(|_| !flags.next().is_some_and(|dropped| *dropped));
-        }
+        let dropped = self.named_kept(text, &words, &places, &old, changed, &mut parsed.named);
+        named_lines::drop_flagged(&dropped, &mut words);
+        named_lines::drop_flagged(&dropped, &mut places);
+        named_lines::drop_flagged(&dropped, &mut old);
+        named_lines::drop_flagged(&dropped, &mut new);
         Some((
             host.id(),
             words,
             places,
             verdicts::Origins { old, new, kept },
         ))
+    }
+
+    /// Which of an open document's `words` are on a line naming people: carried over from its last
+    /// check by their `origins` where no edit reached their line since, and read now on the lines
+    /// `changed` touches, or on every line when the last check read under other labels. Read whole,
+    /// the lines cost phrost's 43 000-word `08-types.md` 1.2 ms a keystroke (2026-11-30).
+    fn named_kept(
+        &self,
+        text: &str,
+        words: &[Word],
+        places: &[SpanKind],
+        origins: &[u32],
+        changed: Option<TextRange>,
+        kept: &mut named_lines::KeptNamed,
+    ) -> Vec<bool> {
+        let carried = kept.stamp == self.stamp;
+        let mut flags = Vec::new();
+        if carried && !kept.flags.is_empty() {
+            flags = origins
+                .iter()
+                .map(|&at| kept.flags.get(at as usize).copied().unwrap_or(false))
+                .collect();
+        }
+        let mut lines = match (carried, changed) {
+            (false, _) => 0..words.len(),
+            (true, None) => 0..0,
+            (true, Some(changed)) => lines_of_words(text, words, changed),
+        };
+        // A word segmented now that the lines missed: read them all.
+        if origins[..lines.start]
+            .iter()
+            .chain(&origins[lines.end..])
+            .any(|&at| at == u32::MAX)
+        {
+            lines = 0..words.len();
+        }
+        self.name_labels
+            .mark(text, words, places, lines, &mut flags);
+        kept.stamp = self.stamp;
+        kept.flags = if flags.contains(&true) {
+            flags.clone()
+        } else {
+            Vec::new()
+        };
+        flags
     }
 
     /// Everything the engine decided about the word at `at` in the file at `path`, for `orthra
@@ -676,4 +722,19 @@ impl fmt::Debug for Engine {
             .field("packs", &self.packs)
             .finish_non_exhaustive()
     }
+}
+
+/// The indices of the `words` on the lines `range` touches, from the first word of its first line
+/// to the last of its last.
+fn lines_of_words(text: &str, words: &[Word], range: TextRange) -> std::ops::Range<usize> {
+    let bytes = text.as_bytes();
+    let (start, end) = (
+        usize::from(range.start()).min(bytes.len()),
+        usize::from(range.end()).min(bytes.len()),
+    );
+    let from = memchr::memrchr(b'\n', &bytes[..start]).map_or(0, |at| at + 1);
+    let to = memchr::memchr(b'\n', &bytes[end..]).map_or(bytes.len(), |at| end + at);
+    let first = words.partition_point(|word| usize::from(word.range.start()) < from);
+    let last = words.partition_point(|word| usize::from(word.range.start()) <= to);
+    first..last.max(first)
 }

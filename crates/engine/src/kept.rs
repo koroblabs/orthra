@@ -32,6 +32,8 @@ pub struct Parsed {
     words: KeptWords,
     /// The verdicts of the last check, each kept word's: see `verdicts.rs`.
     pub(crate) verdicts: crate::verdicts::KeptVerdicts,
+    /// Which kept words were on a line naming people at the last check: see `named_lines.rs`.
+    pub(crate) named: crate::named_lines::KeptNamed,
 }
 
 impl Parsed {
@@ -46,6 +48,7 @@ impl Parsed {
         self.host.clear();
         self.words = KeptWords::default();
         self.verdicts = crate::verdicts::KeptVerdicts::default();
+        self.named = crate::named_lines::KeptNamed::default();
     }
 
     /// The words of `spans` and the kind of span each is in, segmented under `rules` by the host
@@ -58,7 +61,7 @@ impl Parsed {
         spans: &[Span],
         host: &'static str,
         rules: &Rules<'_>,
-    ) -> (Vec<Word>, Vec<SpanKind>, Vec<u32>) {
+    ) -> Segmented {
         self.words.segment(text, spans, host, rules)
     }
 }
@@ -69,8 +72,15 @@ struct KeptWords {
     /// characters of the packs. Words segmented under other rules are not reused.
     rules: Option<SegmentedBy>,
     spans: Vec<KeptSpan>,
-    /// Every kept span's words, each relative to its span's start.
+    /// Every kept span's words, where they are in the text as it is now, in the spans' order, and
+    /// the kind of span each is in. An edit moves the ones after it in one pass, and a check
+    /// copies a run of untouched spans' words whole: rebuilt a span at a time, relative to each
+    /// span, they cost phrost's `08-types.md`, 11 000 spans of 43 000 words, 1.1 ms a keystroke
+    /// (2026-11-30).
     words: Vec<Word>,
+    places: Vec<SpanKind>,
+    /// What the edits since the last check wrote, in the text as it is now.
+    touched: Option<TextRange>,
 }
 
 #[derive(Debug)]
@@ -86,50 +96,48 @@ struct KeptSpan {
 impl KeptWords {
     fn edit(&mut self, range: TextRange, inserted: TextSize) {
         let (start, end) = (range.start(), range.end());
+        // After the edit: `at > end >= end - start`, so this cannot wrap.
+        let moved = |at: TextSize| at - (end - start) + inserted;
+        let shift = |word: &mut Word| {
+            if word.range.start() != DROPPED {
+                word.range = TextRange::at(moved(word.range.start()), word.range.len());
+                word.run = TextRange::at(moved(word.run.start()), word.run.len());
+            }
+        };
         let words = &mut self.words;
+        // The words of the spans after the edit, which follow every other kept word.
+        let mut after = None;
         self.spans.retain_mut(|kept| {
             if kept.range.end() < start {
                 true
             } else if kept.range.start() > end {
-                // After the edit: `kept.range.start() > end >= end - start`, so this cannot wrap.
-                kept.range = TextRange::at(
-                    kept.range.start() - (end - start) + inserted,
-                    kept.range.len(),
-                );
+                after.get_or_insert(kept.words.start);
+                kept.range = TextRange::at(moved(kept.range.start()), kept.range.len());
                 if let Some(dirty) = &mut kept.dirty {
-                    *dirty = TextRange::at(dirty.start() - (end - start) + inserted, dirty.len());
+                    *dirty = TextRange::at(moved(dirty.start()), dirty.len());
                 }
                 true
             } else if kept.range.start() < start && end < kept.range.end() {
                 // Inside it: its words there go, and the ones after move.
-                let base = kept.range.start();
-                let (from, to) = (start - base, end - base);
                 for word in &mut words[kept.words.clone()] {
                     if word.range.start() == DROPPED {
                         continue;
                     }
-                    if word.range.start() >= to {
-                        word.range = TextRange::at(
-                            word.range.start() - (to - from) + inserted,
-                            word.range.len(),
-                        );
-                        word.run = TextRange::at(
-                            word.run.start() - (to - from) + inserted,
-                            word.run.len(),
-                        );
-                    } else if word.run.end() >= from {
+                    if word.range.start() >= end {
+                        shift(word);
+                    } else if word.run.end() >= start {
                         // Touched, or on the edit's line: segmented again with its line.
                         word.range = TextRange::empty(DROPPED);
                     }
                 }
-                kept.range = TextRange::new(base, kept.range.end() - (end - start) + inserted);
+                kept.range = TextRange::new(kept.range.start(), moved(kept.range.end()));
                 let written = TextRange::at(start, inserted);
                 kept.dirty = Some(match kept.dirty {
                     None => written,
                     Some(dirty) => {
                         // The old dirty range in the text as it is now: what is past the edit
                         // moves, and what the edit replaced is the edit's.
-                        let moved = |at: TextSize| {
+                        let mapped = |at: TextSize| {
                             if at >= end {
                                 at - (end - start) + inserted
                             } else {
@@ -137,8 +145,8 @@ impl KeptWords {
                             }
                         };
                         TextRange::new(
-                            moved(dirty.start()).min(start),
-                            moved(dirty.end()).max(start + inserted),
+                            mapped(dirty.start()).min(start),
+                            mapped(dirty.end()).max(start + inserted),
                         )
                     }
                 });
@@ -146,6 +154,20 @@ impl KeptWords {
             } else {
                 // Touched at its edges: text written at a span's end may be part of it.
                 false
+            }
+        });
+        if let Some(after) = after {
+            words[after..].iter_mut().for_each(shift);
+        }
+        let written = TextRange::at(start, inserted);
+        self.touched = Some(match self.touched {
+            None => written,
+            Some(touched) => {
+                let mapped = |at: TextSize| if at >= end { moved(at) } else { at.min(start) };
+                TextRange::new(
+                    mapped(touched.start()).min(start),
+                    mapped(touched.end()).max(start + inserted),
+                )
             }
         });
     }
@@ -156,7 +178,7 @@ impl KeptWords {
         spans: &[Span],
         host: &'static str,
         rules: &Rules<'_>,
-    ) -> (Vec<Word>, Vec<SpanKind>, Vec<u32>) {
+    ) -> Segmented {
         let segmented_by = (
             host,
             rules.backslash_escapes,
@@ -166,30 +188,51 @@ impl KeptWords {
         if self.rules.as_ref() != Some(&segmented_by) {
             self.spans.clear();
             self.words.clear();
+            self.places.clear();
             self.rules = Some(segmented_by);
         }
+        // What changed: what the edits wrote, the spans that came back other than they were or
+        // not at all, and the lines an edit inside a span touched.
+        let mut changed = self.touched.take();
+        let mut change = |range: TextRange| {
+            changed = Some(changed.map_or(range, |changed| changed.cover(range)));
+        };
         // Spans and kept spans are both in order, so one walk pairs each span with its old self:
         // its words, and the lines an edit inside it touched, which are segmented again.
         let mut next = 0;
         let reused: Vec<Option<(Range<usize>, Option<TextRange>)>> = spans
             .iter()
             .map(|span| {
-                while self
+                while let Some(kept) = self
                     .spans
                     .get(next)
-                    .is_some_and(|kept| kept.range.start() < span.range.start())
+                    .filter(|kept| kept.range.start() < span.range.start())
                 {
+                    change(kept.range);
                     next += 1;
                 }
-                self.spans
+                let reused = self
+                    .spans
                     .get(next)
                     .filter(|kept| kept.range == span.range && kept.kind == span.kind)
                     .map(|kept| {
                         let lines = kept.dirty.map(|dirty| lines_of(text, span.range, dirty));
                         (kept.words.clone(), lines)
-                    })
+                    });
+                match &reused {
+                    Some((_, None)) => next += 1,
+                    Some((_, Some(lines))) => {
+                        change(*lines);
+                        next += 1;
+                    }
+                    None => change(span.range),
+                }
+                reused
             })
             .collect();
+        for kept in self.spans.get(next..).unwrap_or_default() {
+            change(kept.range);
+        }
 
         // Everything else in one call, as segmentation shares its buffers across a document.
         let mut fresh = Vec::new();
@@ -206,66 +249,130 @@ impl KeptWords {
             &mut fresh,
         );
 
-        let mut words = Vec::with_capacity(fresh.len() + self.words.len());
-        let mut places = Vec::with_capacity(words.capacity());
-        let mut origins: Vec<u32> = Vec::with_capacity(words.capacity());
+        let mut built = Built {
+            words: Vec::with_capacity(fresh.len() + self.words.len()),
+            places: Vec::with_capacity(fresh.len() + self.words.len()),
+            origins: Vec::with_capacity(fresh.len() + self.words.len()),
+            run: None,
+        };
         let mut kept_spans = Vec::with_capacity(spans.len());
-        let mut kept_words = Vec::with_capacity(words.capacity());
         let mut fresh = fresh.into_iter().peekable();
         for (span, reused) in spans.iter().zip(reused) {
-            let first = words.len();
-            let base = span.range.start();
+            let first = built.len();
             match reused {
                 Some((old, None)) => {
-                    origins.extend(old.clone().map(index));
-                    words.extend(self.words[old].iter().map(|word| moved(word, base, true)));
+                    // Untouched: its words copied with its neighbors', as one run.
+                    let len = old.len();
+                    built.copy(old, &self.words, &self.places);
+                    kept_spans.push(KeptSpan {
+                        range: span.range,
+                        kind: span.kind,
+                        words: first..first + len,
+                        dirty: None,
+                    });
+                    continue;
                 }
                 Some((old, Some(lines))) => {
+                    built.flush(&self.words, &self.places);
                     // The kept words before the lines the edits touched, those lines' words now,
                     // and the kept words after them.
-                    let kept = old
-                        .filter(|&at| self.words[at].range.start() != DROPPED)
-                        .map(|at| (at, moved(&self.words[at], base, true)));
                     let mut after = Vec::new();
-                    for (at, word) in kept {
+                    for at in old {
+                        let word = self.words[at];
+                        if word.range.start() == DROPPED {
+                            continue;
+                        }
                         if word.range.end() <= lines.start() {
-                            origins.push(index(at));
-                            words.push(word);
+                            built.push(word, span.kind, index(at));
                         } else if word.range.start() >= lines.end() {
                             after.push((at, word));
                         }
                     }
                     while let Some(word) = fresh.next_if(|word| word.range.start() < lines.end()) {
-                        origins.push(u32::MAX);
-                        words.push(word);
+                        built.push(word, span.kind, u32::MAX);
                     }
                     for (at, word) in after {
-                        origins.push(index(at));
-                        words.push(word);
+                        built.push(word, span.kind, index(at));
                     }
                 }
                 None => {
+                    built.flush(&self.words, &self.places);
                     while let Some(word) =
                         fresh.next_if(|word| word.range.start() < span.range.end())
                     {
-                        origins.push(u32::MAX);
-                        words.push(word);
+                        built.push(word, span.kind, u32::MAX);
                     }
                 }
             }
-            places.extend(std::iter::repeat_n(span.kind, words.len() - first));
-            let at = kept_words.len();
-            kept_words.extend(words[first..].iter().map(|word| moved(word, base, false)));
             kept_spans.push(KeptSpan {
                 range: span.range,
                 kind: span.kind,
-                words: at..kept_words.len(),
+                words: first..built.len(),
                 dirty: None,
             });
         }
+        built.flush(&self.words, &self.places);
         self.spans = kept_spans;
-        self.words = kept_words;
-        (words, places, origins)
+        self.words.clone_from(&built.words);
+        self.places.clone_from(&built.places);
+        Segmented {
+            words: built.words,
+            places: built.places,
+            origins: built.origins,
+            changed,
+        }
+    }
+}
+
+/// A check's words, segmented or kept: each with the kind of span it is in and its index among
+/// the words kept before (`u32::MAX` if it was segmented now), and what changed since the last
+/// check, in the text as it is now: a word outside it, and outside its lines, came back as it was.
+pub(crate) struct Segmented {
+    pub(crate) words: Vec<Word>,
+    pub(crate) places: Vec<SpanKind>,
+    pub(crate) origins: Vec<u32>,
+    /// `None` when nothing did.
+    pub(crate) changed: Option<TextRange>,
+}
+
+/// A check's words as they are built: what is pushed, and a run of kept words still to copy.
+struct Built {
+    words: Vec<Word>,
+    places: Vec<SpanKind>,
+    origins: Vec<u32>,
+    run: Option<Range<usize>>,
+}
+
+impl Built {
+    /// How many words are built, the run still to copy among them.
+    fn len(&self) -> usize {
+        self.words.len() + self.run.as_ref().map_or(0, ExactSizeIterator::len)
+    }
+
+    /// The kept words `old`, copied with the run before them when they follow it.
+    fn copy(&mut self, old: Range<usize>, words: &[Word], places: &[SpanKind]) {
+        match &mut self.run {
+            Some(run) if run.end == old.start => run.end = old.end,
+            _ => {
+                self.flush(words, places);
+                self.run = Some(old);
+            }
+        }
+    }
+
+    /// The run of kept words, copied.
+    fn flush(&mut self, words: &[Word], places: &[SpanKind]) {
+        if let Some(run) = self.run.take() {
+            self.words.extend_from_slice(&words[run.clone()]);
+            self.places.extend_from_slice(&places[run.clone()]);
+            self.origins.extend(run.map(index));
+        }
+    }
+
+    fn push(&mut self, word: Word, place: SpanKind, origin: u32) {
+        self.words.push(word);
+        self.places.push(place);
+        self.origins.push(origin);
     }
 }
 
@@ -291,16 +398,4 @@ fn lines_of(text: &str, span: TextRange, dirty: TextRange) -> TextRange {
         TextSize::try_from(first).unwrap_or(span.start()),
         TextSize::try_from(last).unwrap_or(span.end()),
     )
-}
-
-/// `word` moved to start from `base` (`to`), or from the start of the text to `base` (`!to`).
-fn moved(word: &Word, base: TextSize, to: bool) -> Word {
-    let shift = |range: TextRange| {
-        if to { range + base } else { range - base }
-    };
-    Word {
-        range: shift(word.range),
-        run: shift(word.run),
-        ..*word
-    }
 }

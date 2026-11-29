@@ -88,7 +88,9 @@ const RULES: &[Rule] = &[
             "orthra-text",
         ],
     )
-    .dev(WITH_HARNESS),
+    // What an open document keeps between keystrokes -- its words, what lines name people, its
+    // verdicts -- is held to a fresh check under lspkit-fuzz's seeded edits.
+    .dev(&["orthra-harness", "lspkit-fuzz"]),
     Rule::new(
         "orthra-checks",
         &[

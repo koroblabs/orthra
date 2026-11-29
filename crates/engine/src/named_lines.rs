@@ -18,6 +18,24 @@ use rustc_hash::FxHashSet;
 #[cfg(test)]
 mod tests;
 
+/// Which of an open document's kept words were on a line naming people at its last check, and the
+/// engine's stamp then: a word whose line no edit reached since, read under the same labels, is
+/// on one still.
+#[derive(Debug, Default)]
+pub(crate) struct KeptNamed {
+    pub(crate) stamp: u64,
+    /// One per kept word, or none when no word was.
+    pub(crate) flags: Vec<bool>,
+}
+
+/// `items` without the ones `dropped` flags, one flag per item, or none.
+pub(crate) fn drop_flagged<T>(dropped: &[bool], items: &mut Vec<T>) {
+    if dropped.contains(&true) {
+        let mut flags = dropped.iter();
+        items.retain(|_| !flags.next().is_some_and(|dropped| *dropped));
+    }
+}
+
 /// The labels every enabled pack gives, lower-cased: `author`, `original author`.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct NameLabels {
@@ -76,10 +94,31 @@ impl NameLabels {
     ) -> Vec<bool> {
         // Empty until a word is dropped, which most documents never do.
         let mut dropped: Vec<bool> = Vec::new();
-        let mut previous_end = 0;
+        self.mark(text, words, places, 0..words.len(), &mut dropped);
+        drop_flagged(&dropped, words);
+        drop_flagged(&dropped, places);
+        dropped
+    }
+
+    /// Marks in `dropped`, one flag per word or none until one is marked, which of the words of
+    /// `range` are on a line naming people, and unmarks the rest. `range` begins at a line's first
+    /// word and ends at a line's last: what a line names is read from the line alone.
+    pub(crate) fn mark(
+        &self,
+        text: &str,
+        words: &[Word],
+        places: &[SpanKind],
+        range: std::ops::Range<usize>,
+        dropped: &mut Vec<bool>,
+    ) {
+        let mut previous_end = range
+            .start
+            .checked_sub(1)
+            .map_or(0, |i| usize::from(words[i].range.end()));
         // Words that start before this offset are on a named line.
         let mut named_until = 0;
-        for (i, (word, place)) in words.iter().zip(places.iter()).enumerate() {
+        for i in range {
+            let (word, place) = (&words[i], &places[i]);
             let start = usize::from(word.range.start());
             let gap = &text[previous_end..start];
             previous_end = usize::from(word.range.end());
@@ -127,16 +166,10 @@ impl NameLabels {
             if named {
                 dropped.resize(words.len(), false);
                 dropped[i] = true;
+            } else if let Some(flag) = dropped.get_mut(i) {
+                *flag = false;
             }
         }
-        if dropped.is_empty() {
-            return dropped;
-        }
-        let mut flags = dropped.iter();
-        words.retain(|_| !flags.next().is_some_and(|dropped| *dropped));
-        let mut flags = dropped.iter();
-        places.retain(|_| !flags.next().is_some_and(|dropped| *dropped));
-        dropped
     }
 
     /// Whether `word` is the first word of a label, ignoring case.

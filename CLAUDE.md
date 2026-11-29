@@ -363,9 +363,15 @@ naming people (`named_lines.rs`) 1.9, the checks 1.0, the directives 0.6, the ke
 and the verdicts 0.2. The parse is kept now, read again in a window around the edits
 (`markdown.rs`), 2.5 to 0.03 ms, and 5.7 to 0.1 on rubocop's; the directives are found by `memchr`,
 0.6 to 0.04; the lines naming people read a gap's line once, 1.9 to 1.2. The slowest keystroke went
-from 7.75 to 4.3 ms on phrost and from 10.8 to 3.9 on rubocop, phrost's p95 from 0.31 to 0.24. What
-is left is read whole every keystroke, 25 to 30 ns a word: the kept segmentation's vectors rebuilt,
-1.2 ms, the lines naming people, 1.2, and the checks, 1.1. A keystroke in helix's 600 KB
+from 7.75 to 4.3 ms on phrost and from 10.8 to 3.9 on rubocop, phrost's p95 from 0.31 to 0.24. Then
+the kept words were made one vector in the text's own offsets, an edit moving the ones after it in
+one pass and a check copying a run of untouched spans whole, 1.2 to 0.28 ms; and the lines naming
+people carried over where no edit reached a line, 1.2 to 0.03. A keystroke in `08-types.md` costs
+1.5 ms (`orthra perf`'s slowest on phrost, 2.05 with the machine loaded), and what is left is read
+whole: the checks, 1.0, most of it `inconsistent-spelling`'s walk over 35 000 words, and the
+verdicts, 0.2. phrost's keystroke p95 went from 0.31 to 0.17 ms, helix's from 0.28 to 0.17,
+ripgrep's from 0.54 to 0.35. The slowest keystrokes are now in the largest data files: helix's
+`languages.toml`, 2.8 ms, and rubocop's `default.yml`, 2.5. A keystroke in helix's 600 KB
 `euc_kr_in_ref.txt`, a page of plain text, went from 11 ms to 0.04. On 1 099 shell scripts of
 oh-my-zsh, nvm and Gentoo (132 768 lines), cold went from 20.1 to 3.1 ms per 2 000 lines, over its
 budget to within it, a keystroke's p95 from 0.89 to 0.13 ms and its slowest from 19 to 2.4 ms.

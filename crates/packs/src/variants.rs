@@ -27,6 +27,24 @@ struct Index {
     spellings: FxHashMap<&'static str, Spelling>,
     /// The fewest bytes a spelling has: a shorter word is no spelling, and is not looked up.
     shortest: usize,
+    /// A bit for each spelling's [`sketch`]: a word whose bit is clear is none, and is not looked
+    /// up. Most of a page's words are no spelling: looked up whole, they cost
+    /// `inconsistent-spelling` 0.8 ms of a keystroke in phrost's 43 000-word `08-types.md`
+    /// (2026-11-30).
+    sketched: Box<[u64]>,
+}
+
+/// How many bits [`Index::sketched`] holds: some 2 600 spellings set about one in 25.
+const SKETCH_BITS: u32 = 16;
+
+/// A word's bit in [`Index::sketched`], from its length, its first byte and its last three: what
+/// tells most words from a spelling without reading them whole. `word` has three bytes at least.
+fn sketch(word: &str) -> usize {
+    let bytes = word.as_bytes();
+    let n = bytes.len();
+    let ends = u32::from_le_bytes([bytes[0], bytes[n - 3], bytes[n - 2], bytes[n - 1]]);
+    let mixed = ends.wrapping_mul(0x9E37_79B1) ^ (n as u32).wrapping_mul(0x85EB_CA6B);
+    (mixed.wrapping_mul(0xC2B2_AE35) >> (32 - SKETCH_BITS)) as usize
 }
 
 /// Which pack's way a word is written, and the other pack's way.
@@ -69,6 +87,12 @@ impl Variants {
         if word.len() < index.shortest {
             return None;
         }
+        if word.len() >= 3 {
+            let bit = sketch(word);
+            if index.sketched[bit / 64] & 1 << (bit % 64) == 0 {
+                return None;
+            }
+        }
         index.spellings.get(word).copied()
     }
 
@@ -83,9 +107,18 @@ impl Variants {
             spellings.insert(ours, Spelling::Ours { theirs });
             shortest = shortest.min(theirs.len()).min(ours.len());
         }
+        // A word of fewer than three bytes has no sketch, and is looked up whole.
+        let mut sketched = vec![0u64; 1 << (SKETCH_BITS - 6)].into_boxed_slice();
+        for spelling in spellings.keys() {
+            if spelling.len() >= 3 {
+                let bit = sketch(spelling);
+                sketched[bit / 64] |= 1 << (bit % 64);
+            }
+        }
         Index {
             spellings,
             shortest,
+            sketched,
         }
     }
 
