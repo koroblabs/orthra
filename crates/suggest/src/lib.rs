@@ -61,7 +61,11 @@ pub fn suggest<'a>(
         );
     }
     ranked.sort_by_key(|(edits, source, at, _)| (*edits, *source, *at));
-    let nearest = ranked.first().map(|(edits, ..)| *edits);
+    // Two words offered for one run together are not the nearest, as in each pack.
+    let nearest = ranked
+        .iter()
+        .find(|(.., shown)| !shown.contains(' '))
+        .map(|(edits, ..)| *edits);
     let mut corrections: Vec<String> = Vec::new();
     for (edits, _, _, shown) in ranked {
         if nearest == Some(1) && edits > 1 {

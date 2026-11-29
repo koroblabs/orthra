@@ -21,6 +21,7 @@ mod builtin_frequencies;
 mod compiled_english;
 #[cfg(test)]
 mod tests;
+mod two_words;
 
 use crate::{
     installed::{self, Install},
@@ -69,6 +70,9 @@ pub struct Pack {
     /// What two of the pack's most written words joined must be to make one word where code joins
     /// words: `statuscode`, `sectionmissing`. See [`Pack::compound`].
     compounds: Option<Compounds>,
+    /// How many of the frequency table's ranks each part of a word run together comes from, for it
+    /// to be offered as the two: `two-words` (`pack/two_words.rs`).
+    two_words: Option<u32>,
     word_internal: Vec<char>,
     /// Each character on the left is checked as the one on the right; the finding keeps the original.
     normalize: Vec<(char, char)>,
@@ -366,6 +370,21 @@ impl Pack {
                 })
             }
         };
+        let two_words = match table.get("two-words") {
+            None => None,
+            Some(_) if frequency.is_none() => {
+                return Err(PackError(
+                    "`two-words` needs a `frequency` table to rank its words by".to_owned(),
+                ));
+            }
+            Some(value) => Some(
+                value
+                    .get("ranks")
+                    .and_then(toml::Value::as_integer)
+                    .and_then(|count| u32::try_from(count).ok())
+                    .ok_or_else(|| PackError("`two-words.ranks` is not a count".to_owned()))?,
+            ),
+        };
         let word_internal = table
             .get("word-internal")
             .and_then(toml::Value::as_array)
@@ -420,6 +439,7 @@ impl Pack {
             vocabulary_suffixes,
             suffix_not_after,
             compounds,
+            two_words,
             word_internal,
             normalize,
             name_labels,
@@ -581,11 +601,12 @@ impl Pack {
             .suggest(&normalized, &mut candidates);
         let from_dictionary = candidates.len();
         self.vocabulary_near(&normalized, &mut candidates);
+        let frequencies = self.frequency.as_ref().map(LazyFrequencies::get);
+        self.two_words(&normalized, frequencies, &mut candidates);
         // The nearest first; among those as near, one in the case the word is written in before a
         // name (`leter` gets `letter` before `Lester`), the most written first where the pack knows
         // how often words are, one that keeps the word's first letter, which a typo seldom
         // changes, and the dictionary's before the vocabulary's, each in its own order.
-        let frequencies = self.frequency.as_ref().map(LazyFrequencies::get);
         let lower = word.chars().next().is_some_and(char::is_lowercase);
         let first = normalized.chars().next().map(|c| c.to_lowercase().next());
         let mut ranked: Vec<(usize, Candidate)> = candidates.into_iter().enumerate().collect();
@@ -601,7 +622,10 @@ impl Pack {
                         .next()
                         .is_some_and(char::is_uppercase),
                 frequencies.map_or(0, |frequencies| {
-                    frequencies.rank(&candidate.word).unwrap_or(u32::MAX)
+                    frequencies
+                        .rank(&candidate.word)
+                        .or_else(|| Pack::pair_rank(&candidate.word, frequencies))
+                        .unwrap_or(u32::MAX)
                 }),
                 candidate
                     .word
@@ -615,11 +639,16 @@ impl Pack {
         });
         // A correction one edit away is offered without the ones two away, as Hunspell does:
         // `Schedulor` gets `Scheduler`, not `Schedules` and three more beside it. On the typo
-        // sample it cost one typo's right fix in the first five, of 1 618 (2026-11-09).
-        let nearest = ranked.first().map(|(_, candidate)| candidate.edits);
+        // sample it cost one typo's right fix in the first five, of 1 618 (2026-11-09). A word run
+        // together offered as two is not the nearest that way: `userstand` gets `user stand`, and
+        // `understand`, two edits away, after it.
+        let nearest = ranked
+            .iter()
+            .find(|(_, candidate)| !candidate.word.contains(' '))
+            .map(|(_, candidate)| candidate.edits);
         let mut corrections: Vec<Candidate> = ranked
             .into_iter()
-            .filter(|(_, candidate)| nearest != Some(1) || candidate.edits == 1)
+            .filter(|(_, candidate)| nearest != Some(1) || candidate.edits <= 1)
             .take(limit)
             .map(|(_, candidate)| candidate)
             .collect();

@@ -8,6 +8,9 @@ script = "Cyrl"
 dictionary = { compiled = "uk_UA" }
 # Word forms by how often they are written, most often first: the order corrections are offered in.
 frequency = "uk_50k.txt"
+# A word run together, offered as the two when each is among the 5 000 written most: `будьласка`
+# gets `будь ласка`, `навсякий` `на всякий`.
+two-words = { ranks = 5000 }
 # The apostrophe is inside a word in Ukrainian (`м'ята`), written three ways; dict_uk's affixes
 # read all three as `'`. A hyphen joins `будь-який`.
 word-internal = ["'", "’", "ʼ", "-"]

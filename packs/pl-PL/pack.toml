@@ -11,6 +11,9 @@ script = "Latn"
 dictionary = { compiled = "pl_PL" }
 # Word forms by how often they are written, most often first: the order corrections are offered in.
 frequency = "pl_50k.txt"
+# A word run together, offered as the two when each is among the 5 000 written most: `napewno`
+# gets `na pewno`, `wogóle` `w ogóle`.
+two-words = { ranks = 5000 }
 # Polish has no apostrophe inside a word, and the dictionary has no hyphenated entry and sets no
 # WORDCHARS: `biało-czerwony` is two words, each checked alone. So there is no `word-internal` and
 # nothing to `normalize`.

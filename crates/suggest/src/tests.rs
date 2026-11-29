@@ -13,7 +13,7 @@ fn every_pack_for_the_script_is_asked() {
         .map(|word| format!("{word} -> {}", suggest(word, &both, [], 5).join(", ")))
         .collect();
     expect![[r#"
-        favourit -> favourite
+        favourit -> favourite, favour it
         colur -> color, colour
         leter -> later, letter, liter, deter, meter"#]]
     .assert_eq(&got.join("\n"));

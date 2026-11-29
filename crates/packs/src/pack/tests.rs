@@ -53,6 +53,41 @@ fn a_misspelling_the_dictionary_expects_comes_first_among_those_as_near() {
     .assert_eq(&got.join("\n"));
 }
 
+/// A word run together is offered as its two words, each among the words written most, after the
+/// words as near: `befor` gets `before` first. Two words are not the nearest that way, so a word two
+/// edits away still comes after them, and a part that is no common word makes no pair.
+#[test]
+fn a_word_run_together_is_offered_as_its_two_words() {
+    let packs = Packs::builtin(&["en-US"]).unwrap();
+    let en = packs.iter().next().unwrap();
+    let got: Vec<String> = [
+        "everytime",
+        "Everytime",
+        "noone",
+        "infact",
+        "befor",
+        "userstand",
+        "patck",
+    ]
+    .iter()
+    .map(|word| {
+        let mut out = Vec::new();
+        en.suggest(word, 5, &mut out);
+        let words: Vec<String> = out.into_iter().map(|candidate| candidate.word).collect();
+        format!("{word} -> {}", words.join(", "))
+    })
+    .collect();
+    expect_test::expect![[r#"
+        everytime -> every time, overtime
+        Everytime -> Every time, Overtime
+        noone -> none, noon, noose, Boone, no one
+        infact -> infant, infect, intact, infarct, in fact
+        befor -> before, befog, be for
+        userstand -> user stand, understand, userland
+        patck -> pack, patch"#]]
+    .assert_eq(&got.join("\n"));
+}
+
 #[test]
 fn a_plain_word_from_the_vocabulary_waits_for_nothing_nearer_and_a_name_is_offered_regardless() {
     let packs = Packs::builtin(&["en-US"]).unwrap();

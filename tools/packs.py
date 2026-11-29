@@ -238,6 +238,10 @@ suffix-not-after = { s = ["s", "x", "z", "ch", "sh"] }
 # more and is among the words written most, SCOWL's two commonest sizes: `statuscode`, joined as
 # code joins words. A typo seldom splits into two such words, and a known typo is answered first.
 compounds = { letters = 4, ranks = 2 }
+# A word run together, offered as the two when each is among the words written most, SCOWL's two
+# commonest sizes: `noone` gets `no one`, `everytime` `every time`. A letter alone is never one,
+# since the frequencies have none, and `don t` is no correction.
+two-words = { ranks = 2 }
 vocabulary = ["../en-US/vocabulary.txt", "../en-US/vocabulary.orthra.txt", "../en-US/vocabulary.code.txt"]
 # The names of commands, accepted as rare words are and never offered: en-US's, shared.
 rare-words = ["../en-US/commands.txt"]
@@ -293,6 +297,10 @@ suffix-not-after = { s = ["s", "x", "z", "ch", "sh"] }
 # more and is among the words written most, SCOWL's two commonest sizes: `statuscode`, joined as
 # code joins words. A typo seldom splits into two such words, and a known typo is answered first.
 compounds = { letters = 4, ranks = 2 }
+# A word run together, offered as the two when each is among the words written most, SCOWL's two
+# commonest sizes: `noone` gets `no one`, `everytime` `every time`. A letter alone is never one,
+# since the frequencies have none, and `don t` is no correction.
+two-words = { ranks = 2 }
 typos = "typos.tsv"
 # How often words are written, by SCOWL's sizes: among corrections as near, a common word first
 # (`leter` gets `letter` before `leper`).

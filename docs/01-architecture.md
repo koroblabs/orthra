@@ -429,6 +429,18 @@ ranks for both:
   `REP`. On the typo sample nothing moved: three of its 2 000 typos are a row's shape, all real
   words (`there` for `their`), which are not flagged. Suggestions cost what they did (helix p95 3.19
   to 3.25 ms before, 3.18 to 3.30 after).
+- **And a word run together, as its two words** (built 2026-11-29, `pack/two_words.rs`): a pack that
+  names `two-words = { ranks = N }` offers `noone` as `no one` when both parts are words of its
+  dictionary among its `N` most written ranks, one edit away and after the words as near, as
+  Hunspell offers them: `befor` gets `before` and then `be for`. Two words are not the nearest, so a
+  word two edits away is still offered after them. English takes SCOWL's two commonest sizes, which
+  leave out `pr`, `ck` and every letter alone (`pat ck` for `patck` was offered from the whole
+  dictionary); Polish and Ukrainian their 5 000 most written. On 94 words run together from
+  Wikipedia's and codespell's lists of common misspellings (local only), the right pair came first
+  for 55 of the 89 flagged and in the first five for 73, against 1 and 1; the rest are a letter
+  alone (`witha`) or a known typo with its own fix. On the typo sample one typo's fix fell from
+  first to second (`userstand` gets `user stand`, then `understand`), and suggestions on helix cost
+  0.3 to 0.9 ms more at p95 (3.83 to 4.05 ms).
 - **It is compiled when the pack is installed**, from the `.aff` and `.dic` the install fetched: 1.9
   s for dict_uk. The forms are made in passes of about 8 MB, so the 86 MB of them are never held at
   once. The FST's type is its format, and a new format comes with a new version of every compiled
