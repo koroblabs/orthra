@@ -16,7 +16,7 @@ fn check(rules: &str, text: &str, expect: Expect) {
 }
 
 const RUSTISH: &str = r##"
-reserved = ["fn", "let", "mut", "self", "struct", "enum", "static"]
+reserved = ["fn", "let", "move", "mut", "self", "struct", "enum", "static"]
 [[comment]]
 open = "///"
 doc = true
@@ -41,6 +41,8 @@ escape = '\'
 [declare]
 after = ["fn", "struct", "enum", "let", "static", "macro_rules!"]
 skip = ["mut"]
+patterns = ["let"]
+closure = "|"
 [[declare.scope]]
 after = "fn"
 open = "("
@@ -101,6 +103,13 @@ fn names_are_declared_after_keywords_and_in_scopes() {
         r#"fn greet<F: Fn(u32) -> u32>(mut person: &str, count: u32) -> String {
     let mut total = 0;
     let (a, b) = pair;
+    if let Some(found) = maybe {}
+    let Point { x, .. } = point;
+    let last = items[0];
+    items.iter().map(|item| item * 2).filter(move |mut kept, &other: u32| kept > 0);
+    let mask = flags | MASK;
+    let both = 1 | bits;
+    let none = || 0;
 }
 struct Point { pub x: f64, y: f64 }
 enum Shape { #[default] Circle, Square(u32), Rect { w: u32 } }
@@ -114,6 +123,12 @@ fn uses(self) { Foo::bar(x) }
             Declaration "person"
             Declaration "count"
             Declaration "total"
+            Declaration "last"
+            Declaration "item"
+            Declaration "kept"
+            Declaration "mask"
+            Declaration "both"
+            Declaration "none"
             Declaration "Point"
             Declaration "x"
             Declaration "y"
@@ -260,7 +275,6 @@ echo Foo::class; # a comment ?> trailing <?= 'x' ?>
             Declaration "u"
             Skip "`ls -la`"
             String "  Hello "
-            String "\n"
             Comment "# a comment "
             String "x""##]],
     );

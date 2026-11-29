@@ -1,0 +1,119 @@
+# Where prose is in a PHP file, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Text outside `<?php ... ?>` is HTML, and no host here reads HTML yet, so it
+# is left unchecked.
+
+reserved = [
+  "abstract", "and", "array", "as", "bool", "break", "callable", "case", "catch", "class", "clone",
+  "const", "continue", "declare", "default", "do", "echo", "else", "elseif", "empty", "enum",
+  "extends", "false", "final", "finally", "float", "fn", "for", "foreach", "function", "global",
+  "goto", "if", "implements", "include", "include_once", "instanceof", "insteadof", "int",
+  "interface", "isset", "iterable", "list", "match", "mixed", "namespace", "never", "new", "null",
+  "object", "or", "parent", "print", "private", "protected", "public", "readonly", "require",
+  "require_once", "return", "self", "static", "string", "switch", "throw", "trait", "true", "try",
+  "unset", "use", "var", "void", "while", "xor", "yield",
+]
+variable = "$"
+outside = { open = ["<?php", "<?="], close = "?>" }
+
+# A `/** */` docblock documents what follows it; `//`, `#` and `/* */` are comments. `#[` opens an
+# attribute, and `?>` ends a line comment with the code.
+[[comment]]
+open = "/**"
+close = "*/"
+doc = true
+[[comment]]
+open = "/*"
+close = "*/"
+[[comment]]
+open = "//"
+ends = ["?>"]
+[[comment]]
+open = "#"
+not = ["#["]
+ends = ["?>"]
+
+# The text of a string, without its quotes, escapes and interpolations. A backtick string is a
+# shell command.
+# In single quotes only `\\` and `\'` are escapes; `'\d+'` is a backslash and a `d`.
+[[string]]
+open = "'"
+escape = '\'
+escapes = "\\'"
+[[string]]
+open = '"'
+escape = '\'
+escapes = "ntrvef\\$\"01234567xu"
+interpolate = ["$", "{$", "${"]
+[[string]]
+open = "`"
+skip = true
+# A heredoc's lines are its pieces, cut only where `\$` keeps a `$` from interpolating.
+[[heredoc]]
+open = "<<<"
+raw = "'"
+escape = '\'
+escapes = "$"
+interpolate = ["$", "{$", "${"]
+
+# Declared names: where an identifier is the author's to fix.
+[declare]
+after = ["function", "class", "interface", "trait", "enum", "namespace", "static"]
+paths = ["namespace"]
+# `$total = 0` declares `$total`; `$total += 1` and `$this->total = 0` do not.
+assign = true
+# Parameters, of a function, a method, a closure and an arrow function.
+[[declare.scope]]
+after = "function"
+open = "("
+mark = "variables"
+[[declare.scope]]
+after = "fn"
+open = "("
+mark = "variables"
+# Properties.
+[[declare.scope]]
+after = "class"
+open = "{"
+mark = "variables"
+[[declare.scope]]
+after = "trait"
+open = "{"
+mark = "variables"
+# An enum's cases.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "keywords"
+keywords = ["case"]
+# `foreach ($rows as $key => &$row)`: what follows `as`.
+[[declare.scope]]
+after = "foreach"
+open = "("
+mark = "after"
+word = "as"
+[[declare.scope]]
+after = "catch"
+open = "("
+mark = "variables"
+# `const A = 1, B = 2;` and `use Foo\Bar as Baz;`.
+[[declare.list]]
+after = "const"
+mark = "assigned"
+[[declare.list]]
+after = "use"
+mark = "after"
+word = "as"
+
+# What `include` and `require` name is a path, not text.
+[[skip]]
+word = "include"
+until = ";"
+[[skip]]
+word = "include_once"
+until = ";"
+[[skip]]
+word = "require"
+until = ";"
+[[skip]]
+word = "require_once"
+until = ";"

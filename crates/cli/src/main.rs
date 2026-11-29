@@ -31,6 +31,7 @@ mod model;
 mod out;
 mod pack;
 mod perf;
+mod spans;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -44,6 +45,7 @@ fn main() -> ExitCode {
         Some("model") => model::run(&args[1..], runtime()),
         Some("pack") => pack::run(&args[1..]),
         Some("perf") => perf::run(&args[1..]),
+        Some("spans") => spans::run(&args[1..]),
         Some("serve") => match orthra_lsp::run(runtime(), rewrites()) {
             Ok(code) => code,
             Err(err) => {

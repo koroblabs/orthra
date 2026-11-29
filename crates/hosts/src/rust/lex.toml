@@ -1,0 +1,106 @@
+# Where prose is in Rust, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
+# as rules. Comments, doc comments, the text of strings, and the names a file declares.
+
+# Words never declared: what follows `fn` in `const fn` is the name, not `fn`.
+reserved = [
+  "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern",
+  "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub",
+  "ref", "return", "self", "Self", "static", "struct", "super", "trait", "true", "type", "unsafe",
+  "use", "where", "while",
+]
+
+# A doc comment is `///` or `//!`, and `/** */` or `/*! */`; `////` and `/**/` are not.
+[[comment]]
+open = "///"
+doc = true
+not = ["////"]
+[[comment]]
+open = "//!"
+doc = true
+[[comment]]
+open = "//"
+[[comment]]
+open = "/**"
+close = "*/"
+nested = true
+doc = true
+not = ["/**/", "/***"]
+[[comment]]
+open = "/*!"
+close = "*/"
+nested = true
+doc = true
+[[comment]]
+open = "/*"
+close = "*/"
+nested = true
+
+# The text of a string, in pieces between its escapes: "Hello\nworld" is `Hello` and `world`.
+# Byte and C strings, `b"..."` and `c"..."`, and raw ones, `r#"..."#`, read as written.
+[[string]]
+open = '"'
+escape = '\'
+prefixes = ["b", "c"]
+[[string]]
+open = "r"
+raw = "#"
+quote = '"'
+prefixes = ["b", "c"]
+
+# `'a'` and `'\n'` are characters; `'a` alone is a lifetime or a label.
+[[char]]
+quote = "'"
+escape = '\'
+
+# Names being declared, never a use: `use serde_json::from_str;` and `from_str(raw)` are somebody
+# else's to fix.
+[declare]
+after = [
+  "fn", "struct", "union", "enum", "trait", "type", "const", "static", "mod", "let", "macro_rules!",
+]
+skip = ["mut", "ref"]
+# `let Some(found) = maybe` declares `found`, which is a pattern's, and not `Some`.
+patterns = ["let"]
+# A closure's parameters, `|name, count|`; not the `|` of `flags | MASK`.
+closure = "|"
+# A function's parameters, `person: &str`; not the `(` of `Fn(u32)` in its generics.
+[[declare.scope]]
+after = "fn"
+open = "("
+mark = "named"
+generics = true
+# A struct's and a union's fields.
+[[declare.scope]]
+after = "struct"
+open = "{"
+mark = "named"
+[[declare.scope]]
+after = "union"
+open = "{"
+mark = "named"
+# An enum's variants, and the fields of one written as a struct, `Rect { width: u32 }`.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "first"
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "named"
+depth = 2
+
+# A `cfg` predicate names targets and features, `#[cfg(target_os = "emscripten")]` and
+# `cfg!(feature = "std")`: values, not text. A feature is checked where `Cargo.toml` declares it.
+[[skip]]
+word = "cfg"
+args = "("
+[[skip]]
+word = "cfg_attr"
+args = "("
+
+# Test code: the strings inside are test data, not text. A test file is recognized by its path
+# instead (the engine); these are the tests that live inside a source file.
+[[test]]
+marker = "#[cfg(test)]"
+[[test]]
+marker = "#[test]"

@@ -163,6 +163,38 @@ uses.
 and one line in the Zed extension's language list. Nothing under `segment/`, `checks/`, `suggest/`
 or `engine/` should change.
 
+### The second engine: a lexer reading rules as data
+
+**A prototype since 2026-11-29** (`crates/lex`, `lexical_host.rs`). A spell checker needs no syntax
+tree, only where a file's comments and strings are, which names it declares and what it skips, and
+those are a lexer's to find. Profiled, tree-sitter's parse and query were about 90 % of a cold
+check. `orthra-lex` reads a language's `lex.toml` beside its `spell.scm` (comments, strings with
+their escapes, raw forms and interpolations, heredocs, character literals, declarations by keyword,
+scope, list, closure and assignment, skips, test items) and hands the same captures to the same
+sweep (`sweep.rs`). Everything else about a language is still its tree-sitter host's.
+
+`orthra check --engine lex` and `orthra perf --engine lex` read with it;
+`orthra spans [--engine lex] <file>` prints a file's spans, to diff the engines. Rust and PHP have
+rules:
+
+- **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
+  two engines report the same, line for line. 259 of orthra's 287 Rust files give the same spans to
+  the byte; the rest differ where the lexer is the more complete, a closure's parameters inside a
+  macro's arguments, which tree-sitter does not parse. 297 of composer's 309 PHP files do; the rest
+  declare a variable assigned by reference, `$row = &$rows[0]`, which tree-sitter calls another
+  expression.
+- **Faster cold:** a check per 2 000 lines on the VM went from 17.0 to 5.5–5.9 ms on composer, 13.9
+  to 5.0–5.2 on ripgrep, 11.1 to 4.6 on phrost and 5.9 to 3.0 on helix, every one inside its 10. RSS
+  is 1.5 to 2.3 MB less.
+- **Slower keystrokes, for now:** it reads a document whole on each, where tree-sitter reparses what
+  changed: keystroke p95 on ripgrep from 1.6 to 2.4–2.6 ms, over its 2. Lexing again from a restart
+  point before the edit, as editors' highlighters do, comes before it reads by default.
+- **Languages inside languages are the next part of its design:** a region another language's rules
+  read, PHP's HTML, a page's `<script>` and `<style>`, which neither engine reads today.
+
+When the lexer reads every language as well as tree-sitter, measured this way, tree-sitter and its
+grammars leave orthra.
+
 ---
 
 ## 4. The pack seam — natural languages

@@ -14,6 +14,10 @@ pub(crate) struct Declarer<'a> {
     reserved: &'a [Box<str>],
     /// After a keyword of `after`, waiting for the name it declares.
     pending: Pending,
+    /// A pattern's name, declared unless what follows makes it a constructor: `let Some(x)`.
+    held: Option<TextRange>,
+    /// Whether the keyword pending is one of `patterns`.
+    pattern: bool,
     /// Declaring the parts of a path, at this depth: `namespace App\Models`.
     path: Option<u32>,
     /// Scopes whose keyword was read, waiting for their bracket, each with how deep inside `<>`
@@ -50,6 +54,10 @@ struct Frame {
     first: bool,
     /// For [`Mark::After`]: its word has been read.
     after: bool,
+    /// A closure's parameters, closed by the next `|` at its depth.
+    closure: bool,
+    /// The depth outside the scope's own bracket: it ends when the code is back there.
+    base: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -60,11 +68,15 @@ enum Last {
         variable: bool,
         depth: u32,
         reserved: bool,
+        /// After `::` or `->`: a member, `self::$cache`, and not a name of its own.
+        accessed: bool,
     },
     Mark {
         access: bool,
     },
-    Bracket,
+    Open,
+    /// A closing bracket, or a literal: what a value ends with.
+    Value,
 }
 
 impl<'a> Declarer<'a> {
@@ -73,6 +85,8 @@ impl<'a> Declarer<'a> {
             rules,
             reserved,
             pending: Pending::None,
+            held: None,
+            pattern: false,
             path: None,
             waiting: Vec::new(),
             frames: Vec::new(),
@@ -100,6 +114,9 @@ impl<'a> Declarer<'a> {
         depth: u32,
         out: &mut Vec<Token>,
     ) {
+        if let Some(held) = self.held.take() {
+            Self::declare(held, out);
+        }
         let reserved = !variable && self.is_reserved(word);
         // A keyword after `::` or `->` is a name: `Foo::class`.
         let accessed = matches!(self.last, Last::Mark { access: true });
@@ -108,6 +125,7 @@ impl<'a> Declarer<'a> {
             variable,
             depth,
             reserved,
+            accessed,
         };
         if self.path == Some(depth) && !variable {
             if !reserved {
@@ -122,11 +140,16 @@ impl<'a> Declarer<'a> {
             }
             self.pending = Pending::None;
             if !reserved {
-                Self::declare(range, out);
+                if self.pattern {
+                    self.held = Some(range);
+                } else {
+                    Self::declare(range, out);
+                }
                 return;
             }
         }
         let mut declared = false;
+        let mut pattern = false;
         for frame in self
             .frames
             .iter_mut()
@@ -136,9 +159,15 @@ impl<'a> Declarer<'a> {
             match &frame.mark {
                 Mark::Variables if variable => declared = true,
                 Mark::First if frame.first => {
+                    // `|mut total|`: read past to the name.
+                    if !variable && self.rules.skip.iter().any(|skip| &**skip == word) {
+                        continue;
+                    }
                     frame.first = false;
                     if !variable && !reserved {
                         declared = true;
+                        // `|PackError(why)|` is a pattern's, `|name|` a name.
+                        pattern |= frame.closure;
                     }
                 }
                 Mark::Keywords(keywords) if !variable && keywords.iter().any(|k| &**k == word) => {
@@ -150,7 +179,11 @@ impl<'a> Declarer<'a> {
             }
         }
         if declared {
-            Self::declare(range, out);
+            if pattern {
+                self.held = Some(range);
+            } else {
+                Self::declare(range, out);
+            }
             return;
         }
         if variable || accessed {
@@ -161,6 +194,7 @@ impl<'a> Declarer<'a> {
                 self.path = Some(depth);
             } else {
                 self.pending = Pending::Name;
+                self.pattern = self.rules.patterns.iter().any(|pattern| &**pattern == word);
             }
         } else if self
             .rules
@@ -169,6 +203,7 @@ impl<'a> Declarer<'a> {
             .any(|after| after.strip_suffix('!') == Some(word))
         {
             self.pending = Pending::Bang;
+            self.pattern = false;
         }
         for (scope, rule) in self.rules.scopes.iter().enumerate() {
             if &*rule.after == word {
@@ -186,12 +221,19 @@ impl<'a> Declarer<'a> {
                     depth,
                     first: true,
                     after: false,
+                    closure: false,
+                    base: depth,
                 });
             }
         }
     }
 
     pub(crate) fn mark(&mut self, mark: &str, depth: u32, out: &mut Vec<Token>) {
+        if let Some(held) = self.held.take()
+            && !(mark.starts_with("::") || mark.starts_with('!'))
+        {
+            Self::declare(held, out);
+        }
         let last = self.last;
         self.last = Last::Mark {
             access: matches!(mark, "::" | "->" | "?->" | "."),
@@ -213,7 +255,9 @@ impl<'a> Declarer<'a> {
             variable,
             depth: at,
             reserved,
+            accessed,
         } = last
+            && !accessed
         {
             let marked = self
                 .frames
@@ -232,11 +276,40 @@ impl<'a> Declarer<'a> {
         for frame in self.frames.iter_mut().filter(|frame| frame.depth == depth) {
             if mark == "," {
                 frame.first = true;
+            } else if mark.starts_with('&') {
+                // `|&other|` is a pattern's, which a name alone is not.
+                frame.first = false;
             }
         }
         if mark == ";" {
             self.lists.retain(|list| list.depth != depth);
             self.waiting.retain(|waiting| waiting.depth != depth);
+            self.frames
+                .retain(|frame| !(frame.closure && frame.depth == depth));
+        }
+        if let Some(bar) = self.rules.closure
+            && mark.len() == bar.len_utf8()
+            && mark.starts_with(bar)
+        {
+            if let Some(at) = self
+                .frames
+                .iter()
+                .rposition(|frame| frame.closure && frame.depth == depth)
+            {
+                self.frames.remove(at);
+            } else if matches!(
+                last,
+                Last::Nothing | Last::Mark { .. } | Last::Open | Last::Word { reserved: true, .. }
+            ) {
+                self.frames.push(Frame {
+                    mark: Mark::First,
+                    depth,
+                    first: true,
+                    after: false,
+                    closure: true,
+                    base: depth,
+                });
+            }
         }
         for waiting in self
             .waiting
@@ -250,8 +323,13 @@ impl<'a> Declarer<'a> {
         }
     }
 
-    pub(crate) fn open(&mut self, bracket: char, depth: u32) {
-        self.last = Last::Bracket;
+    pub(crate) fn open(&mut self, bracket: char, depth: u32, out: &mut Vec<Token>) {
+        if let Some(held) = self.held.take()
+            && bracket == '['
+        {
+            Self::declare(held, out);
+        }
+        self.last = Last::Open;
         self.pending = Pending::None;
         self.path = None;
         let rules = self.rules;
@@ -264,9 +342,11 @@ impl<'a> Declarer<'a> {
             if bracket == scope.open && waiting.angle <= 0 {
                 entered.push(Frame {
                     mark: scope.mark.clone(),
-                    depth: depth + 1,
+                    depth: depth + scope.depth,
                     first: true,
                     after: false,
+                    closure: false,
+                    base: depth,
                 });
                 return false;
             }
@@ -277,12 +357,32 @@ impl<'a> Declarer<'a> {
         self.frames.extend(entered);
     }
 
-    pub(crate) fn close(&mut self, depth: u32) {
-        self.last = Last::Bracket;
+    /// A literal: a number, a string, a character. What follows it is not a closure's `|`.
+    pub(crate) fn value(&mut self, out: &mut Vec<Token>) {
+        if let Some(held) = self.held.take() {
+            Self::declare(held, out);
+        }
+        self.pending = Pending::None;
+        self.last = Last::Value;
+    }
+
+    pub(crate) fn close(&mut self, depth: u32, out: &mut Vec<Token>) {
+        if let Some(held) = self.held.take() {
+            Self::declare(held, out);
+        }
+        self.last = Last::Value;
         self.pending = Pending::None;
         self.path = None;
-        self.frames.retain(|frame| frame.depth <= depth);
+        self.frames
+            .retain(|frame| frame.base < depth || (frame.closure && frame.depth <= depth));
         self.lists.retain(|list| list.depth <= depth);
         self.waiting.retain(|waiting| waiting.depth <= depth);
+    }
+
+    /// The end of the code: a pattern's name still held is declared.
+    pub(crate) fn finish(&mut self, out: &mut Vec<Token>) {
+        if let Some(held) = self.held.take() {
+            Self::declare(held, out);
+        }
     }
 }

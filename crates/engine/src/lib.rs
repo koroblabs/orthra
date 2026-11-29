@@ -20,7 +20,7 @@ use orthra_hosts::{
 use orthra_lexicon::{Lexicon, Verdict};
 use orthra_packs::{Packs, locale_path};
 use orthra_segment::{Rules, Word};
-use orthra_text::{TextSize, script::Script};
+use orthra_text::{TextRange, TextSize, script::Script};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 pub use judge::{IGNORE_DIRECTIVE, NEXT_LINE, Why};
@@ -90,6 +90,26 @@ impl Engine {
         let mut engine = Engine::with_packs(Arc::new(loaded));
         engine.missing = missing;
         Ok(engine)
+    }
+
+    /// The same engine, reading each language that has lexical rules with the lexer instead of
+    /// tree-sitter (`Hosts::lexical`): the second engine, for measuring against the first.
+    pub fn read_by_lexer(&mut self) {
+        self.hosts = Arc::new(Hosts::lexical());
+    }
+
+    /// Each span the host for `language_id` finds in `text`, with its kind: what `orthra spans`
+    /// prints, to tell where two engines read a file differently.
+    pub fn spans(&self, language_id: &str, text: &str) -> Vec<(TextRange, SpanKind)> {
+        let Some(host) = self.hosts.for_language(language_id) else {
+            return Vec::new();
+        };
+        let mut spans = Vec::new();
+        host.spans(text, &mut spans);
+        spans
+            .into_iter()
+            .map(|span| (span.range, span.kind))
+            .collect()
     }
 
     /// The languages enabled whose packs are installed rather than built in, and not installed yet.

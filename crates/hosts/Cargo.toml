@@ -8,6 +8,7 @@ publish.workspace = true
 description = "Where prose lives in a file. The only crate that knows tree-sitter and pulldown-cmark exist."
 
 [dependencies]
+orthra-lex.workspace = true
 orthra-text.workspace = true
 pulldown-cmark.workspace = true
 rustc-hash.workspace = true

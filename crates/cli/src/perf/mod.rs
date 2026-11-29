@@ -22,6 +22,23 @@ use self::budget::BUDGETS;
 use crate::out::say;
 
 pub(crate) fn run(args: &[String]) -> ExitCode {
+    // `--engine lex`: the lexer in place of tree-sitter, for each language that has its rules.
+    let lexer = args
+        .windows(2)
+        .any(|pair| pair[0] == "--engine" && pair[1] == "lex");
+    let args: Vec<String> = {
+        let mut kept = Vec::new();
+        let mut rest = args.iter();
+        while let Some(arg) = rest.next() {
+            if arg == "--engine" {
+                rest.next();
+            } else {
+                kept.push(arg.clone());
+            }
+        }
+        kept
+    };
+    let args = args.as_slice();
     if args.is_empty() {
         eprintln!("usage: orthra perf <path>...");
         return ExitCode::from(2);
@@ -36,6 +53,9 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if lexer {
+        engine.read_by_lexer();
+    }
     // A check reads a pack's dictionaries on the first word of its script; here they are read at
     // once, so the row is what a first check pays for them.
     engine.load_packs();

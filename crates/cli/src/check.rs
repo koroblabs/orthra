@@ -41,6 +41,9 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
     // Built-in settings only, for an instrument whose numbers must not depend on whose machine or
     // which checkout it runs in: no user's settings, no project's.
     let mut isolated = false;
+    // The lexer in place of tree-sitter, for each language that has its rules: while both engines
+    // exist, to measure one against the other on the same files.
+    let mut lexer = false;
     // The files a check reads, one a line, and nothing checked: what `just compare` hands every
     // other spell checker, so each is asked about exactly the files orthra is.
     let mut list_files = false;
@@ -54,6 +57,12 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
             }
         } else if arg == "--isolated" {
             isolated = true;
+        } else if arg == "--engine" {
+            match args.next().map(String::as_str) {
+                Some("lex") => lexer = true,
+                Some("tree-sitter") => lexer = false,
+                _ => return usage("--engine is lex or tree-sitter"),
+            }
         } else if arg == "--context" {
             with_context = true;
         } else if arg == "--files" {
@@ -96,6 +105,9 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
             return ExitCode::from(2);
         }
     };
+    if lexer {
+        engine.read_by_lexer();
+    }
     // A language the settings name and nothing checks would pass a CI run that checked nothing:
     // it is installed first, as the server installs it, or the run stops.
     if !engine.missing_packs().is_empty() {
@@ -118,6 +130,9 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
                 return ExitCode::from(2);
             }
         };
+        if lexer {
+            engine.read_by_lexer();
+        }
     }
 
     // The project first: what its manifests name and what its files declare is its vocabulary, so

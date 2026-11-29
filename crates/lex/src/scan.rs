@@ -105,6 +105,7 @@ impl<'a> Scanner<'a> {
         if let Some(test) = self.test.take() {
             self.push(test.start, self.bytes.len(), Kind::Test);
         }
+        self.declarer.finish(self.out);
     }
 
     fn char_at(&self, at: usize) -> char {
@@ -243,6 +244,7 @@ impl<'a> Scanner<'a> {
                     None => Close::Text(rule.close.clone()),
                 };
                 let start = self.at;
+                self.declarer.value(self.out);
                 self.at = self.content(rule, content, close);
                 if rule.skip {
                     self.out.retain(|token| {
@@ -274,6 +276,11 @@ impl<'a> Scanner<'a> {
             }
             let c = self.char_at(at);
             if !raw && Some(c) == rule.escape {
+                if !self.is_escape(at, &rule.escapes) {
+                    // A backslash and what follows, as written: `'\d+'` in PHP.
+                    at += c.len_utf8();
+                    continue;
+                }
                 self.push(piece, at, Kind::String);
                 at = self.escape_end(at);
                 piece = at;
@@ -291,6 +298,16 @@ impl<'a> Scanner<'a> {
         self.bytes.len()
     }
 
+    /// Whether the escape character at `at` makes an escape: what follows it is one of `escapes`,
+    /// or `escapes` is empty.
+    fn is_escape(&self, at: usize, escapes: &str) -> bool {
+        escapes.is_empty()
+            || self.text[at + self.char_at(at).len_utf8()..]
+                .chars()
+                .next()
+                .is_some_and(|next| escapes.contains(next))
+    }
+
     /// Where the escape at `at` ends: the escape character and the one after it, and the braces
     /// of `\u{1F600}`.
     fn escape_end(&self, at: usize) -> usize {
@@ -305,6 +322,20 @@ impl<'a> Scanner<'a> {
             && let Some(close) = self.text[end..].find('}').filter(|i| *i < 12)
         {
             end += close + 1;
+        } else if next == 'x' {
+            // `\x08`: two hex digits at most.
+            end += self.text[end..]
+                .bytes()
+                .take(2)
+                .take_while(u8::is_ascii_hexdigit)
+                .count();
+        } else if next.is_digit(8) {
+            // `\012`: three octal digits at most.
+            end += self.text[end..]
+                .bytes()
+                .take(2)
+                .take_while(|b| (b'0'..=b'7').contains(b))
+                .count();
         }
         end
     }
@@ -438,13 +469,14 @@ impl<'a> Scanner<'a> {
             }
         };
         if quote.is_some() && quote == rule.raw {
-            self.push(body, body_end, Kind::String);
+            self.lines(body, body_end);
         } else {
             let string = StringRule {
                 open: rule.open.clone(),
                 close: "\u{0}".into(),
                 raw: None,
                 escape: rule.escape,
+                escapes: rule.escapes.clone(),
                 prefixes: Vec::new(),
                 interpolate: rule.interpolate.clone(),
                 skip: false,
@@ -455,13 +487,30 @@ impl<'a> Scanner<'a> {
         true
     }
 
-    /// The text of a heredoc from `from` to `to`, cut around escapes and interpolations.
+    /// The text from `from` to `to`, a line at a time: a heredoc's lines are its pieces.
+    fn lines(&mut self, from: usize, to: usize) {
+        let mut piece = from;
+        for (i, _) in self.text[from..to].match_indices('\n') {
+            self.push(piece, from + i, Kind::String);
+            piece = from + i + 1;
+        }
+        self.push(piece, to, Kind::String);
+    }
+
+    /// The text of a heredoc from `from` to `to`, a line at a time, cut around escapes and
+    /// interpolations.
     fn content_until(&mut self, rule: &StringRule, from: usize, to: usize) {
         let mut piece = from;
         let mut at = from;
         while at < to {
             let c = self.char_at(at);
-            if Some(c) == rule.escape {
+            if c == '\n' {
+                self.push(piece, at, Kind::String);
+                at += 1;
+                piece = at;
+                continue;
+            }
+            if Some(c) == rule.escape && self.is_escape(at, &rule.escapes) {
                 self.push(piece, at, Kind::String);
                 at = self.escape_end(at).min(to);
                 piece = at;
@@ -501,6 +550,7 @@ impl<'a> Scanner<'a> {
             return false;
         }
         self.at = at + rule.quote.len_utf8();
+        self.declarer.value(self.out);
         true
     }
 
@@ -553,6 +603,7 @@ impl<'a> Scanner<'a> {
     }
 
     fn number(&mut self) {
+        self.declarer.value(self.out);
         let mut at = self.at;
         while at < self.bytes.len() {
             let c = self.char_at(at);
@@ -569,7 +620,7 @@ impl<'a> Scanner<'a> {
         let start = self.at;
         match c {
             '(' | '[' | '{' => {
-                self.declarer.open(c, self.depth);
+                self.declarer.open(c, self.depth, self.out);
                 if c == '{'
                     && let Some(test) = &mut self.test
                     && !test.open
@@ -582,7 +633,7 @@ impl<'a> Scanner<'a> {
             }
             ')' | ']' | '}' => {
                 self.depth = self.depth.saturating_sub(1);
-                self.declarer.close(self.depth);
+                self.declarer.close(self.depth, self.out);
                 self.at += 1;
                 if c == '}'
                     && self

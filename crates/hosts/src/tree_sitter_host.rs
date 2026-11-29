@@ -123,6 +123,15 @@ impl TreeSitterHost {
         self
     }
 
+    /// What turns this host's captures into spans: its doc tags, and whether a string of one
+    /// token is a value. The lexical host of the same language sweeps with it too.
+    pub(crate) fn sweeper(&self) -> Sweep {
+        Sweep {
+            doc_tags: self.grammar.doc_tags,
+            one_token_strings_are_values: self.grammar.one_token_strings_are_values,
+        }
+    }
+
     fn loaded(&self) -> Result<&Loaded, &str> {
         self.loaded
             .get_or_init(|| Loaded::new(&self.grammar))
@@ -134,7 +143,7 @@ impl TreeSitterHost {
 impl TreeSitterHost {
     /// Cuts the regions between [`TreeSitterHost::cut`]'s delimiters out of the prose, string and
     /// comment spans from `from` on, keeping each piece around them that is not only whitespace.
-    fn cut_out(&self, text: &str, from: usize, out: &mut Vec<Span>) {
+    pub(crate) fn cut_out(&self, text: &str, from: usize, out: &mut Vec<Span>) {
         if self.cut.is_empty() {
             return;
         }

@@ -20,6 +20,7 @@
 //! [[string]]
 //! open = '"'                             # `close` is `open` unless given
 //! escape = '\'                           # the content is cut around each escape
+//! escapes = "\\'"                         # what may follow it to make one; any, unless given
 //! prefixes = ["b"]                       # letters that may come right before `open`
 //! interpolate = ["$", "{$"]              # `$name`, or code up to the `}` matching its `{`
 //! [[string]]
@@ -42,7 +43,11 @@
 //! after = ["fn", "struct"]               # the next name after one of these is declared
 //! skip = ["mut"]                         # read past between the word and the name
 //! paths = ["namespace"]                  # every part of the name after one of these: `App\Models`
+//! patterns = ["let"]                     # the name is a pattern's: not when `(`, `{`, `::` or
+//!                                        # `!` follows it, `let Some(x)`
 //! assign = true                          # a variable right before `=` is declared
+//! closure = "|"                          # names between two of these where a value begins:
+//!                                        # Rust's `|a, b|`, not the `|` of `a | b`
 //! [[declare.scope]]
 //! after = "fn"                           # in the first `(` after this word
 //! open = "("
@@ -51,6 +56,8 @@
 //!                                        # keywords: the name after one of `keywords`;
 //!                                        # after: every variable after the word `word`
 //! generics = true                        # a `(` inside `<...>` before it is not the one
+//! depth = 2                              # the names one bracket further in: the fields of
+//!                                        # `Shape { Rect { width: u32 } }` (1 unless given)
 //! [[declare.list]]
 //! after = "const"                        # up to the next `;`:
 //! mark = "assigned"                      # assigned: a name right before `=`; after: the name
@@ -109,6 +116,8 @@ pub(crate) struct StringRule {
     /// `r#"..."#`: the character repeated between `open` and `quote`, and after `close`.
     pub(crate) raw: Option<(char, char)>,
     pub(crate) escape: Option<char>,
+    /// What may follow `escape` to make an escape; any character, when empty.
+    pub(crate) escapes: Box<str>,
     pub(crate) prefixes: Vec<Box<str>>,
     pub(crate) interpolate: Vec<Interpolation>,
     pub(crate) skip: bool,
@@ -128,6 +137,7 @@ pub(crate) struct HeredocRule {
     /// The quote around the terminator that turns interpolation off: PHP's nowdoc `<<<'END'`.
     pub(crate) raw: Option<char>,
     pub(crate) escape: Option<char>,
+    pub(crate) escapes: Box<str>,
     pub(crate) interpolate: Vec<Interpolation>,
 }
 
@@ -142,7 +152,9 @@ pub(crate) struct Declare {
     pub(crate) after: Vec<Box<str>>,
     pub(crate) skip: Vec<Box<str>>,
     pub(crate) paths: Vec<Box<str>>,
+    pub(crate) patterns: Vec<Box<str>>,
     pub(crate) assign: bool,
+    pub(crate) closure: Option<char>,
     pub(crate) scopes: Vec<Scope>,
     pub(crate) lists: Vec<List>,
 }
@@ -153,6 +165,8 @@ pub(crate) struct Scope {
     pub(crate) open: char,
     pub(crate) mark: Mark,
     pub(crate) generics: bool,
+    /// How many brackets in from the scope's own its names are: 1, or 2 for a variant's fields.
+    pub(crate) depth: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -233,6 +247,7 @@ impl Rules {
                 open,
                 raw,
                 escape: char_of(string.get("escape"), "string.escape")?,
+                escapes: text_of(string.get("escapes"), "string.escapes")?.unwrap_or_default(),
                 prefixes: strings(string.get("prefixes"), "string.prefixes")?,
                 interpolate: interpolations(string.get("interpolate"))?,
                 skip: flag(string.get("skip"), "string.skip")?,
@@ -247,6 +262,7 @@ impl Rules {
                     .ok_or("a heredoc has no `open`")?,
                 raw: char_of(heredoc.get("raw"), "heredoc.raw")?,
                 escape: char_of(heredoc.get("escape"), "heredoc.escape")?,
+                escapes: text_of(heredoc.get("escapes"), "heredoc.escapes")?.unwrap_or_default(),
                 interpolate: interpolations(heredoc.get("interpolate"))?,
             });
         }
@@ -262,7 +278,9 @@ impl Rules {
                 after: strings(declare.get("after"), "declare.after")?,
                 skip: strings(declare.get("skip"), "declare.skip")?,
                 paths: strings(declare.get("paths"), "declare.paths")?,
+                patterns: strings(declare.get("patterns"), "declare.patterns")?,
                 assign: flag(declare.get("assign"), "declare.assign")?,
+                closure: char_of(declare.get("closure"), "declare.closure")?,
                 scopes: Vec::new(),
                 lists: Vec::new(),
             };
@@ -278,6 +296,11 @@ impl Rules {
                     open,
                     mark: mark(scope)?,
                     generics: flag(scope.get("generics"), "declare.scope.generics")?,
+                    depth: match scope.get("depth") {
+                        None => 1,
+                        Some(Value::Integer(depth @ 1..=4)) => *depth as u32,
+                        Some(_) => return Err("`declare.scope.depth` is not 1 to 4".to_owned()),
+                    },
                 });
             }
             for list in tables(declare.get("list"), "declare.list")? {

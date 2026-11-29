@@ -36,6 +36,7 @@ mod json;
 mod julia;
 mod kotlin;
 mod less;
+mod lexical_host;
 mod lua;
 mod make;
 pub mod markdown;
@@ -163,6 +164,22 @@ pub struct Hosts {
 }
 
 impl Hosts {
+    /// The built-in hosts, with each language that has a `lex.toml` read by the lexer in place of
+    /// tree-sitter: the second engine, measured against the first before it replaces it.
+    pub fn lexical() -> Hosts {
+        let mut hosts = Hosts::builtin();
+        for lexical in LEXICAL {
+            if let Some(slot) = hosts
+                .hosts
+                .iter_mut()
+                .find(|host| host.id() == lexical.id())
+            {
+                *slot = Box::new(*lexical);
+            }
+        }
+        hosts
+    }
+
     pub fn builtin() -> Hosts {
         Hosts {
             hosts: vec![
@@ -256,3 +273,6 @@ impl Hosts {
             .filter(|host| !test_files::is_generated(*host, path))
     }
 }
+
+/// The languages read by the lexer too, from their `lex.toml`: one line each.
+const LEXICAL: &[&lexical_host::LexicalHost] = &[&rust::LEXICAL, &php::LEXICAL];
