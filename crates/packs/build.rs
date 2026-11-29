@@ -102,6 +102,62 @@ fn main() {
             .replace('\\', "/");
         frequencies.insert(path, key);
     }
+    // Every built-in pack's word lists, compiled to sets (`orthra-dict`'s `word_set`): its
+    // `rare-words` in place of their text, which nothing else reads, and its `vocabulary` beside
+    // its text, which corrections read for their spelling, under `<name>.words`.
+    let named = |field: &str| -> BTreeMap<PathBuf, String> {
+        let mut found = BTreeMap::new();
+        for dir in &dirs {
+            let Some(toml) = built_in(dir) else {
+                continue;
+            };
+            for name in toml
+                .get(field)
+                .and_then(toml::Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(toml::Value::as_str)
+            {
+                let path = dir
+                    .join(name)
+                    .canonicalize()
+                    .unwrap_or_else(|err| panic!("{}: {name}: {err}", dir.display()));
+                let key = path
+                    .strip_prefix(&root)
+                    .ok()
+                    .and_then(Path::to_str)
+                    .unwrap_or_else(|| panic!("{}: {name} is not a pack's file", dir.display()))
+                    .replace('\\', "/");
+                found.insert(path, key);
+            }
+        }
+        found
+    };
+    let rare_lists = named("rare-words");
+    let vocabularies = named("vocabulary");
+    for (lists, suffix) in [(&rare_lists, ""), (&vocabularies, ".words")] {
+        for (path, key) in lists {
+            let text = fs::read_to_string(path).unwrap_or_else(|err| panic!("packs/{key}: {err}"));
+            let entries = text
+                .lines()
+                .map(str::trim_end)
+                .filter(|line| !line.is_empty() && !line.starts_with('#'));
+            let set = orthra_dict::word_set::WordSet::compile(entries)
+                .unwrap_or_else(|err| panic!("packs/{key} does not compile: {}", err.0));
+            let compiled = out_dir.join(format!("{key}.set.fst"));
+            fs::create_dir_all(compiled.parent().expect("a pack's directory"))
+                .expect("OUT_DIR is writable");
+            fs::write(&compiled, set).expect("OUT_DIR is writable");
+            writeln!(
+                fsts,
+                "    ({:?}, include_bytes!({:?})),",
+                format!("{key}{suffix}"),
+                compiled.display().to_string()
+            )
+            .expect("writing to a String");
+        }
+    }
+
     for (path, key) in &frequencies {
         let text = fs::read_to_string(path).unwrap_or_else(|err| panic!("packs/{key}: {err}"));
         let ranks = orthra_dict::ranks::Ranks::compile(&text)
@@ -171,9 +227,9 @@ fn main() {
             if compiled
                 .iter()
                 .any(|base| name.strip_suffix(".dic") == Some(base.as_str()))
-                || path
-                    .canonicalize()
-                    .is_ok_and(|path| frequencies.contains_key(&path))
+                || path.canonicalize().is_ok_and(|path| {
+                    frequencies.contains_key(&path) || rare_lists.contains_key(&path)
+                })
             {
                 continue;
             }

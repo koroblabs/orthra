@@ -1,15 +1,19 @@
 //! A pack's vocabulary: words accepted beside its dictionary, `kubectl`, `PostgreSQL`, `rustup`.
 //!
 //! Read where it is embedded, never copied. Each file is sorted by the word in lower case, one
-//! spelling of each (`tools/packs.py` writes it so); a word is looked up by halving over the
-//! entries' offsets. en-US's 26 838 words cost 107 KB of offsets this way. A hash set of owned
-//! words would cost about 1.5 MB of heap (2026-11-06).
+//! spelling of each (`tools/packs.py` writes it so). A word is looked up in the file's
+//! [`WordSet`], compiled when orthra is for a built-in pack, and corrections read the entries
+//! through their offsets: en-US's 26 838 words cost 107 KB of offsets. A hash set of owned words
+//! would cost about 1.5 MB of heap (2026-11-06); halving over the offsets to look a word up cost
+//! 2.5 µs a word, against a few tenths in the set (2026-11-29).
 //!
 //! Case is ignored -- `Kubectl` at the start of a sentence is still `kubectl` -- except for an
 //! entry in capitals, which is matched only by a word in capitals: `INOUT` is SQL, and `inout` in
 //! prose is `input` mistyped.
 
 use std::sync::OnceLock;
+
+use orthra_dict::{compiled::Bytes, word_set::WordSet};
 
 #[cfg(test)]
 mod tests;
@@ -25,6 +29,8 @@ pub(crate) struct Vocabulary {
 struct Sorted {
     text: &'static str,
     starts: Vec<u32>,
+    /// Its words, to look one up.
+    set: WordSet,
     /// Each entry's [`Sketch`], in file order, made on the first correction asked for.
     sketches: OnceLock<Vec<Sketch>>,
 }
@@ -45,9 +51,21 @@ struct Sketch {
 
 impl Vocabulary {
     /// The vocabulary of `texts`, each a file of one entry per line, `#` lines being comments.
+    #[cfg(test)]
     pub(crate) fn new(texts: &[&'static str]) -> Vocabulary {
+        let sets: Vec<Option<&'static [u8]>> = vec![None; texts.len()];
+        Vocabulary::with_sets(texts, &sets)
+    }
+
+    /// The same, with each file's set where it was compiled when orthra was: one is compiled now
+    /// for a file without.
+    pub(crate) fn with_sets(texts: &[&'static str], sets: &[Option<&'static [u8]>]) -> Vocabulary {
         Vocabulary {
-            lists: texts.iter().map(|text| Sorted::new(text)).collect(),
+            lists: texts
+                .iter()
+                .zip(sets)
+                .map(|(text, set)| Sorted::new(text, *set))
+                .collect(),
         }
     }
 
@@ -76,16 +94,12 @@ impl Vocabulary {
 
     /// Whether `word` is in it: in any case, or in capitals for an entry written in capitals.
     pub(crate) fn accepts(&self, word: &str) -> bool {
-        let lower = word.to_lowercase();
-        self.lists.iter().any(|list| {
-            list.find(&lower)
-                .is_some_and(|entry| !capitals(entry) || entry == word)
-        })
+        self.lists.iter().any(|list| list.set.accepts(word))
     }
 }
 
 impl Sorted {
-    fn new(text: &'static str) -> Sorted {
+    fn new(text: &'static str, set: Option<&'static [u8]>) -> Sorted {
         let mut starts = Vec::new();
         let mut at = 0usize;
         for line in text.split_inclusive('\n') {
@@ -95,9 +109,20 @@ impl Sorted {
             }
             at += line.len();
         }
+        let set = match set {
+            Some(bytes) => WordSet::new(Bytes::Embedded(bytes)),
+            None => WordSet::compile(
+                text.lines()
+                    .map(str::trim_end)
+                    .filter(|line| !line.is_empty() && !line.starts_with('#')),
+            )
+            .and_then(|compiled| WordSet::new(Bytes::Owned(compiled))),
+        }
+        .expect("a vocabulary file's words compile, which a built-in pack's build proves");
         let sorted = Sorted {
             text,
             starts,
+            set,
             sketches: OnceLock::new(),
         };
         debug_assert!(
@@ -119,18 +144,6 @@ impl Sorted {
         let start = self.starts[at] as usize;
         let rest = &self.text[start..];
         rest[..rest.find('\n').unwrap_or(rest.len())].trim_end()
-    }
-
-    /// The entry whose lower case is `lower`.
-    fn find(&self, lower: &str) -> Option<&'static str> {
-        self.starts
-            .binary_search_by(|start| {
-                let rest = &self.text[*start as usize..];
-                let entry = rest[..rest.find('\n').unwrap_or(rest.len())].trim_end();
-                key(entry).cmp(lower.chars())
-            })
-            .ok()
-            .map(|at| self.entry(at))
     }
 }
 
@@ -159,10 +172,4 @@ impl Sketch {
 /// An entry as it is sorted: in lower case.
 pub(crate) fn key(entry: &str) -> impl Iterator<Item = char> + '_ {
     entry.chars().flat_map(char::to_lowercase)
-}
-
-/// Whether `entry` is written in capitals: two letters or more, none of them lower case.
-pub(crate) fn capitals(entry: &str) -> bool {
-    entry.chars().filter(|c| c.is_alphabetic()).count() > 1
-        && !entry.chars().any(char::is_lowercase)
 }

@@ -12,6 +12,7 @@ pub mod edits;
 pub mod encoding;
 pub mod hunspell;
 pub mod ranks;
+pub mod word_set;
 
 pub trait Dictionary: Send + Sync + fmt::Debug {
     /// Whether the dictionary accepts `word` as it is written, case included: a Hunspell dictionary

@@ -288,7 +288,7 @@ impl Pack {
                 .map_err(|why| PackError(format!("{name}: {why}")))?,
             None => Arc::default(),
         };
-        let mut texts = Vec::new();
+        let (mut texts, mut sets) = (Vec::new(), Vec::new());
         for name in table
             .get("vocabulary")
             .and_then(toml::Value::as_array)
@@ -299,8 +299,13 @@ impl Pack {
                 .as_str()
                 .ok_or_else(|| PackError("`vocabulary` lists a non-string".to_owned()))?;
             texts.push(embedded(name)?);
+            // A built-in pack's words compiled when orthra was, beside the text corrections read.
+            sets.push(match file(&format!("{name}.words")) {
+                Some(Text::Compiled(bytes)) => Some(bytes),
+                _ => None,
+            });
         }
-        let vocabulary = shared.vocabulary(&texts);
+        let vocabulary = shared.vocabulary(&texts, &sets);
         let strings = |key: &str| {
             table
                 .get(key)
@@ -314,9 +319,21 @@ impl Pack {
                 })
                 .collect::<Result<Vec<&str>, PackError>>()
         };
+        // A built-in pack's lists are compiled when orthra is, in place of their text.
         let rare_words = strings("rare-words")?
             .into_iter()
-            .map(|name| embedded(name).map(WordList::new))
+            .map(|name| {
+                match read(name)? {
+                    Text::Compiled(bytes) => WordList::compiled(Bytes::Embedded(bytes)),
+                    Text::Embedded(text) => WordList::new(text),
+                    Text::Installed(_) => {
+                        return Err(PackError(format!(
+                            "{name} is installed, and only a dictionary may be"
+                        )));
+                    }
+                }
+                .map_err(|err| PackError(format!("{name}: {}", err.0)))
+            })
             .collect::<Result<_, _>>()?;
         let lowered = |key: &str| -> Result<Vec<Box<str>>, PackError> {
             Ok(strings(key)?
@@ -969,12 +986,16 @@ impl Shared {
         Ok(typos)
     }
 
-    fn vocabulary(&mut self, texts: &[&'static str]) -> Arc<Vocabulary> {
+    fn vocabulary(
+        &mut self,
+        texts: &[&'static str],
+        sets: &[Option<&'static [u8]>],
+    ) -> Arc<Vocabulary> {
         let ids: Vec<TextId> = texts.iter().map(|text| Shared::identity(text)).collect();
         if let Some((_, words)) = self.vocabularies.iter().find(|(seen, _)| *seen == ids) {
             return Arc::clone(words);
         }
-        let words = Arc::new(Vocabulary::new(texts));
+        let words = Arc::new(Vocabulary::with_sets(texts, sets));
         self.vocabularies.push((ids, Arc::clone(&words)));
         words
     }

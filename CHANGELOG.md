@@ -17,6 +17,8 @@ names the tag's version.
 - tells a word written the other way from the rest of its file, with both Englishes on
   (`inconsistent-spelling`): `colour` once in a file that writes `color` nine times gets `color`. A
   file written both ways about as often says nothing, and neither does a word a words file lists;
+- looks a word up in the technical vocabulary and the rare-word lists five and three times as fast,
+  from sets compiled when orthra is: a cold check costs 3 to 6 % less;
 - reads a string of one word in code as a value, held to known typos as names are: `"endsession"`,
   `"dirsep"`, `className="banner"`. On the zero corpus 190 of 1 120 findings were such strings, and
   the typo sample lost no typo. A piece of a string beside an escape or a substitution is text, as

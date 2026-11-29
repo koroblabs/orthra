@@ -5,8 +5,9 @@ use super::WordList;
 /// Every entry is found, at either end and between, and nothing else is: a word before the first,
 /// after the last, between two, or an entry in capitals asked in lower case.
 #[test]
-fn a_word_list_finds_its_entries_by_halving() {
-    let list = WordList::new("# a comment\n# another\nAAA\nbéta\nChipset\nlossy\nNASA\nzymogen\n");
+fn a_word_list_finds_its_entries_and_nothing_else() {
+    let list = WordList::new("# a comment\n# another\nAAA\nbéta\nChipset\nlossy\nNASA\nzymogen\n")
+        .unwrap();
     let asked = [
         "aaa", "AAA", "béta", "BÉTA", "chipset", "Chipset", "lossy", "nasa", "NASA", "zymogen",
         "a", "chips", "lossyy", "zz", "",
