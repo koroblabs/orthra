@@ -294,14 +294,22 @@ name, and en-GB names en-US's known typos and vocabulary. Before they shared the
   lines, to the column above. The query is cut at nodes of a sixteenth of the text
   (`tree_sitter_host.rs`, `capture_reusing`): a node larger is asked only for the patterns that
   start at it or its children, which keeps `#[cfg(test)]` and the `mod tests` after it together, and
-  a smaller node the old tree shares is not asked again.
+  a smaller node is not asked again when it has the kind and the range of one asked last time, no
+  edit touched that range, and tree-sitter's `changed_ranges` says its structure did not change. It
+  was known by its id until 2026-11-29, which missed most of them: tree-sitter makes new nodes of
+  text an edit did not reach, and a keystroke in phrost's `skeleton.rs` queried 760 of its 1 135
+  nodes again. Known by range and kind, the keystroke went from 10.6 to 5.2 ms on the VM, and
+  helix's keystroke p95 from 1.56–1.61 to 1.18–1.25 ms.
 - **A keystroke is one keystroke per file, and the budget is its p95,** since the target is per
   keystroke. The budget used to be the keystrokes' total per 2 000 lines, which multiplied a small
   file's fixed cost: starter workflows' 55 µs keystrokes in 34-line files read as 3.3 ms, over.
 - **The slowest keystrokes are in the largest files:** 4.8 ms in phrost's 3 960-line `skeleton.rs`,
-  5.2 ms in helix's 4 523-line `languages.toml`. What such a keystroke still does over the whole
-  file is the verdicts and the checks, one pass over every word. The next cut is to keep the
-  verdicts of the spans an edit did not touch, as their words are kept.
+  5.2 ms in helix's 4 523-line `languages.toml`. Profiled on the VM (2026-11-29), the slowest
+  twentieth of phrost's keystrokes spent 82 % of their time finding spans, most of it the query
+  asking again what it had asked, 11 % on verdicts and 4 % on the checks. With the query's reuse
+  fixed, what is left of `skeleton.rs`'s 5.2 ms is the parse (0.6–0.9), the nodes too large to keep
+  asked for their own patterns (0.5–1.3), the verdicts (about 0.8) and the comment lines naming
+  people (about 0.8). A Markdown file is parsed whole: `08-types.md`'s 43 000 words take 11 ms.
 - **RSS is the engine:** packs, grammars and the lexicon of the project's words. `orthra perf`
   reads, checks and drops each file, as a server holds only open documents. Holding every text had
   put it at 50 MB.

@@ -23,13 +23,12 @@
 use std::{cmp::Reverse, fmt, sync::OnceLock};
 
 use orthra_text::{TextRange, TextSize};
-use rustc_hash::FxHashMap;
 use tree_sitter::{Language, Node, Parser, Query, QueryCursor, StreamingIterator, Tree};
 use tree_sitter_language::LanguageFn;
 
 use crate::{
     Conventions, Host, Span, SpanKind,
-    parsed::{Kept, Parsed},
+    parsed::{Kept, KeptCaptures, Parsed},
 };
 
 mod doc;
@@ -233,10 +232,9 @@ impl Host for &'static TreeSitterHost {
     }
 
     fn spans_reusing(&self, text: &str, parsed: &mut Parsed, out: &mut Vec<Span>) {
-        // The old tree stays alive until the new one is parsed and queried: a node of the new
-        // tree with an old node's id is then that same node, shared, and never a stranger at a
-        // freed address.
-        let old = parsed.take(self.grammar.id, text.len());
+        // The old tree, edited, is parsed with and then compared with the new one: where the
+        // structure did not change, a node no edit touched captures what it captured last time.
+        let mut old = parsed.take(self.grammar.id, text.len());
         if self.whole {
             return self.spans(text, out);
         }
@@ -246,8 +244,12 @@ impl Host for &'static TreeSitterHost {
         let Some(tree) = loaded.parse(text, old.as_ref().map(|kept| &kept.tree)) else {
             return;
         };
-        let (found, captured) =
-            loaded.capture_reusing(text, &tree, old.as_ref().map(|kept| &kept.captured));
+        let (found, captured, queried_again) = loaded.capture_reusing(
+            text,
+            &tree,
+            old.as_mut()
+                .map(|Kept { tree, captured, .. }| (&*tree, captured)),
+        );
         let from = out.len();
         loaded.sweep(text, found, out);
         self.cut_out(text, from, out);
@@ -256,6 +258,7 @@ impl Host for &'static TreeSitterHost {
             tree,
             len: text.len(),
             captured,
+            queried_again,
         });
     }
 
@@ -403,27 +406,50 @@ impl Loaded {
         }
     }
 
-    /// Everything the query captures in `tree`, a kept document's, with what the last check
-    /// captured in each node it queried whole (`old`, by node), and the same for the next one.
+    /// Everything the query captures in `tree`, a kept document's, with the old tree, edited, and
+    /// what the last check captured in each node it queried whole (`old`); the same for the next
+    /// one; and how many nodes were queried again.
     ///
     /// The tree is cut into nodes queried whole and nodes opened: a node larger than the
     /// smallest one opened ([`SMALLEST_OPENED`], or a sixteenth of the text) is opened, and each
     /// of its children is queried whole or opened in turn. An opened node is asked only for the
     /// patterns that start at it or at one of its children, which covers a pattern over
     /// siblings, `#[cfg(test)]` and the `mod tests` after it, whichever of them is opened. Every
-    /// other match starts inside exactly one node queried whole, and stays inside it. A node
-    /// queried whole whose id the old tree had is the same node, shared by the new parse because
-    /// the edits did not reach it, so what it captured is what it captured last time.
+    /// other match starts inside exactly one node queried whole, and stays inside it.
+    ///
+    /// A node queried whole is the same as the old tree's node of its kind at its range when no
+    /// edit touched that range, so its text is the same, and when tree-sitter says the structure
+    /// there did not change (`changed_ranges`), so its subtree is: what it captured is what it
+    /// captured last time. That is how editors highlight again only what changed.
     fn capture_reusing(
         &self,
         text: &str,
         tree: &Tree,
-        old: Option<&FxHashMap<usize, Box<[Captured]>>>,
-    ) -> (Vec<Captured>, FxHashMap<usize, Box<[Captured]>>) {
+        old: Option<(&Tree, &mut KeptCaptures)>,
+    ) -> (Vec<Captured>, KeptCaptures, usize) {
         let smallest = (text.len() / 16).next_power_of_two().max(SMALLEST_OPENED);
+        let (changed, mut old): (Vec<std::ops::Range<usize>>, _) = match old {
+            Some((old_tree, kept)) => (
+                old_tree
+                    .changed_ranges(tree)
+                    .map(|range| range.start_byte..range.end_byte)
+                    .collect(),
+                Some(kept),
+            ),
+            None => (Vec::new(), None),
+        };
+        // Whether `range` meets a range whose structure changed, its edges included: a change of
+        // no width at a node's edge may be a node inserted there.
+        let changed_in = |range: std::ops::Range<usize>| {
+            let at = changed.partition_point(|change| change.end < range.start);
+            changed
+                .get(at)
+                .is_some_and(|change| change.start <= range.end)
+        };
         let mut cursor = QueryCursor::new();
         let mut found = Vec::new();
-        let mut captured = FxHashMap::default();
+        let mut nodes = Vec::new();
+        let mut queried_again = 0;
         let mut own = Vec::new();
         let mut open = vec![tree.root_node()];
         while let Some(node) = open.pop() {
@@ -433,12 +459,21 @@ impl Loaded {
                 open.extend(node.children(&mut walk));
                 continue;
             }
-            let Ok(base) = TextSize::try_from(node.start_byte()) else {
+            let (Ok(base), Ok(end)) = (
+                TextSize::try_from(node.start_byte()),
+                TextSize::try_from(node.end_byte()),
+            ) else {
                 continue;
             };
-            let kept = match old.and_then(|old| old.get(&node.id())) {
-                Some(kept) => kept.clone(),
+            let range = TextRange::new(base, end);
+            let reused = match old.as_deref_mut() {
+                Some(kept) if !changed_in(node.byte_range()) => kept.take(range, node.kind_id()),
+                _ => None,
+            };
+            let kept: Box<[Captured]> = match reused {
+                Some(kept) => kept,
                 None => {
+                    queried_again += 1;
                     own.clear();
                     self.capture(text, node, None, &mut cursor, &mut own);
                     own.iter()
@@ -453,9 +488,9 @@ impl Loaded {
                 range: capture.range + base,
                 ..*capture
             }));
-            captured.insert(node.id(), kept);
+            nodes.push((range, node.kind_id(), kept));
         }
-        (found, captured)
+        (found, KeptCaptures::new(nodes), queried_again)
     }
 
     /// The spans the captures make: the outer capture where they nest, the earliest pattern's

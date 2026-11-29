@@ -11,8 +11,10 @@
 
 use std::fmt;
 
-use orthra_text::TextRange;
+use orthra_text::{TextRange, TextSize};
 use tree_sitter::{InputEdit, Point, Tree};
+
+use crate::tree_sitter_host::Captured;
 
 #[cfg(test)]
 mod tests;
@@ -28,9 +30,78 @@ pub(crate) struct Kept {
     pub(crate) tree: Tree,
     /// The length of the text the tree describes, once the edits told since are applied.
     pub(crate) len: usize,
-    /// What the query captured in each of the tree's nodes it was run over whole, by node:
-    /// see `tree_sitter_host`'s `Loaded::capture_reusing`.
-    pub(crate) captured: rustc_hash::FxHashMap<usize, Box<[crate::tree_sitter_host::Captured]>>,
+    /// What the query captured in each of the tree's nodes it was run over whole: see
+    /// `tree_sitter_host`'s `Loaded::capture_reusing`.
+    pub(crate) captured: KeptCaptures,
+    /// How many nodes the last check queried again rather than reusing, for the tests.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) queried_again: usize,
+}
+
+/// What the query captured in each node of a kept tree it was run over whole, by the node's range
+/// and kind, told of every edit as the tree is: a node an edit touches, at its edges too, is
+/// dropped, and the ones after it move. A node is not known by its id: tree-sitter makes new nodes
+/// of text an edit did not reach, and on a keystroke in the middle of phrost's `skeleton.rs` 48 of
+/// the 69 items before it had new ids (2026-11-29).
+#[derive(Default)]
+pub(crate) struct KeptCaptures {
+    /// In order of range: the nodes queried whole do not overlap.
+    nodes: Vec<KeptNode>,
+}
+
+struct KeptNode {
+    range: TextRange,
+    kind: u16,
+    /// Relative to the node's start.
+    captured: Box<[Captured]>,
+}
+
+impl KeptCaptures {
+    /// Captures for nodes given in any order.
+    pub(crate) fn new(mut nodes: Vec<(TextRange, u16, Box<[Captured]>)>) -> KeptCaptures {
+        nodes.sort_unstable_by_key(|(range, kind, _)| (range.start(), range.end(), *kind));
+        KeptCaptures {
+            nodes: nodes
+                .into_iter()
+                .map(|(range, kind, captured)| KeptNode {
+                    range,
+                    kind,
+                    captured,
+                })
+                .collect(),
+        }
+    }
+
+    /// What was captured in the node of `kind` at `range`, taken out: each node of a tree is
+    /// asked for once.
+    pub(crate) fn take(&mut self, range: TextRange, kind: u16) -> Option<Box<[Captured]>> {
+        let key = (range.start(), range.end(), kind);
+        let at = self
+            .nodes
+            .partition_point(|node| (node.range.start(), node.range.end(), node.kind) < key);
+        self.nodes
+            .get_mut(at)
+            .filter(|node| node.range == range && node.kind == kind)
+            .map(|node| std::mem::take(&mut node.captured))
+    }
+
+    fn edit(&mut self, range: TextRange, inserted: TextSize) {
+        let (start, end) = (range.start(), range.end());
+        self.nodes.retain_mut(|node| {
+            if node.range.end() < start {
+                true
+            } else if node.range.start() > end {
+                // After the edit: `node.range.start() > end >= end - start`, so this cannot wrap.
+                node.range = TextRange::at(
+                    node.range.start() - (end - start) + inserted,
+                    node.range.len(),
+                );
+                true
+            } else {
+                false
+            }
+        });
+    }
 }
 
 impl Parsed {
@@ -54,6 +125,7 @@ impl Parsed {
             new_end_position: advance(start_position, inserted),
         });
         kept.len = kept.len - replaced.len() + inserted.len();
+        kept.captured.edit(range, TextSize::of(inserted));
     }
 
     /// The text is about to be replaced whole: nothing of the old tree is worth keeping.

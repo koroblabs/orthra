@@ -258,3 +258,37 @@ fn an_edited_document_parsed_with_its_old_tree_has_a_fresh_parses_spans() {
         assert_eq!(reused, fresh, "after {old:?} -> {new:?}, in:\n{text}");
     }
 }
+
+/// A keystroke in one function of fifty queries again only the nodes around it, and keeps what
+/// the others captured: tree-sitter makes new nodes of text the edit did not reach, so a node is
+/// known by its range and kind, and its structure by `changed_ranges`, not by its id. Before, a
+/// keystroke in the middle of phrost's `skeleton.rs` queried 760 of its 1 135 nodes again.
+#[test]
+fn a_keystroke_queries_again_only_what_it_touched() {
+    let hosts = Hosts::builtin();
+    let host = hosts.for_language("rust").expect("the Rust host");
+    let mut text: String = (0..50)
+        .map(|i| {
+            format!("/// Returns the value numbr {i}.\nfn value_{i}() -> u32 {{\n    {i}\n}}\n\n")
+        })
+        .collect();
+    let mut parsed = crate::parsed::Parsed::default();
+    let mut reused = Vec::new();
+    host.spans_reusing(&text, &mut parsed, &mut reused);
+    let all = parsed.kept.as_ref().expect("a kept tree").queried_again;
+    let start = text.find("numbr 25").expect("the typo");
+    let range = orthra_text::TextRange::at(
+        orthra_text::TextSize::try_from(start).unwrap(),
+        orthra_text::TextSize::of("numbr"),
+    );
+    parsed.edit(&text, range, "number");
+    text.replace_range(start..start + "numbr".len(), "number");
+    reused.clear();
+    host.spans_reusing(&text, &mut parsed, &mut reused);
+    let again = parsed.kept.as_ref().expect("a kept tree").queried_again;
+    let mut fresh = Vec::new();
+    host.spans(&text, &mut fresh);
+    assert_eq!(reused, fresh);
+    expect!["queried 100 nodes, then 1 again"]
+        .assert_eq(&format!("queried {all} nodes, then {again} again"));
+}
