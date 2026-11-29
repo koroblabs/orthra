@@ -58,6 +58,8 @@ interpolate = ["$", "{$", "${"]
 # Declared names: where an identifier is the author's to fix.
 [declare]
 after = ["function", "class", "interface", "trait", "enum", "namespace", "static"]
+# `function &name()`: a reference, and still the name to come.
+skip = ["&"]
 paths = ["namespace"]
 # `$total = 0` declares `$total`; `$total += 1` and `$this->total = 0` do not.
 assign = true

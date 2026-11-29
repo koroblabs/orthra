@@ -330,3 +330,6 @@ escape = '\'
         0 Prose "after""#]]
     .assert_eq(&shown.join("\n"));
 }
+
+mod script;
+mod strings;

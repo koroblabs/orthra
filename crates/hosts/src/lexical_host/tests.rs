@@ -14,13 +14,33 @@ fn spans(host: &dyn Host, text: &str) -> Vec<Span> {
 /// Every language with rules for the lexer reads its sample, `lex_sample.*` beside its
 /// `lex.toml`, as its tree-sitter host does. A language is added by writing the two files and
 /// naming them in its grammar's `lex`; this test is its test.
+///
+/// Where the lexer reads a region by another language's rules, a page's `<script>`, it finds
+/// what tree-sitter, which injects no language, leaves unread: those spans are its own.
 #[test]
 fn every_language_with_rules_reads_its_sample_as_tree_sitter_does() {
     let mut failures = Vec::new();
+    let languages = crate::lexical_languages();
     for host in crate::lexical_hosts() {
         let sample = host.like().lex().map_or("", |lex| lex.sample);
-        let lexed = spans(&host, sample);
         let parsed = spans(&host.like(), sample);
+        let own = languages.index(host.id());
+        let mut tokens = Vec::new();
+        if let Some(own) = own {
+            languages.scan(sample, own, &mut tokens);
+        }
+        let foreign: Vec<_> = tokens
+            .iter()
+            .filter(|token| Some(usize::from(token.language)) != own)
+            .map(|token| token.range)
+            .collect();
+        let lexed: Vec<Span> = spans(&host, sample)
+            .into_iter()
+            .filter(|span| {
+                parsed.contains(span)
+                    || !foreign.iter().any(|range| range.contains_range(span.range))
+            })
+            .collect();
         if lexed.len() < 5 {
             failures.push(format!(
                 "{}: the sample gives {} spans",

@@ -52,6 +52,7 @@ impl LexicalHost {
                     Kind::Comment => Found::Span(SpanKind::Comment),
                     Kind::Doc => Found::Span(SpanKind::DocComment),
                     Kind::String => Found::Span(SpanKind::String),
+                    Kind::Value => Found::Span(SpanKind::Value),
                     Kind::Declaration => Found::Span(SpanKind::Declaration),
                     Kind::Skip => Found::Skip,
                     Kind::Test => Found::Test,

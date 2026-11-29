@@ -174,8 +174,9 @@ scope, list, closure and assignment, skips, test items) and hands the same captu
 sweep (`sweep.rs`). Everything else about a language is still its tree-sitter host's.
 
 `orthra check --engine lex` and `orthra perf --engine lex` read with it;
-`orthra spans [--engine lex] <file>` prints a file's spans, to diff the engines. Rust and PHP have
-rules:
+`orthra spans [--engine lex] <file>` prints a file's spans, to diff the engines. Rust, PHP, HTML,
+Kotlin, JavaScript, TypeScript and TSX have rules, and each is held to its sample
+(`lexical_host/tests.rs`):
 
 - **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
   two engines report the same, line for line. 259 of orthra's 287 Rust files give the same spans to
@@ -202,7 +203,30 @@ rules:
   rules: on a page of every kind it holds, and on the 48 pages of the projects beside orthra, the
   same spans as tree-sitter to the byte. A PHP file's page is read as HTML, which tree-sitter's PHP
   host leaves unread, and PHP's short open tag `<?` opens PHP where `<?xml` does not. A page's
-  `<script>` and `<style>` are JavaScript's and CSS's, read once their rules are written.
+  `<script>` and `<style>` are JavaScript's and CSS's, read once their rules are written, and a
+  script of another type, `application/json`, is not.
+- **Script languages** (built 2026-11-29): a `/` where a value begins opens a regular expression,
+  read past, and divides after a value; a template's substitutions, `${...}`, are read as code until
+  their bracket closes, and its text resumes; JSX's text between tags is prose and its `{...}` code
+  again. The names no keyword declares are known by what follows them: parentheses are a function's
+  parameters when `=>` follows them, or a body after a name (a method's), and a call's arguments
+  otherwise; a class's or an interface's member by the mark after its name; an object's keys only
+  when the object is a variable's, and not when a type or an index follows it, `{ ... } as const`;
+  an object type's members wherever a type is, after `:`, `as` or `|`, in generics after a name,
+  after a return type's `):`. On the TypeScript of the three projects beside orthra, 892 of 893
+  files give tree-sitter's spans to the byte; on 196 files of JavaScript in `node_modules`, 180 do,
+  and the rest are minified bundles. The findings are the same, line for line, on all three projects
+  and on the zero corpus. On foundry-ui's 759 files (122 315 lines, the VM), a check per 2 000 lines
+  went from 18.7 to 4.6 ms, a keystroke's p95 from 0.67 to 0.44 ms, the slowest language to load
+  from 38.8 to 1.1 ms, and RSS after the run from 19.9 to 16.8 MB.
+- **Rules written, not yet held** (2026-11-29): 40 more languages have a `lex.toml` and a sample,
+  written by one agent per family. Some wait only on their rules taking up the string forms the
+  engine now reads: a string whole with its quotes, as most queries capture one, or uncut, a value,
+  a doubled close, an interpolation that closes with `)`. The rest wait on what the lexer cannot say
+  yet: a name declared after its type, `int count`; a plain name assigned at a statement's start,
+  `total = 0`; a newline that ends an item, as Go's and Python's do; a key, `name = 1`; a name
+  holding `-`; a doc string. Each is a feature of the engine, after which a language's rules are
+  checked against its real files and turned on.
 
 When the lexer reads every language as well as tree-sitter, measured this way, tree-sitter and its
 grammars leave orthra.

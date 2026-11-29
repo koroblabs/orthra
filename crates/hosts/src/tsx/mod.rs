@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -31,5 +31,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     generated_files: &[],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: true,
-    lex: None,
+    // TypeScript's rules, with JSX.
+    lex: Some(Lex {
+        rules: concat!("jsx = true\n", include_str!("../typescript/lex.toml")),
+        sample: include_str!("lex_sample.tsx"),
+    }),
 });

@@ -1,0 +1,424 @@
+//! Reading a `lex.toml` into [`Rules`], and indexing them for the scanner.
+
+use rustc_hash::FxHashMap;
+use toml::{Table, Value};
+
+use super::{
+    CharRule, CommentRule, Declare, Embed, HeredocRule, Interpolation, List, Mark, Markup, Outside,
+    Rules, Scope, SkipRule, Starts, StringRule, When, Word,
+};
+
+impl Rules {
+    /// The rules `text`, a `lex.toml`, says. A field of the wrong shape is an error naming it.
+    pub fn parse(text: &str) -> Result<Rules, String> {
+        let table: Table = text
+            .parse()
+            .map_err(|err| format!("lex.toml does not parse: {err}"))?;
+        let mut rules = Rules {
+            reserved: strings(table.get("reserved"), "reserved")?,
+            variable: char_of(table.get("variable"), "variable")?,
+            jsx: flag(table.get("jsx"), "jsx")?,
+            ..Rules::default()
+        };
+        let identifier = text_of(table.get("identifier"), "identifier")?.unwrap_or_default();
+        if !identifier.is_ascii() {
+            return Err("`identifier` holds a character that is not ASCII".to_owned());
+        }
+        rules.name_bytes = (0u8..128)
+            .filter(|byte| {
+                byte.is_ascii_alphanumeric()
+                    || *byte == b'_'
+                    || identifier.as_bytes().contains(byte)
+            })
+            .fold(0u128, |bits, byte| bits | 1 << byte);
+        let mut operators = Vec::new();
+        let mut type_words = Vec::new();
+        if let Some(regex) = table.get("regex") {
+            rules.regex = true;
+            operators = strings(regex.get("after"), "regex.after")?;
+        }
+        if let Some(outside) = table.get("outside") {
+            rules.outside = Some(Outside {
+                open: strings(outside.get("open"), "outside.open")?,
+                close: text_of(outside.get("close"), "outside.close")?
+                    .ok_or("outside has no `close`")?,
+                language: text_of(outside.get("language"), "outside.language")?,
+                not: strings(outside.get("not"), "outside.not")?,
+            });
+        }
+        for comment in tables(table.get("comment"), "comment")? {
+            rules.comments.push(CommentRule {
+                open: text_of(comment.get("open"), "comment.open")?
+                    .ok_or("a comment has no `open`")?,
+                close: text_of(comment.get("close"), "comment.close")?,
+                nested: flag(comment.get("nested"), "comment.nested")?,
+                doc: flag(comment.get("doc"), "comment.doc")?,
+                not: strings(comment.get("not"), "comment.not")?,
+                ends: strings(comment.get("ends"), "comment.ends")?,
+            });
+        }
+        rules
+            .comments
+            .sort_by_key(|rule| std::cmp::Reverse(rule.open.len()));
+        for string in tables(table.get("string"), "string")? {
+            let open =
+                text_of(string.get("open"), "string.open")?.ok_or("a string has no `open`")?;
+            let raw = match char_of(string.get("raw"), "string.raw")? {
+                Some(repeat) => Some((
+                    repeat,
+                    char_of(string.get("quote"), "string.quote")?
+                        .ok_or("a raw string has no `quote`")?,
+                )),
+                None => None,
+            };
+            let close =
+                text_of(string.get("close"), "string.close")?.unwrap_or_else(|| open.clone());
+            let escape = char_of(string.get("escape"), "string.escape")?;
+            let interpolate = interpolations(string.get("interpolate"))?;
+            let stops = match raw {
+                Some((_, quote)) => StringRule::stops_of(quote.encode_utf8(&mut [0; 4]), None, &[]),
+                None => StringRule::stops_of(&close, escape, &interpolate),
+            };
+            rules.strings.push(StringRule {
+                close,
+                open,
+                raw,
+                escape,
+                escapes: text_of(string.get("escapes"), "string.escapes")?.unwrap_or_default(),
+                prefixes: strings(string.get("prefixes"), "string.prefixes")?,
+                interpolate,
+                skip: flag(string.get("skip"), "string.skip")?,
+                whole: flag(string.get("whole"), "string.whole")?,
+                cut: string
+                    .get("cut")
+                    .map_or(Ok(true), |cut| flag(Some(cut), "string.cut"))?,
+                value: flag(string.get("value"), "string.value")?,
+                doubled: flag(string.get("doubled"), "string.doubled")?,
+                stops,
+            });
+        }
+        rules
+            .strings
+            .sort_by_key(|rule| std::cmp::Reverse(rule.open.len()));
+        for heredoc in tables(table.get("heredoc"), "heredoc")? {
+            rules.heredocs.push(HeredocRule {
+                open: text_of(heredoc.get("open"), "heredoc.open")?
+                    .ok_or("a heredoc has no `open`")?,
+                raw: char_of(heredoc.get("raw"), "heredoc.raw")?,
+                escape: char_of(heredoc.get("escape"), "heredoc.escape")?,
+                escapes: text_of(heredoc.get("escapes"), "heredoc.escapes")?.unwrap_or_default(),
+                interpolate: interpolations(heredoc.get("interpolate"))?,
+            });
+        }
+        for char_rule in tables(table.get("char"), "char")? {
+            rules.chars.push(CharRule {
+                quote: char_of(char_rule.get("quote"), "char.quote")?
+                    .ok_or("a char has no `quote`")?,
+                escape: char_of(char_rule.get("escape"), "char.escape")?,
+            });
+        }
+        if let Some(declare) = table.get("declare") {
+            let (skip_marks, skip) = strings(declare.get("skip"), "declare.skip")?
+                .into_iter()
+                .partition(|skip| !skip.starts_with(crate::scan::is_word_start));
+            let types = strings(declare.get("types"), "declare.types")?;
+            let type_marks;
+            (type_marks, type_words) = types
+                .iter()
+                .cloned()
+                .partition(|ty| !ty.starts_with(crate::scan::is_word_start));
+            rules.declare = Declare {
+                after: strings(declare.get("after"), "declare.after")?,
+                skip,
+                skip_marks,
+                type_marks,
+                types: !types.is_empty(),
+                paths: strings(declare.get("paths"), "declare.paths")?,
+                patterns: strings(declare.get("patterns"), "declare.patterns")?,
+                not_before: strings(declare.get("not_before"), "declare.not_before")?,
+                assign: flag(declare.get("assign"), "declare.assign")?,
+                closure: char_of(declare.get("closure"), "declare.closure")?,
+                arrow: text_of(declare.get("arrow"), "declare.arrow")?,
+                rest: text_of(declare.get("rest"), "declare.rest")?,
+                scopes: Vec::new(),
+                lists: Vec::new(),
+            };
+            for scope in tables(declare.get("scope"), "declare.scope")? {
+                let open = char_of(scope.get("open"), "declare.scope.open")?
+                    .ok_or("a scope has no `open`")?;
+                if !matches!(open, '(' | '[' | '{') {
+                    return Err(format!("a scope opens with {open:?}, not a bracket"));
+                }
+                rules.declare.scopes.push(Scope {
+                    after: text_of(scope.get("after"), "declare.scope.after")?
+                        .ok_or("a scope has no `after`")?,
+                    open,
+                    mark: mark(scope)?,
+                    generics: flag(scope.get("generics"), "declare.scope.generics")?,
+                    depth: match scope.get("depth") {
+                        None => 1,
+                        Some(Value::Integer(depth @ 1..=4)) => *depth as u32,
+                        Some(_) => return Err("`declare.scope.depth` is not 1 to 4".to_owned()),
+                    },
+                });
+            }
+            for list in tables(declare.get("list"), "declare.list")? {
+                rules.declare.lists.push(List {
+                    after: text_of(list.get("after"), "declare.list.after")?
+                        .ok_or("a list has no `after`")?,
+                    mark: mark(list)?,
+                    object: match text_of(list.get("object"), "declare.list.object")? {
+                        Some(object) => Some(mark_named(&object, list)?),
+                        None => None,
+                    },
+                });
+            }
+        }
+        for skip in tables(table.get("skip"), "skip")? {
+            rules.skips.push(SkipRule {
+                word: text_of(skip.get("word"), "skip.word")?.ok_or("a skip has no `word`")?,
+                args: char_of(skip.get("args"), "skip.args")?,
+                until: char_of(skip.get("until"), "skip.until")?,
+                line: flag(skip.get("line"), "skip.line")?,
+                string: flag(skip.get("string"), "skip.string")?,
+            });
+        }
+        for test in tables(table.get("test"), "test")? {
+            rules
+                .tests
+                .push(text_of(test.get("marker"), "test.marker")?.ok_or("a test has no `marker`")?);
+        }
+        for embed in tables(table.get("embed"), "embed")? {
+            rules.embeds.push(Embed {
+                open: text_of(embed.get("open"), "embed.open")?.ok_or("an embed has no `open`")?,
+                head: text_of(embed.get("head"), "embed.head")?,
+                close: text_of(embed.get("close"), "embed.close")?
+                    .ok_or("an embed has no `close`")?,
+                language: text_of(embed.get("language"), "embed.language")?
+                    .ok_or("an embed has no `language`")?,
+                nocase: flag(embed.get("nocase"), "embed.nocase")?,
+                attribute: text_of(embed.get("attribute"), "embed.attribute")?,
+                values: strings(embed.get("values"), "embed.values")?,
+            });
+        }
+        if let Some(markup) = table.get("markup") {
+            let mut read = Markup {
+                entity: char_of(markup.get("entity"), "markup.entity")?,
+                attributes: strings(markup.get("attributes"), "markup.attributes")?,
+                skip: strings(markup.get("skip"), "markup.skip")?,
+                when: Vec::new(),
+            };
+            for when in tables(markup.get("when"), "markup.when")? {
+                read.when.push(When {
+                    tag: text_of(when.get("tag"), "markup.when.tag")?
+                        .ok_or("a `when` has no `tag`")?,
+                    attribute: text_of(when.get("attribute"), "markup.when.attribute")?
+                        .ok_or("a `when` has no `attribute`")?,
+                    keys: strings(when.get("keys"), "markup.when.keys")?,
+                    values: strings(when.get("values"), "markup.when.values")?,
+                });
+            }
+            rules.markup = Some(read);
+        }
+        rules.index(&operators, &type_words);
+        Ok(rules)
+    }
+
+    /// What the scanner looks up instead of asking every rule: the first bytes, the openers and
+    /// the words.
+    fn index(&mut self, operators: &[Box<str>], type_words: &[Box<str>]) {
+        let mut first = vec![0u8; 256];
+        let mut mark = |text: &str, bit: u8| {
+            if let Some(byte) = text.bytes().next() {
+                first[usize::from(byte)] |= bit;
+            }
+        };
+        for rule in &self.comments {
+            mark(&rule.open, Starts::COMMENT);
+        }
+        let mut openers = Vec::new();
+        for (index, rule) in self.strings.iter().enumerate() {
+            for prefix in std::iter::once("").chain(rule.prefixes.iter().map(|p| &**p)) {
+                openers.push((
+                    format!("{prefix}{}", rule.open).into_boxed_str(),
+                    index,
+                    prefix.len(),
+                ));
+            }
+        }
+        openers.sort_by_key(|(opener, _, _)| std::cmp::Reverse(opener.len()));
+        for (opener, _, _) in &openers {
+            mark(opener, Starts::STRING);
+        }
+        for rule in &self.heredocs {
+            mark(&rule.open, Starts::HEREDOC);
+        }
+        for rule in &self.chars {
+            mark(rule.quote.encode_utf8(&mut [0; 4]), Starts::CHAR);
+        }
+        for marker in &self.tests {
+            mark(marker, Starts::TEST);
+        }
+        if let Some(outside) = &self.outside {
+            mark(&outside.close, Starts::CLOSE);
+        }
+        if self.regex {
+            mark("/", Starts::REGEX);
+        }
+        if self.jsx {
+            mark("<", Starts::JSX);
+        }
+        let mut words: FxHashMap<Box<str>, Word> = FxHashMap::default();
+        let declare = &self.declare;
+        for word in &self.reserved {
+            words.entry(word.clone()).or_default().reserved = true;
+        }
+        for word in &declare.skip {
+            words.entry(word.clone()).or_default().skip = true;
+        }
+        for word in &declare.after {
+            match word.strip_suffix('!') {
+                Some(bare) => words.entry(bare.into()).or_default().bang = true,
+                None => words.entry(word.clone()).or_default().after = true,
+            }
+        }
+        for word in &declare.paths {
+            words.entry(word.clone()).or_default().path = true;
+        }
+        for word in &declare.patterns {
+            words.entry(word.clone()).or_default().pattern = true;
+        }
+        for (index, scope) in declare.scopes.iter().enumerate() {
+            words
+                .entry(scope.after.clone())
+                .or_default()
+                .scopes
+                .push(index);
+        }
+        for (index, list) in declare.lists.iter().enumerate() {
+            words
+                .entry(list.after.clone())
+                .or_default()
+                .lists
+                .push(index);
+        }
+        for (index, skip) in self.skips.iter().enumerate() {
+            words.entry(skip.word.clone()).or_default().skip_rule = Some(index);
+        }
+        for word in operators {
+            words.entry(word.clone()).or_default().operator = true;
+        }
+        for word in &declare.not_before {
+            words.entry(word.clone()).or_default().not_before = true;
+        }
+        for word in type_words {
+            words.entry(word.clone()).or_default().type_start = true;
+        }
+        self.first = first;
+        self.openers = openers;
+        self.words = words;
+    }
+}
+
+fn mark(table: &Table) -> Result<Mark, String> {
+    match text_of(table.get("mark"), "mark")? {
+        Some(name) => mark_named(&name, table),
+        None => Err("a scope or a list has no `mark`".to_owned()),
+    }
+}
+
+fn mark_named(name: &str, table: &Table) -> Result<Mark, String> {
+    let word = || -> Result<Box<str>, String> {
+        text_of(table.get("word"), "word")?.ok_or_else(|| "`mark = \"after\"` has no `word`".into())
+    };
+    match name {
+        "named" => Ok(Mark::Named),
+        "variables" => Ok(Mark::Variables),
+        "first" => Ok(Mark::First),
+        "assigned" => Ok(Mark::Assigned),
+        "params" => Ok(Mark::Params),
+        "members" => Ok(Mark::Members),
+        "keys" => Ok(Mark::Keys),
+        "keywords" => Ok(Mark::Keywords(strings(table.get("keywords"), "keywords")?)),
+        "after" => Ok(Mark::After(word()?)),
+        other => Err(format!("`mark = {other:?}` is not a mark")),
+    }
+}
+
+fn interpolations(value: Option<&Value>) -> Result<Vec<Interpolation>, String> {
+    strings(value, "interpolate")?
+        .into_iter()
+        .map(|open| {
+            // The last bracket it holds is the one the code is in.
+            let bracket = open.char_indices().rfind(|(_, c)| matches!(c, '{' | '('));
+            let mut chars = open.chars();
+            match (chars.next(), chars.next(), bracket) {
+                (Some(variable), None, None) => Ok(Interpolation::Variable(variable)),
+                (_, _, Some((at, bracket))) => Ok(Interpolation::Block {
+                    code: at + 1,
+                    close: if bracket == '{' { '}' } else { ')' },
+                    open,
+                }),
+                _ => Err(format!(
+                    "interpolation {open:?} is neither one character nor holds a bracket"
+                )),
+            }
+        })
+        .collect()
+}
+
+fn tables<'a>(value: Option<&'a Value>, field: &str) -> Result<Vec<&'a Table>, String> {
+    match value {
+        None => Ok(Vec::new()),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| {
+                item.as_table()
+                    .ok_or_else(|| format!("`{field}` lists a non-table"))
+            })
+            .collect(),
+        Some(_) => Err(format!("`{field}` is not a list of tables")),
+    }
+}
+
+fn strings(value: Option<&Value>, field: &str) -> Result<Vec<Box<str>>, String> {
+    match value {
+        None => Ok(Vec::new()),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| {
+                item.as_str()
+                    .map(Box::from)
+                    .ok_or_else(|| format!("`{field}` lists a non-string"))
+            })
+            .collect(),
+        Some(_) => Err(format!("`{field}` is not a list of strings")),
+    }
+}
+
+fn text_of(value: Option<&Value>, field: &str) -> Result<Option<Box<str>>, String> {
+    match value {
+        None => Ok(None),
+        Some(Value::String(text)) if !text.is_empty() => Ok(Some(text.as_str().into())),
+        Some(_) => Err(format!("`{field}` is not a non-empty string")),
+    }
+}
+
+fn char_of(value: Option<&Value>, field: &str) -> Result<Option<char>, String> {
+    let Some(text) = text_of(value, field)? else {
+        return Ok(None);
+    };
+    let mut chars = text.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => Ok(Some(c)),
+        _ => Err(format!("`{field}` is not one character")),
+    }
+}
+
+fn flag(value: Option<&Value>, field: &str) -> Result<bool, String> {
+    match value {
+        None => Ok(false),
+        Some(Value::Boolean(flag)) => Ok(*flag),
+        Some(_) => Err(format!("`{field}` is not true or false")),
+    }
+}

@@ -5,6 +5,10 @@
 //! ```toml
 //! reserved = ["fn", "let", "mut"]       # words never declared
 //! variable = "$"                         # a name after it is a variable: PHP's `$user`
+//! identifier = "$"                       # what a name holds besides letters, digits and `_`
+//! regex = { after = ["return"] }         # a `/` where a value begins opens a regular expression:
+//!                                        # after a mark or one of these words, not after a value
+//! jsx = true                             # a `<Tag` where a value begins is JSX: its text is prose
 //! outside = { open = ["<?php"], close = "?>", language = "html" }
 //!                                        # text outside these is another language's, or none's;
 //!                                        # `not = ["<?xml"]` names what looks like an open
@@ -15,6 +19,8 @@
 //! close = "</script"                     # to this, found first whatever the region holds
 //! language = "javascript"
 //! nocase = true                          # `<SCRIPT>` too
+//! attribute = "type"                     # read only when the tag has no such attribute, or its
+//! values = ["module", "text/javascript"] # value is one of these: not `application/json`
 //!
 //! [markup]                               # a markup language: text between tags is prose
 //! entity = "&"                           # `&amp;` cuts the text; it is no part of a word
@@ -41,7 +47,15 @@
 //! escape = '\'                           # the content is cut around each escape
 //! escapes = "\\'"                         # what may follow it to make one; any, unless given
 //! prefixes = ["b"]                       # letters that may come right before `open`
-//! interpolate = ["$", "{$"]              # `$name`, or code up to the `}` matching its `{`
+//! interpolate = ["$", "{$", "\\("]      # `$name`, or code up to the bracket matching the one
+//!                                        # it ends with: `{$user}`, `\(name)`; a lone `{` that
+//!                                        # is doubled, `{{`, is the text's
+//! doubled = true                         # its close written twice is one of its characters: `'it''s'`
+//! [[string]]
+//! open = '"'
+//! whole = true                           # one span, its quotes and escapes in it: `"a\nb"`
+//! cut = false                            # one span between the quotes, its escapes in it
+//! value = true                           # a value, held only to known typos: Zig's `\\` lines
 //! [[string]]
 //! open = "r"
 //! raw = "#"                              # `r#"..."#`: as many after `close` as before `quote`
@@ -60,10 +74,20 @@
 //!
 //! [declare]
 //! after = ["fn", "struct"]               # the next name after one of these is declared
-//! skip = ["mut"]                         # read past between the word and the name
+//! skip = ["mut", "*"]                    # read past between the word and the name: `mut`, a
+//!                                        # generator's `function*`
 //! paths = ["namespace"]                  # every part of the name after one of these: `App\Models`
 //! patterns = ["let"]                     # the name is a pattern's: not when `(`, `{`, `::` or
 //!                                        # `!` follows it, `let Some(x)`
+//! not_before = ["of", "in"]              # nor when one of these follows: `for (const x of xs)`
+//! types = ["as", "|"]                    # what a type follows, so that a `{` right after one is
+//!                                        # an object type, its members declared: `as { id: T }`;
+//!                                        # so is a `{` in generics after a name, `Ref<{ id: T }>`,
+//!                                        # and after a return type's `):`
+//! rest = "..."                           # a parameter's name follows it: `...rest`
+//! arrow = "=>"                           # a name right before it is a parameter, `x => x`, and so
+//!                                        # are the names in the `(...)` before it, or before a body
+//!                                        # when a name comes first: a method's `area(scale) {`
 //! assign = true                          # a variable right before `=` is declared
 //! closure = "|"                          # names between two of these where a value begins:
 //!                                        # Rust's `|a, b|`, not the `|` of `a | b`
@@ -73,34 +97,56 @@
 //! mark = "named"                         # named: a name right before `:`; variables: every
 //!                                        # variable; first: the first name of each item;
 //!                                        # keywords: the name after one of `keywords`;
-//!                                        # after: every variable after the word `word`
+//!                                        # after: every variable after the word `word`;
+//!                                        # params: the first name of each item, and none of an
+//!                                        # item that opens with a bracket or a value;
+//!                                        # members: a class's or an interface's, the first name
+//!                                        # of each member, by `;`, a newline or a closed bracket,
+//!                                        # when a mark or a `(` follows it, `size: number`;
+//!                                        # keys: an object's, by `,` only, `{ verbose: true }`
 //! generics = true                        # a `(` inside `<...>` before it is not the one
 //! depth = 2                              # the names one bracket further in: the fields of
 //!                                        # `Shape { Rect { width: u32 } }` (1 unless given)
 //! [[declare.list]]
 //! after = "const"                        # up to the next `;`:
 //! mark = "assigned"                      # assigned: a name right before `=`; after: the name
-//!                                        # after the word `word`
+//!                                        # after the word `word`; first: the first name after
+//!                                        # each `,`
+//! object = "keys"                        # an object assigned in it, `= { ... }`, and its mark
 //!
 //! [[skip]]
 //! word = "cfg"
 //! args = "("                             # what the brackets after the word hold
 //! [[skip]]
 //! word = "require"
-//! until = ";"                            # up to the character, or the end of the code
+//! until = ";"                            # up to the character outside brackets, or the end
+//! line = true                            # or the end of the line outside brackets
+//! [[skip]]
+//! word = "from"
+//! string = true                          # the string right after it, or right after its `args`
+//!                                        # bracket: `from "./path"`, `require("./path")`; not
+//!                                        # one that interpolates, which is code's
+//!                                        # A word followed by `.` is an object's, and skips
+//!                                        # nothing: `import.meta`.
 //!
 //! [[test]]
 //! marker = "#[test]"                     # the item after it, to the end of its `{...}`, is test code
 //! ```
 
+mod parse;
+
 use rustc_hash::FxHashMap;
-use toml::{Table, Value};
 
 /// A language's rules, ready to scan with.
 #[derive(Debug, Default)]
 pub struct Rules {
     pub(crate) reserved: Vec<Box<str>>,
     pub(crate) variable: Option<char>,
+    /// The ASCII bytes a name holds, a bit each: letters, digits, `_`, and `identifier`'s.
+    pub(crate) name_bytes: u128,
+    /// Whether a `/` where a value begins opens a regular expression.
+    pub(crate) regex: bool,
+    pub(crate) jsx: bool,
     pub(crate) outside: Option<Outside>,
     /// Longest `open` first.
     pub(crate) comments: Vec<CommentRule>,
@@ -133,6 +179,8 @@ impl Starts {
     pub(crate) const CHAR: u8 = 8;
     pub(crate) const TEST: u8 = 16;
     pub(crate) const CLOSE: u8 = 32;
+    pub(crate) const REGEX: u8 = 64;
+    pub(crate) const JSX: u8 = 128;
 }
 
 /// What a word is to a language's rules.
@@ -153,6 +201,12 @@ pub(crate) struct Word {
     pub(crate) lists: Vec<usize>,
     /// The skip rule it starts.
     pub(crate) skip_rule: Option<usize>,
+    /// A value follows it, not an operator: `return /x/` is a regular expression.
+    pub(crate) operator: bool,
+    /// A pattern's name before it is not declared: `for (const x of xs)`.
+    pub(crate) not_before: bool,
+    /// A type follows it: `as`.
+    pub(crate) type_start: bool,
 }
 
 #[derive(Debug)]
@@ -172,6 +226,9 @@ pub(crate) struct Embed {
     pub(crate) close: Box<str>,
     pub(crate) language: Box<str>,
     pub(crate) nocase: bool,
+    /// The attribute whose value, when the tag has it, must be one of `values`.
+    pub(crate) attribute: Option<Box<str>>,
+    pub(crate) values: Vec<Box<str>>,
 }
 
 #[derive(Debug, Default)]
@@ -212,12 +269,29 @@ pub(crate) struct StringRule {
     pub(crate) prefixes: Vec<Box<str>>,
     pub(crate) interpolate: Vec<Interpolation>,
     pub(crate) skip: bool,
+    /// One span, its quotes and its escapes in it.
+    pub(crate) whole: bool,
+    /// Cut around escapes and interpolations: not when `cut = false`.
+    pub(crate) cut: bool,
+    /// A value, not text.
+    pub(crate) value: bool,
+    /// Its close written twice is a character of it.
+    pub(crate) doubled: bool,
     /// The bytes its content is searched for: what starts its close, its escape and its
     /// interpolations.
     pub(crate) stops: Vec<u8>,
 }
 
 impl StringRule {
+    /// What its text is.
+    pub(crate) fn kind(&self) -> crate::Kind {
+        if self.value {
+            crate::Kind::Value
+        } else {
+            crate::Kind::String
+        }
+    }
+
     /// The bytes [`StringRule::stops`] holds, for these parts.
     pub(crate) fn stops_of(
         close: &str,
@@ -232,7 +306,7 @@ impl StringRule {
         for interpolation in interpolate {
             match interpolation {
                 Interpolation::Variable(sign) => first(sign.encode_utf8(&mut [0; 4])),
-                Interpolation::Block(open) => first(open),
+                Interpolation::Block { open, .. } => first(open),
             }
         }
         stops.sort_unstable();
@@ -245,8 +319,14 @@ impl StringRule {
 pub(crate) enum Interpolation {
     /// `$name`, `$user->name`, `$rows[0]`.
     Variable(char),
-    /// Code up to the `}` that closes the brace this holds: `{$user->name}`, `${name}`.
-    Block(Box<str>),
+    /// Code up to the bracket that closes the one this ends with: `{$user->name}`, `${name}`,
+    /// `\(name)`. The code starts after that bracket.
+    Block {
+        open: Box<str>,
+        /// Where the code starts in `open`: after its bracket.
+        code: usize,
+        close: char,
+    },
 }
 
 #[derive(Debug)]
@@ -271,8 +351,16 @@ pub(crate) struct Declare {
     pub(crate) skip: Vec<Box<str>>,
     pub(crate) paths: Vec<Box<str>>,
     pub(crate) patterns: Vec<Box<str>>,
+    pub(crate) not_before: Vec<Box<str>>,
+    /// The marks of `skip`: `*`, `...`.
+    pub(crate) skip_marks: Vec<Box<str>>,
+    /// What a type follows: the marks of `types`, and whether any is listed.
+    pub(crate) type_marks: Vec<Box<str>>,
+    pub(crate) types: bool,
     pub(crate) assign: bool,
     pub(crate) closure: Option<char>,
+    pub(crate) arrow: Option<Box<str>>,
+    pub(crate) rest: Option<Box<str>>,
     pub(crate) scopes: Vec<Scope>,
     pub(crate) lists: Vec<List>,
 }
@@ -301,12 +389,23 @@ pub(crate) enum Mark {
     After(Box<str>),
     /// A name right before `=`, not `==` or `=>`: `const A = 1, B = 2`.
     Assigned,
+    /// The first name of each item, and none of an item that opens with a bracket or a value:
+    /// `(a, { b }, ...c)`.
+    Params,
+    /// The first name of each member when a mark or a `(` follows it, members ending at `;`, a
+    /// newline or a closed bracket: a class's `size: number`, `area(scale) {}`.
+    Members,
+    /// The first name of each item when a mark or a `(` follows it, items ending at `,`: an
+    /// object's `{ verbose: true, run() {} }`, and not `{ verbose }`.
+    Keys,
 }
 
 #[derive(Debug)]
 pub(crate) struct List {
     pub(crate) after: Box<str>,
     pub(crate) mark: Mark,
+    /// The mark of an object assigned in the list, `= { ... }`.
+    pub(crate) object: Option<Mark>,
 }
 
 #[derive(Debug)]
@@ -314,342 +413,15 @@ pub(crate) struct SkipRule {
     pub(crate) word: Box<str>,
     pub(crate) args: Option<char>,
     pub(crate) until: Option<char>,
+    /// The end of a line outside brackets ends it too.
+    pub(crate) line: bool,
+    /// The string right after the word.
+    pub(crate) string: bool,
 }
 
 impl Rules {
-    /// The rules `text`, a `lex.toml`, says. A field of the wrong shape is an error naming it.
-    pub fn parse(text: &str) -> Result<Rules, String> {
-        let table: Table = text
-            .parse()
-            .map_err(|err| format!("lex.toml does not parse: {err}"))?;
-        let mut rules = Rules {
-            reserved: strings(table.get("reserved"), "reserved")?,
-            variable: char_of(table.get("variable"), "variable")?,
-            ..Rules::default()
-        };
-        if let Some(outside) = table.get("outside") {
-            rules.outside = Some(Outside {
-                open: strings(outside.get("open"), "outside.open")?,
-                close: text_of(outside.get("close"), "outside.close")?
-                    .ok_or("outside has no `close`")?,
-                language: text_of(outside.get("language"), "outside.language")?,
-                not: strings(outside.get("not"), "outside.not")?,
-            });
-        }
-        for comment in tables(table.get("comment"), "comment")? {
-            rules.comments.push(CommentRule {
-                open: text_of(comment.get("open"), "comment.open")?
-                    .ok_or("a comment has no `open`")?,
-                close: text_of(comment.get("close"), "comment.close")?,
-                nested: flag(comment.get("nested"), "comment.nested")?,
-                doc: flag(comment.get("doc"), "comment.doc")?,
-                not: strings(comment.get("not"), "comment.not")?,
-                ends: strings(comment.get("ends"), "comment.ends")?,
-            });
-        }
-        rules
-            .comments
-            .sort_by_key(|rule| std::cmp::Reverse(rule.open.len()));
-        for string in tables(table.get("string"), "string")? {
-            let open =
-                text_of(string.get("open"), "string.open")?.ok_or("a string has no `open`")?;
-            let raw = match char_of(string.get("raw"), "string.raw")? {
-                Some(repeat) => Some((
-                    repeat,
-                    char_of(string.get("quote"), "string.quote")?
-                        .ok_or("a raw string has no `quote`")?,
-                )),
-                None => None,
-            };
-            let close =
-                text_of(string.get("close"), "string.close")?.unwrap_or_else(|| open.clone());
-            let escape = char_of(string.get("escape"), "string.escape")?;
-            let interpolate = interpolations(string.get("interpolate"))?;
-            let stops = match raw {
-                Some((_, quote)) => StringRule::stops_of(quote.encode_utf8(&mut [0; 4]), None, &[]),
-                None => StringRule::stops_of(&close, escape, &interpolate),
-            };
-            rules.strings.push(StringRule {
-                close,
-                open,
-                raw,
-                escape,
-                escapes: text_of(string.get("escapes"), "string.escapes")?.unwrap_or_default(),
-                prefixes: strings(string.get("prefixes"), "string.prefixes")?,
-                interpolate,
-                skip: flag(string.get("skip"), "string.skip")?,
-                stops,
-            });
-        }
-        rules
-            .strings
-            .sort_by_key(|rule| std::cmp::Reverse(rule.open.len()));
-        for heredoc in tables(table.get("heredoc"), "heredoc")? {
-            rules.heredocs.push(HeredocRule {
-                open: text_of(heredoc.get("open"), "heredoc.open")?
-                    .ok_or("a heredoc has no `open`")?,
-                raw: char_of(heredoc.get("raw"), "heredoc.raw")?,
-                escape: char_of(heredoc.get("escape"), "heredoc.escape")?,
-                escapes: text_of(heredoc.get("escapes"), "heredoc.escapes")?.unwrap_or_default(),
-                interpolate: interpolations(heredoc.get("interpolate"))?,
-            });
-        }
-        for char_rule in tables(table.get("char"), "char")? {
-            rules.chars.push(CharRule {
-                quote: char_of(char_rule.get("quote"), "char.quote")?
-                    .ok_or("a char has no `quote`")?,
-                escape: char_of(char_rule.get("escape"), "char.escape")?,
-            });
-        }
-        if let Some(declare) = table.get("declare") {
-            rules.declare = Declare {
-                after: strings(declare.get("after"), "declare.after")?,
-                skip: strings(declare.get("skip"), "declare.skip")?,
-                paths: strings(declare.get("paths"), "declare.paths")?,
-                patterns: strings(declare.get("patterns"), "declare.patterns")?,
-                assign: flag(declare.get("assign"), "declare.assign")?,
-                closure: char_of(declare.get("closure"), "declare.closure")?,
-                scopes: Vec::new(),
-                lists: Vec::new(),
-            };
-            for scope in tables(declare.get("scope"), "declare.scope")? {
-                let open = char_of(scope.get("open"), "declare.scope.open")?
-                    .ok_or("a scope has no `open`")?;
-                if !matches!(open, '(' | '[' | '{') {
-                    return Err(format!("a scope opens with {open:?}, not a bracket"));
-                }
-                rules.declare.scopes.push(Scope {
-                    after: text_of(scope.get("after"), "declare.scope.after")?
-                        .ok_or("a scope has no `after`")?,
-                    open,
-                    mark: mark(scope)?,
-                    generics: flag(scope.get("generics"), "declare.scope.generics")?,
-                    depth: match scope.get("depth") {
-                        None => 1,
-                        Some(Value::Integer(depth @ 1..=4)) => *depth as u32,
-                        Some(_) => return Err("`declare.scope.depth` is not 1 to 4".to_owned()),
-                    },
-                });
-            }
-            for list in tables(declare.get("list"), "declare.list")? {
-                rules.declare.lists.push(List {
-                    after: text_of(list.get("after"), "declare.list.after")?
-                        .ok_or("a list has no `after`")?,
-                    mark: mark(list)?,
-                });
-            }
-        }
-        for skip in tables(table.get("skip"), "skip")? {
-            rules.skips.push(SkipRule {
-                word: text_of(skip.get("word"), "skip.word")?.ok_or("a skip has no `word`")?,
-                args: char_of(skip.get("args"), "skip.args")?,
-                until: char_of(skip.get("until"), "skip.until")?,
-            });
-        }
-        for test in tables(table.get("test"), "test")? {
-            rules
-                .tests
-                .push(text_of(test.get("marker"), "test.marker")?.ok_or("a test has no `marker`")?);
-        }
-        for embed in tables(table.get("embed"), "embed")? {
-            rules.embeds.push(Embed {
-                open: text_of(embed.get("open"), "embed.open")?.ok_or("an embed has no `open`")?,
-                head: text_of(embed.get("head"), "embed.head")?,
-                close: text_of(embed.get("close"), "embed.close")?
-                    .ok_or("an embed has no `close`")?,
-                language: text_of(embed.get("language"), "embed.language")?
-                    .ok_or("an embed has no `language`")?,
-                nocase: flag(embed.get("nocase"), "embed.nocase")?,
-            });
-        }
-        if let Some(markup) = table.get("markup") {
-            let mut read = Markup {
-                entity: char_of(markup.get("entity"), "markup.entity")?,
-                attributes: strings(markup.get("attributes"), "markup.attributes")?,
-                skip: strings(markup.get("skip"), "markup.skip")?,
-                when: Vec::new(),
-            };
-            for when in tables(markup.get("when"), "markup.when")? {
-                read.when.push(When {
-                    tag: text_of(when.get("tag"), "markup.when.tag")?
-                        .ok_or("a `when` has no `tag`")?,
-                    attribute: text_of(when.get("attribute"), "markup.when.attribute")?
-                        .ok_or("a `when` has no `attribute`")?,
-                    keys: strings(when.get("keys"), "markup.when.keys")?,
-                    values: strings(when.get("values"), "markup.when.values")?,
-                });
-            }
-            rules.markup = Some(read);
-        }
-        rules.index();
-        Ok(rules)
-    }
-
-    /// What the scanner looks up instead of asking every rule: the first bytes, the openers and
-    /// the words.
-    fn index(&mut self) {
-        let mut first = vec![0u8; 256];
-        let mut mark = |text: &str, bit: u8| {
-            if let Some(byte) = text.bytes().next() {
-                first[usize::from(byte)] |= bit;
-            }
-        };
-        for rule in &self.comments {
-            mark(&rule.open, Starts::COMMENT);
-        }
-        let mut openers = Vec::new();
-        for (index, rule) in self.strings.iter().enumerate() {
-            for prefix in std::iter::once("").chain(rule.prefixes.iter().map(|p| &**p)) {
-                openers.push((
-                    format!("{prefix}{}", rule.open).into_boxed_str(),
-                    index,
-                    prefix.len(),
-                ));
-            }
-        }
-        openers.sort_by_key(|(opener, _, _)| std::cmp::Reverse(opener.len()));
-        for (opener, _, _) in &openers {
-            mark(opener, Starts::STRING);
-        }
-        for rule in &self.heredocs {
-            mark(&rule.open, Starts::HEREDOC);
-        }
-        for rule in &self.chars {
-            mark(rule.quote.encode_utf8(&mut [0; 4]), Starts::CHAR);
-        }
-        for marker in &self.tests {
-            mark(marker, Starts::TEST);
-        }
-        if let Some(outside) = &self.outside {
-            mark(&outside.close, Starts::CLOSE);
-        }
-        let mut words: FxHashMap<Box<str>, Word> = FxHashMap::default();
-        let declare = &self.declare;
-        for word in &self.reserved {
-            words.entry(word.clone()).or_default().reserved = true;
-        }
-        for word in &declare.skip {
-            words.entry(word.clone()).or_default().skip = true;
-        }
-        for word in &declare.after {
-            match word.strip_suffix('!') {
-                Some(bare) => words.entry(bare.into()).or_default().bang = true,
-                None => words.entry(word.clone()).or_default().after = true,
-            }
-        }
-        for word in &declare.paths {
-            words.entry(word.clone()).or_default().path = true;
-        }
-        for word in &declare.patterns {
-            words.entry(word.clone()).or_default().pattern = true;
-        }
-        for (index, scope) in declare.scopes.iter().enumerate() {
-            words
-                .entry(scope.after.clone())
-                .or_default()
-                .scopes
-                .push(index);
-        }
-        for (index, list) in declare.lists.iter().enumerate() {
-            words
-                .entry(list.after.clone())
-                .or_default()
-                .lists
-                .push(index);
-        }
-        for (index, skip) in self.skips.iter().enumerate() {
-            words.entry(skip.word.clone()).or_default().skip_rule = Some(index);
-        }
-        self.first = first;
-        self.openers = openers;
-        self.words = words;
-    }
-}
-
-fn mark(table: &Table) -> Result<Mark, String> {
-    let word = || -> Result<Box<str>, String> {
-        text_of(table.get("word"), "word")?.ok_or_else(|| "`mark = \"after\"` has no `word`".into())
-    };
-    match text_of(table.get("mark"), "mark")?.as_deref() {
-        Some("named") => Ok(Mark::Named),
-        Some("variables") => Ok(Mark::Variables),
-        Some("first") => Ok(Mark::First),
-        Some("assigned") => Ok(Mark::Assigned),
-        Some("keywords") => Ok(Mark::Keywords(strings(table.get("keywords"), "keywords")?)),
-        Some("after") => Ok(Mark::After(word()?)),
-        Some(other) => Err(format!("`mark = {other:?}` is not a mark")),
-        None => Err("a scope or a list has no `mark`".to_owned()),
-    }
-}
-
-fn interpolations(value: Option<&Value>) -> Result<Vec<Interpolation>, String> {
-    strings(value, "interpolate")?
-        .into_iter()
-        .map(|open| {
-            let mut chars = open.chars();
-            match (chars.next(), chars.next()) {
-                (Some(variable), None) => Ok(Interpolation::Variable(variable)),
-                _ if open.contains('{') => Ok(Interpolation::Block(open)),
-                _ => Err(format!(
-                    "interpolation {open:?} is neither one character nor holds a `{{`"
-                )),
-            }
-        })
-        .collect()
-}
-
-fn tables<'a>(value: Option<&'a Value>, field: &str) -> Result<Vec<&'a Table>, String> {
-    match value {
-        None => Ok(Vec::new()),
-        Some(Value::Array(items)) => items
-            .iter()
-            .map(|item| {
-                item.as_table()
-                    .ok_or_else(|| format!("`{field}` lists a non-table"))
-            })
-            .collect(),
-        Some(_) => Err(format!("`{field}` is not a list of tables")),
-    }
-}
-
-fn strings(value: Option<&Value>, field: &str) -> Result<Vec<Box<str>>, String> {
-    match value {
-        None => Ok(Vec::new()),
-        Some(Value::Array(items)) => items
-            .iter()
-            .map(|item| {
-                item.as_str()
-                    .map(Box::from)
-                    .ok_or_else(|| format!("`{field}` lists a non-string"))
-            })
-            .collect(),
-        Some(_) => Err(format!("`{field}` is not a list of strings")),
-    }
-}
-
-fn text_of(value: Option<&Value>, field: &str) -> Result<Option<Box<str>>, String> {
-    match value {
-        None => Ok(None),
-        Some(Value::String(text)) if !text.is_empty() => Ok(Some(text.as_str().into())),
-        Some(_) => Err(format!("`{field}` is not a non-empty string")),
-    }
-}
-
-fn char_of(value: Option<&Value>, field: &str) -> Result<Option<char>, String> {
-    let Some(text) = text_of(value, field)? else {
-        return Ok(None);
-    };
-    let mut chars = text.chars();
-    match (chars.next(), chars.next()) {
-        (Some(c), None) => Ok(Some(c)),
-        _ => Err(format!("`{field}` is not one character")),
-    }
-}
-
-fn flag(value: Option<&Value>, field: &str) -> Result<bool, String> {
-    match value {
-        None => Ok(false),
-        Some(Value::Boolean(flag)) => Ok(*flag),
-        Some(_) => Err(format!("`{field}` is not true or false")),
+    /// Whether an ASCII `byte` is one a name holds.
+    pub(crate) fn names(&self, byte: u8) -> bool {
+        byte < 128 && self.name_bytes >> byte & 1 == 1
     }
 }

@@ -27,6 +27,8 @@ pub enum Kind {
     Doc,
     /// The text of a string, between its quotes, escapes and interpolations.
     String,
+    /// A string that is a value, held only to known typos: a path, a command.
+    Value,
     /// A name being declared.
     Declaration,
     /// Claimed for nothing: what a `cfg` names, a path a `require` reads.

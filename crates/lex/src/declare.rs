@@ -1,6 +1,7 @@
 //! Which names a file declares, from the words and marks of its code as the scanner reads them,
 //! by its language's `[declare]` rules: the name after a keyword, the names a scope's brackets
-//! hold, the names of a list up to its `;`, and a variable assigned to.
+//! hold, the names of a list up to its `;`, a variable assigned to, and the parameters of a
+//! function that no keyword names, `(a, b) => a`, known by what follows their `)`.
 
 use orthra_text::TextRange;
 use rustc_hash::FxHashMap;
@@ -9,6 +10,9 @@ use crate::{
     Kind, Token,
     rules::{Declare, Mark, Word},
 };
+
+mod brackets;
+mod follows;
 
 pub(crate) struct Declarer<'a> {
     rules: &'a Declare,
@@ -31,6 +35,30 @@ pub(crate) struct Declarer<'a> {
     frames: Vec<Frame>,
     /// Lists entered, each up to its `;`.
     lists: Vec<Frame>,
+    /// A member's name, declared if what follows makes it one: `size:`, `area(`, and not the
+    /// `size` of `{ size }`.
+    member: Option<Member>,
+    /// The keys of an object just closed, declared unless a type follows it: the object of
+    /// `const TONE = { good: "green" } as const` is no variable's object, but an expression's.
+    keys: Option<Vec<TextRange>>,
+    /// The names of the parentheses just closed, declared if what follows makes them a
+    /// function's parameters.
+    closed: Option<Closed>,
+    /// The depths of the `?` read whose `:` has not come: a `:` after `)` may be a ternary's.
+    ternaries: Vec<u32>,
+    /// A `<` right after a name, and how deep inside `<>` the code is since: `area<T>(`.
+    generic: Option<(u32, i32)>,
+    /// The depth of the `=` just read: an object opened right after it is assigned.
+    assigned: Option<u32>,
+    /// The depth of the `:` just read that is no ternary's: an object opened right after it is
+    /// a type's, `(options: { verbose: boolean })`.
+    colon: Option<u32>,
+    /// The depth of the word or mark just read that a type follows, `as`: an object opened
+    /// right after it is a type's.
+    type_start: Option<u32>,
+    /// How many scopes the word just read began waiting for: none, when a mark that a name
+    /// takes follows it, `{ class: "card" }`.
+    began: usize,
     last: Last,
 }
 
@@ -47,6 +75,8 @@ struct Waiting {
     scope: usize,
     depth: u32,
     angle: i32,
+    /// Its keyword's name has been declared: `type Name`.
+    named: bool,
 }
 
 /// A scope's brackets or a list, and where its marks have got to.
@@ -54,14 +84,87 @@ struct Frame {
     mark: Mark,
     /// The depth of the names it marks.
     depth: u32,
-    /// For [`Mark::First`]: a new item has begun.
+    /// For [`Mark::First`] and the marks like it: a new item has begun.
     first: bool,
+    /// An item that opens with a bracket or a value has no first name: `(a, { b })`.
+    strict: bool,
     /// For [`Mark::After`]: its word has been read.
     after: bool,
     /// A closure's parameters, closed by the next `|` at its depth.
     closure: bool,
     /// The depth outside the scope's own bracket: it ends when the code is back there.
     base: u32,
+    /// How deep inside `<>`: the `,` of `Map<K, V>` begins no item.
+    angle: i32,
+    /// A list's: the mark of an object assigned in it, `const config = { verbose: true }`.
+    object: Option<Mark>,
+    /// Parentheses that may be a function's: the names they hold, until what follows says.
+    tentative: Option<Tentative>,
+}
+
+impl Frame {
+    fn new(mark: Mark, depth: u32, base: u32) -> Frame {
+        Frame {
+            strict: matches!(mark, Mark::Params | Mark::Members | Mark::Keys),
+            mark,
+            depth,
+            first: true,
+            after: false,
+            closure: false,
+            base,
+            angle: 0,
+            object: None,
+            tentative: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Member {
+    range: TextRange,
+    /// A keyword: a name only as a key is written, `{ do: "up" }`.
+    reserved: bool,
+    /// An object's key, which waits for the object to close.
+    key: bool,
+    depth: u32,
+}
+
+struct Tentative {
+    names: Vec<TextRange>,
+    /// A name came right before the `(`: a method's `area(scale) {`, and not `if (x) {`.
+    named: bool,
+    /// The name was a member's: a method's signature, `area(scale: number);`.
+    member: bool,
+}
+
+struct Closed {
+    /// The depth of its `(`.
+    depth: u32,
+    names: Vec<TextRange>,
+    named: bool,
+    member: bool,
+    /// A `:` followed: a return type, `(a): string =>`.
+    typed: bool,
+    /// Nothing has followed the `:` yet: a `{` now is the return type's object, `(): { a: T }`.
+    fresh: bool,
+}
+
+/// What the declarer is told of, for what waits on the next one: a member's name, the names of
+/// parentheses closed.
+#[derive(Clone, Copy)]
+enum Event<'m> {
+    Word,
+    Mark(&'m str),
+    Open(char),
+    Close,
+    Value,
+}
+
+/// What follows closed parentheses made of their names.
+enum Then {
+    Keep,
+    Declare,
+    Drop,
 }
 
 #[derive(Clone, Copy)]
@@ -74,6 +177,8 @@ enum Last {
         reserved: bool,
         /// After `::` or `->`: a member, `self::$cache`, and not a name of its own.
         accessed: bool,
+        /// One of `skip`: `async`, `mut`.
+        skip: bool,
     },
     Mark {
         access: bool,
@@ -81,6 +186,8 @@ enum Last {
     Open,
     /// A closing bracket, or a literal: what a value ends with.
     Value,
+    /// A name and its generics: `area<T>`.
+    Generic,
 }
 
 impl<'a> Declarer<'a> {
@@ -100,6 +207,15 @@ impl<'a> Declarer<'a> {
             waiting: Vec::new(),
             frames: Vec::new(),
             lists: Vec::new(),
+            member: None,
+            keys: None,
+            closed: None,
+            ternaries: Vec::new(),
+            generic: None,
+            assigned: None,
+            colon: None,
+            type_start: None,
+            began: 0,
             last: Last::Nothing,
         }
     }
@@ -112,21 +228,32 @@ impl<'a> Declarer<'a> {
         });
     }
 
+    /// A word at `depth`; `modifies` when another word follows it, which a word of `skip` must
+    /// have to be read past: `static count`, but `const set = ...` declares `set`.
     pub(crate) fn word(
         &mut self,
         range: TextRange,
         word: &str,
         variable: bool,
         depth: u32,
+        modifies: bool,
         out: &mut Vec<Token>,
     ) {
-        if let Some(held) = self.held.take() {
-            self.declare(held, out);
-        }
         // One lookup a word: most words are no keyword of any rule.
         let known = if variable { None } else { self.words.get(word) };
+        if let Some(held) = self.held.take()
+            && !known.is_some_and(|known| known.not_before)
+        {
+            self.declare(held, out);
+        }
+        // `{ ... } as const`: what follows the object makes it an expression's.
+        self.settle_keys(known.is_some_and(|known| known.type_start), out);
+        self.settle(Event::Word, depth, out);
+        // A word where a type is, `as const`, is no keyword.
+        let typed = self.type_start == Some(depth);
+        self.began = 0;
         let reserved = known.is_some_and(|known| known.reserved);
-        let skip = known.is_some_and(|known| known.skip);
+        let skip = modifies && known.is_some_and(|known| known.skip);
         // A keyword after `::` or `->` is a name: `Foo::class`.
         let accessed = matches!(self.last, Last::Mark { access: true });
         self.last = Last::Word {
@@ -135,7 +262,12 @@ impl<'a> Declarer<'a> {
             depth,
             reserved,
             accessed,
+            skip,
         };
+        self.assigned = None;
+        self.colon = None;
+        // `as { id: string }`: a type follows.
+        self.type_start = known.is_some_and(|known| known.type_start).then_some(depth);
         if self.path == Some(depth) && !variable {
             if !reserved {
                 self.declare(range, out);
@@ -149,6 +281,13 @@ impl<'a> Declarer<'a> {
             }
             self.pending = Pending::None;
             if !reserved {
+                // A list's first name is its keyword's: `let a = 1, b = 2`.
+                for list in self.lists.iter_mut().filter(|list| list.depth == depth) {
+                    list.first = false;
+                }
+                for waiting in self.waiting.iter_mut().filter(|w| w.depth == depth) {
+                    waiting.named = true;
+                }
                 if self.pattern {
                     self.held = Some(range);
                 } else {
@@ -159,6 +298,8 @@ impl<'a> Declarer<'a> {
         }
         let mut declared = false;
         let mut pattern = false;
+        let mut member = false;
+        let mut key = false;
         for frame in self
             .frames
             .iter_mut()
@@ -167,16 +308,30 @@ impl<'a> Declarer<'a> {
         {
             match &frame.mark {
                 Mark::Variables if variable => declared = true,
-                Mark::First if frame.first => {
+                Mark::First | Mark::Params if frame.first => {
                     // `|mut total|`: read past to the name.
                     if skip {
                         continue;
                     }
                     frame.first = false;
                     if !variable && !reserved {
-                        declared = true;
-                        // `|PackError(why)|` is a pattern's, `|name|` a name.
-                        pattern |= frame.closure;
+                        match &mut frame.tentative {
+                            Some(tentative) => tentative.names.push(range),
+                            None => {
+                                declared = true;
+                                // `|PackError(why)|` is a pattern's, `|name|` a name.
+                                pattern |= frame.closure;
+                            }
+                        }
+                    }
+                }
+                Mark::Members | Mark::Keys if frame.first => {
+                    member |= !variable;
+                    key |= matches!(frame.mark, Mark::Keys);
+                    // `static count`, `get size()`: read past to the name, unless it is the name,
+                    // `get(key)`, which what follows says.
+                    if !skip {
+                        frame.first = false;
                     }
                 }
                 Mark::Keywords(keywords) if !variable && keywords.iter().any(|k| &**k == word) => {
@@ -195,12 +350,30 @@ impl<'a> Declarer<'a> {
             }
             return;
         }
-        if variable || accessed {
+        if member {
+            self.member = Some(Member {
+                range,
+                reserved,
+                key,
+                depth,
+            });
+            return;
+        }
+        if variable || accessed || typed {
             return;
         }
         let Some(known) = known else {
             return;
         };
+        if known.after || !known.scopes.is_empty() {
+            // A new declaration after a named one: a scope still waiting at this depth for its
+            // `{` is none, as `type Name = Other` with no `;` before `function f() {`. Before the
+            // name, it is the same declaration's: `enum class Color {`.
+            let scopes = &self.rules.scopes;
+            self.waiting.retain(|waiting| {
+                waiting.depth != depth || !waiting.named || scopes[waiting.scope].open != '{'
+            });
+        }
         if known.after {
             if known.path {
                 self.path = Some(depth);
@@ -212,42 +385,57 @@ impl<'a> Declarer<'a> {
             self.pending = Pending::Bang;
             self.pattern = false;
         }
+        self.began = known.scopes.len();
         for &scope in &known.scopes {
             self.waiting.push(Waiting {
                 scope,
                 depth,
                 angle: 0,
+                named: false,
             });
         }
         for &index in &known.lists {
             let list = &self.rules.lists[index];
-            {
-                self.lists.push(Frame {
-                    mark: list.mark.clone(),
-                    depth,
-                    first: true,
-                    after: false,
-                    closure: false,
-                    base: depth,
-                });
-            }
+            let mut frame = Frame::new(list.mark.clone(), depth, depth);
+            frame.strict |= matches!(list.mark, Mark::First);
+            frame.object = list.object.clone();
+            self.lists.push(frame);
         }
     }
 
-    pub(crate) fn mark(&mut self, mark: &str, depth: u32, out: &mut Vec<Token>) {
+    /// A mark at `depth`; `tight` when nothing is between it and what came before, as the `<`
+    /// of generics is written, `Map<K, V>`, and not a comparison's, `a < b`.
+    pub(crate) fn mark(&mut self, mark: &str, depth: u32, tight: bool, out: &mut Vec<Token>) {
         if let Some(held) = self.held.take()
             && !(mark.starts_with("::") || mark.starts_with('!'))
         {
             self.declare(held, out);
         }
+        // `(a): string => a` returns a type, and `string` is no parameter.
+        let typed = self
+            .closed
+            .as_ref()
+            .is_some_and(|closed| closed.typed && closed.depth == depth);
+        // `{ ... }[tone]`, `{ ... }.size`: the object is an expression's.
+        self.settle_keys(mark.starts_with('.') || mark == "?.", out);
+        self.settle(Event::Mark(mark), depth, out);
+        // `async *stream()`: a member's name read past by a mark, and still to come.
+        let kept = self.member.is_some_and(|member| member.depth == depth);
         let last = self.last;
+        // A keyword followed as a name is, `{ type: "card" }`, `item.class`, begins nothing.
+        if matches!(mark, ":" | "," | "." | "?." | "?:" | "?" | "=") {
+            let began = std::mem::take(&mut self.began);
+            self.waiting.truncate(self.waiting.len() - began);
+        }
+        self.began = 0;
+        let skip_mark = self.rules.skip_marks.iter().any(|skip| &**skip == mark);
         self.last = Last::Mark {
-            access: matches!(mark, "::" | "->" | "?->" | "."),
+            access: matches!(mark, "::" | "->" | "?->" | "." | "?."),
         };
         match self.pending {
             Pending::Bang if mark.starts_with('!') => self.pending = Pending::Name,
-            // `function &name()`: a reference, and still the name to come.
-            Pending::Name if mark == "&" => {}
+            // `function &name()`, `function* name()`: still the name to come.
+            Pending::Name if skip_mark => {}
             _ => self.pending = Pending::None,
         }
         if self.path == Some(depth) && matches!(mark, "\\" | "::") {
@@ -256,12 +444,14 @@ impl<'a> Declarer<'a> {
         self.path = None;
         let named = mark.starts_with(':') && !mark.starts_with("::");
         let assigned = mark.starts_with('=') && !mark[1..].starts_with(['=', '>']);
+        self.assigned = assigned.then_some(depth);
         if let Last::Word {
             range,
             variable,
             depth: at,
             reserved,
             accessed,
+            ..
         } = last
             && !accessed
         {
@@ -279,9 +469,74 @@ impl<'a> Declarer<'a> {
                 self.declare(range, out);
             }
         }
-        for frame in self.frames.iter_mut().filter(|frame| frame.depth == depth) {
+        // `x => x`: a parameter.
+        if let Some(arrow) = &self.rules.arrow
+            && mark == &**arrow
+            && !typed
+            && let Last::Word {
+                range,
+                variable: false,
+                depth: at,
+                reserved: false,
+                accessed: false,
+                skip: false,
+            } = last
+            && at == depth
+        {
+            self.declare(range, out);
+        }
+        self.colon = None;
+        self.type_start = self
+            .rules
+            .type_marks
+            .iter()
+            .any(|ty| &**ty == mark)
+            .then_some(depth);
+        if mark == "?" {
+            self.ternaries.push(depth);
+        } else if matches!(mark, ":" | "?:" | "!:") {
+            if mark == ":" && self.ternaries.last() == Some(&depth) {
+                self.ternaries.pop();
+            } else {
+                self.colon = Some(depth);
+            }
+        }
+        // `<` opens generics only written tight; `=>`, `>=` and `->` close none.
+        let opens = if tight {
+            mark.matches('<').count() as i32
+        } else {
+            0
+        };
+        let closes = if mark.contains(['=', '-']) {
+            0
+        } else {
+            mark.matches('>').count() as i32
+        };
+        self.generics(mark, depth, opens - closes, last);
+        for frame in self
+            .frames
+            .iter_mut()
+            .chain(self.lists.iter_mut())
+            .filter(|frame| frame.depth == depth)
+        {
+            frame.angle = (frame.angle + opens - closes).max(0);
             if mark == "," {
+                if frame.angle == 0 {
+                    frame.first = true;
+                }
+            } else if mark == ";" && matches!(frame.mark, Mark::Members) {
                 frame.first = true;
+                frame.angle = 0;
+            } else if kept && matches!(frame.mark, Mark::Members | Mark::Keys) {
+                frame.first = true;
+            } else if frame.strict {
+                // `@Input() name`, `!flag`: what an item opens with is no name of it, unless it
+                // is read past, `*stream`, or opens a parameter's, `...rest`.
+                let rest =
+                    matches!(frame.mark, Mark::Params) && self.rules.rest.as_deref() == Some(mark);
+                if !(skip_mark || rest) {
+                    frame.first = false;
+                }
             } else if mark.starts_with('&') {
                 // `|&other|` is a pattern's, which a name alone is not.
                 frame.first = false;
@@ -292,6 +547,7 @@ impl<'a> Declarer<'a> {
             self.waiting.retain(|waiting| waiting.depth != depth);
             self.frames
                 .retain(|frame| !(frame.closure && frame.depth == depth));
+            self.generic = None;
         }
         if let Some(bar) = self.rules.closure
             && mark.len() == bar.len_utf8()
@@ -307,14 +563,9 @@ impl<'a> Declarer<'a> {
                 last,
                 Last::Nothing | Last::Mark { .. } | Last::Open | Last::Word { reserved: true, .. }
             ) {
-                self.frames.push(Frame {
-                    mark: Mark::First,
-                    depth,
-                    first: true,
-                    after: false,
-                    closure: true,
-                    base: depth,
-                });
+                let mut frame = Frame::new(Mark::First, depth, depth);
+                frame.closure = true;
+                self.frames.push(frame);
             }
         }
         for waiting in self
@@ -329,66 +580,11 @@ impl<'a> Declarer<'a> {
         }
     }
 
-    pub(crate) fn open(&mut self, bracket: char, depth: u32, out: &mut Vec<Token>) {
-        if let Some(held) = self.held.take()
-            && bracket == '['
-        {
-            self.declare(held, out);
-        }
-        self.last = Last::Open;
-        self.pending = Pending::None;
-        self.path = None;
-        let rules = self.rules;
-        let mut entered = Vec::new();
-        self.waiting.retain(|waiting| {
-            if waiting.depth != depth {
-                return true;
-            }
-            let scope = &rules.scopes[waiting.scope];
-            if bracket == scope.open && waiting.angle <= 0 {
-                entered.push(Frame {
-                    mark: scope.mark.clone(),
-                    depth: depth + scope.depth,
-                    first: true,
-                    after: false,
-                    closure: false,
-                    base: depth,
-                });
-                return false;
-            }
-            // A body opened before the bracket the scope waits for: `fn` with no `(` is no
-            // function.
-            !(bracket == '{' && scope.open != '{')
-        });
-        self.frames.extend(entered);
-    }
-
-    /// A literal: a number, a string, a character. What follows it is not a closure's `|`.
-    pub(crate) fn value(&mut self, out: &mut Vec<Token>) {
-        if let Some(held) = self.held.take() {
-            self.declare(held, out);
-        }
-        self.pending = Pending::None;
-        self.last = Last::Value;
-    }
-
-    pub(crate) fn close(&mut self, depth: u32, out: &mut Vec<Token>) {
-        if let Some(held) = self.held.take() {
-            self.declare(held, out);
-        }
-        self.last = Last::Value;
-        self.pending = Pending::None;
-        self.path = None;
-        self.frames
-            .retain(|frame| frame.base < depth || (frame.closure && frame.depth <= depth));
-        self.lists.retain(|list| list.depth <= depth);
-        self.waiting.retain(|waiting| waiting.depth <= depth);
-    }
-
-    /// The end of the code: a pattern's name still held is declared.
+    /// The end of the code: a pattern's name still held is declared, and an object's keys.
     pub(crate) fn finish(&mut self, out: &mut Vec<Token>) {
         if let Some(held) = self.held.take() {
             self.declare(held, out);
         }
+        self.settle_keys(false, out);
     }
 }

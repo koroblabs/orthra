@@ -26,9 +26,17 @@ head = ">"
 close = "</script"
 language = "javascript"
 nocase = true
+# A script of another type is data or a template, not JavaScript: `application/json`.
+attribute = "type"
+values = [
+  "module", "text/javascript", "application/javascript", "text/ecmascript",
+  "application/ecmascript", "text/jsx", "text/babel",
+]
 [[embed]]
 open = "<style"
 head = ">"
 close = "</style"
 language = "css"
 nocase = true
+attribute = "type"
+values = ["text/css"]

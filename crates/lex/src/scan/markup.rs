@@ -70,7 +70,21 @@ impl Scanner<'_> {
                 }
                 let close =
                     find(&self.text[body..], &embed.close, embed.nocase).map_or(len, |i| body + i);
-                self.region(body, close, &embed.language);
+                // `<script type="application/json">` is no script.
+                let read = embed.attribute.as_ref().is_none_or(|wanted| {
+                    let (_, attributes, _, _) = self.tag(at + 1);
+                    attributes
+                        .iter()
+                        .find(|a| self.text[a.name.0..a.name.1].eq_ignore_ascii_case(wanted))
+                        .and_then(|a| a.value)
+                        .is_none_or(|(from, to)| {
+                            let value = self.text[from..to].trim();
+                            embed.values.iter().any(|v| v.eq_ignore_ascii_case(value))
+                        })
+                });
+                if read {
+                    self.region(body, close, &embed.language);
+                }
                 at = memchr::memchr(b'>', &self.bytes[close..]).map_or(len, |i| close + i + 1);
                 text = at;
                 continue;

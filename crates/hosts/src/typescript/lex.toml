@@ -1,0 +1,121 @@
+# TypeScript, read by the lexer (`orthra-lex`): what `spell.scm` captures, as rules. TSX reads
+# these too, with its JSX (`tsx/mod.rs`).
+
+reserved = [
+  "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default",
+  "delete", "do", "else", "export", "extends", "false", "finally", "for", "function", "if",
+  "import", "in", "instanceof", "let", "new", "null", "return", "super", "switch", "this",
+  "throw", "true", "try", "typeof", "undefined", "var", "void", "while", "with", "yield",
+]
+# `/` where a value begins is a regular expression's, read past: after a mark, and after these.
+# `$` is a name's letter: `$state`, `print$`.
+identifier = "$"
+regex = { after = [
+  "await", "case", "delete", "do", "else", "in", "instanceof", "new", "of", "return", "throw",
+  "typeof", "void", "yield",
+] }
+
+# A JSDoc block opens with `/**`; `/**/` is an empty comment.
+[[comment]]
+open = "/**"
+close = "*/"
+doc = true
+not = ["/**/"]
+[[comment]]
+open = "/*"
+close = "*/"
+[[comment]]
+open = "//"
+
+# The text of a string or a template, in pieces between escapes and substitutions.
+[[string]]
+open = '"'
+escape = '\'
+[[string]]
+open = "'"
+escape = '\'
+[[string]]
+open = "`"
+escape = '\'
+interpolate = ["${"]
+
+# Names being declared, never a use: `import { readFile } from "node:fs"` and `readFile(path)`
+# are somebody else's to fix.
+[declare]
+after = [
+  "function", "class", "const", "let", "var", "interface", "type", "enum", "namespace",
+]
+# `const { a } = b` declares no name of its own; `for (const item of items)` declares none either.
+patterns = ["const", "let", "var"]
+not_before = ["of", "in"]
+# Object types' members are declared wherever the type is: after these, `as { id: string }` and
+# `| { kind: "card" }`, in generics, and after a `:`.
+types = ["as", "satisfies", "is", "extends", "readonly", "|", "&"]
+# A generator's `*`, a private member's `#`, and a member's modifiers. A rest parameter, `...rest`,
+# is no name here, where JavaScript's query declares it.
+skip = [
+  "*", "#", "async", "static", "get", "set", "public", "private", "protected", "readonly",
+  "abstract", "override", "declare", "accessor",
+]
+# Parameters: `(a, b = 1, ...rest) => a`, `item => item`, a method's `area(scale) {`.
+arrow = "=>"
+[[declare.scope]]
+after = "function"
+open = "("
+mark = "params"
+generics = true
+# Members: class fields and methods, interface and type-literal members.
+[[declare.scope]]
+after = "class"
+open = "{"
+mark = "members"
+generics = true
+[[declare.scope]]
+after = "interface"
+open = "{"
+mark = "members"
+generics = true
+[[declare.scope]]
+after = "type"
+open = "{"
+mark = "members"
+generics = true
+# An enum's members.
+[[declare.scope]]
+after = "enum"
+open = "{"
+mark = "first"
+# `const a = 1, b = 2`, and the keys of an object a variable is declared with; a key passed to a
+# call is somebody else's option name.
+[[declare.list]]
+after = "const"
+mark = "first"
+object = "keys"
+[[declare.list]]
+after = "let"
+mark = "first"
+object = "keys"
+[[declare.list]]
+after = "var"
+mark = "first"
+object = "keys"
+
+# A module path is a string, not prose: `import("./page")`, the whole of `import { a } from "./b"`,
+# and `require("./path")`, but not the template of `import(`./${name}.json`)`.
+[[skip]]
+word = "import"
+args = "("
+string = true
+until = ";"
+line = true
+[[skip]]
+word = "from"
+string = true
+[[skip]]
+word = "require"
+args = "("
+string = true
+# What a module exports, `export { a, type B }`, is declared where it is written.
+[[skip]]
+word = "export"
+args = "{"
