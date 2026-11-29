@@ -526,7 +526,7 @@ containment, and names neither: both come through lspkit (`lspkit_runtime::proto
 | -------- | ------------------------------------------------------------ | ------------------------------------------------ |
 | built in | the binary                                                   | en-US and en-GB, hosts, defaults                 |
 | user     | `~/.config/orthra/config.toml`, `~/.config/orthra/words.txt` | personal words and languages                     |
-| project  | `orthra.toml`, `.orthra/words.txt`                           | project words, ignored paths, per-glob languages |
+| project  | `orthra.toml`, `.orthra/words.txt`, cspell's and VS Code's   | project words, ignored paths, per-glob languages |
 | editor   | LSP settings (`lsp.orthra.settings` in Zed)                  | on/off, severities, the context tier             |
 
 Word lists and `languages` are **unions** across the layers, but a language a layer names replaces

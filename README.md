@@ -110,6 +110,9 @@ Everything is optional.
   - `.orthra/words.txt` holds the project's words.
   - `~/.config/orthra/words.txt` holds yours.
   - The _Add to words_ code action writes either.
+  - What a project taught cspell or VS Code's Code Spell Checker counts too: `words` and
+    `ignoreWords` in `cspell.json` (and its other JSON names), the word lists it turns on, and
+    `cSpell.words` in `.vscode/settings.json`.
 - **One file:** a comment `orthra: ignore word another` makes those words fine in that file.
 - **One line:** a comment `orthra: ignore-next-line` above a line makes every word of it fine.
 - **Code actions** on a finding: change it, or change every same finding in the file at once; add

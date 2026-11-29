@@ -227,9 +227,12 @@ Nothing in this phase checks a word. It builds everything that will judge the wo
 - `orthra-zed`: an extension repo alongside phrost's `phrost-zed`. It downloads the release binary
   for the platform and maps Zed language names to language ids.
 - `just compare` against codebook, typos and cspell, with the hand-labeled samples.
-- **Not built: a way in from cspell.** Read `words` and `ignoreWords` from a project's
-  `cspell.json`, `.cspell.json` or `cspell.config.yaml` as its words, so a project moving from
-  cspell or VS Code's Code Spell Checker keeps what it taught it.
+- **A way in from cspell** (built 2026-11-29, `orthra-project`'s `cspell.rs`): `words` and
+  `ignoreWords` from a project's `cspell.json` under any of its JSON names, the local word lists its
+  `dictionaryDefinitions` names and `dictionaries` turns on, and `cSpell.words` and
+  `cSpell.ignoreWords` from `.vscode/settings.json`, are its words, so a project moving from cspell
+  or VS Code's Code Spell Checker keeps what it taught it. A server watches them. cspell's YAML and
+  JavaScript configurations are not read: one more parser before anyone has asked for it.
 
 **Exit:**
 

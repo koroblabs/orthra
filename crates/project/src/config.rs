@@ -5,7 +5,8 @@
 //!
 //! - built in: English, either spelling (en-US and en-GB);
 //! - the user's: `~/.config/orthra/config.toml` and `words.txt`;
-//! - the project's: `orthra.toml` and `.orthra/words.txt`;
+//! - the project's: `orthra.toml` and `.orthra/words.txt`, and the words it taught cspell
+//!   (`cspell.json`, `.vscode/settings.json`);
 //! - the editor's, or the command line's: the languages it asks for.
 //!
 //! Languages and words are unions across the layers, except that a language a layer names replaces
@@ -20,6 +21,8 @@ use std::{
 
 use lspkit_walk::{Override, OverrideBuilder};
 use orthra_engine::Engine;
+
+use crate::cspell::Taught;
 
 #[cfg(test)]
 mod tests;
@@ -105,6 +108,10 @@ impl Config {
         }
         config.read_settings(&root.join(PROJECT_FILE), &mut patterns);
         config.read_words(&root.join(PROJECT_WORDS));
+        // What the project taught cspell, or VS Code's Code Spell Checker, is its words too.
+        let taught = Taught::read(root);
+        config.words.extend(taught.words);
+        config.problems.extend(taught.problems);
         config.set_ignore(&patterns);
         config
     }
@@ -141,6 +148,7 @@ impl Config {
     /// The files a server watches, because a change to any of them changes the findings.
     pub fn watched(&self, user: Option<&Path>) -> Vec<PathBuf> {
         let mut files = vec![self.root.join(PROJECT_FILE), self.project_words()];
+        files.extend(Taught::files(&self.root));
         if let Some(user) = user {
             files.push(user.join("config.toml"));
             files.push(Config::user_words(user));

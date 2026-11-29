@@ -54,6 +54,10 @@ const ALLOWED: &[Allowed] = &[
         why: "reads the user's and the project's settings and words files when a project is set up, and again when one changes; writes a words file when somebody adds a word to it",
     },
     Allowed {
+        file: "crates/project/src/cspell.rs",
+        why: "reads the words a project taught cspell and VS Code's spell checker, with the settings, when a project is set up and again when one changes: an input, not a fallback",
+    },
+    Allowed {
         file: "crates/project/src/lib.rs",
         why: "reads every file of a project once, to learn what it declares, before anything is checked",
     },

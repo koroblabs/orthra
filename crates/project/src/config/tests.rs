@@ -267,3 +267,21 @@ fn a_word_is_added_as_the_file_is_read() {
     "#]]
     .assert_eq(&written);
 }
+
+/// What a project taught cspell is among its words, after its words file's.
+#[test]
+fn what_a_project_taught_cspell_is_among_its_words() {
+    check(
+        &[
+            ("project/.orthra/words.txt", "qzxvown\n"),
+            ("project/cspell.json", "{ \"words\": [\"qzxvtaught\"] }"),
+        ],
+        &[],
+        expect![[r#"
+            languages ["en-US", "en-GB"]
+            words ["qzxvown", "qzxvtaught"]
+            problems []
+
+        "#]],
+    );
+}

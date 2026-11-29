@@ -15,6 +15,7 @@ use std::{
 use orthra_engine::{Declared, Engine, Finding};
 
 pub mod config;
+mod cspell;
 mod manifest;
 mod walk;
 
