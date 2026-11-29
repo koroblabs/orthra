@@ -333,3 +333,4 @@ escape = '\'
 
 mod script;
 mod strings;
+mod templates;

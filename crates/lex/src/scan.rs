@@ -24,6 +24,8 @@ pub(crate) struct Scanner<'a> {
     language: u16,
     /// Where `text` starts in the document: a region is scanned as a text of its own.
     base: usize,
+    /// The text starts inside the language's code, as a template's `{{ ... }}` does.
+    inside: bool,
     at: usize,
     depth: u32,
     declarer: Declarer<'a>,
@@ -79,6 +81,7 @@ impl<'a> Scanner<'a> {
             languages,
             language,
             base: 0,
+            inside: false,
             at: 0,
             depth: 0,
             declarer: Declarer::new(&rules.declare, &rules.words, language),
@@ -95,7 +98,7 @@ impl<'a> Scanner<'a> {
             self.markup(markup);
             return;
         }
-        let mut outside = self.rules.outside.is_some();
+        let mut outside = self.rules.outside.is_some() && !self.inside;
         while self.at < self.bytes.len() {
             if outside {
                 let (end, resume) = self.next_open();
@@ -105,7 +108,7 @@ impl<'a> Scanner<'a> {
                     .as_ref()
                     .and_then(|o| o.language.as_deref())
                 {
-                    self.region(self.at, end, language);
+                    self.region(self.at, end, language, false);
                 }
                 self.at = resume;
                 outside = false;
@@ -214,8 +217,9 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// The text from `start` to `end`, read by `language`'s rules, if the lexer knows it.
-    fn region(&mut self, start: usize, end: usize, language: &str) {
+    /// The text from `start` to `end`, read by `language`'s rules, if the lexer knows it; from
+    /// inside its code, when `inside`.
+    fn region(&mut self, start: usize, end: usize, language: &str, inside: bool) {
         let Some(languages) = self.languages else {
             return;
         };
@@ -236,6 +240,7 @@ impl<'a> Scanner<'a> {
             self.out,
         );
         inner.base = self.base + start;
+        inner.inside = inside;
         inner.run();
     }
 

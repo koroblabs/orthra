@@ -1,0 +1,16 @@
+
+# What Twig adds to HTML's rules (`html/lex.toml`, read first): its comments, and its code,
+# which Twig's code rules read (`code.toml`). Every comment is read as a doc comment: Drupal
+# writes a template's documentation as a PHPDoc block in one.
+[[comment]]
+open = "{#"
+close = "#}"
+doc = true
+[[embed]]
+open = "{{"
+close = "}}"
+language = "twig-code"
+[[embed]]
+open = "{%"
+close = "%}"
+language = "twig-code"

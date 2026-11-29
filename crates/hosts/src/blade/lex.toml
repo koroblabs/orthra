@@ -1,0 +1,45 @@
+
+# What Blade adds to HTML's rules (`html/lex.toml`, read first): its comments, and its code, read
+# by PHP's rules from inside PHP's code.
+[[comment]]
+open = "{{--"
+close = "--}}"
+[[embed]]
+open = "{!!"
+close = "!!}"
+language = "php"
+inside = true
+[[embed]]
+open = "{{"
+close = "}}"
+language = "php"
+inside = true
+[[embed]]
+open = "<?php"
+close = "?>"
+language = "php"
+inside = true
+[[embed]]
+open = "<?="
+close = "?>"
+language = "php"
+inside = true
+[[embed]]
+open = "@php"
+close = "@endphp"
+language = "php"
+inside = true
+# What `@verbatim` holds is another template's, a script framework's `{{ }}`, and not the page's.
+[[embed]]
+open = "@verbatim"
+close = "@endverbatim"
+language = "php"
+skip = true
+# A directive: its name, and the PHP in its brackets, `@foreach ($users as $user)`. An address,
+# `admin@example.com`, holds no directive: a word ends before its `@`.
+[[embed]]
+open = "@"
+word = true
+args = "("
+language = "php"
+inside = true

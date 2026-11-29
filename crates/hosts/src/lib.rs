@@ -11,6 +11,7 @@ use orthra_text::TextRange;
 
 use crate::parsed::Parsed;
 
+mod blade;
 mod c;
 mod cmake;
 mod cpp;
@@ -65,6 +66,7 @@ pub mod test_files;
 mod toml;
 mod tree_sitter_host;
 mod tsx;
+mod twig;
 mod typescript;
 mod vue;
 mod xml;
@@ -191,6 +193,13 @@ impl Hosts {
                 .iter()
                 .map(|host| Box::new(*host) as Box<dyn Host>),
         );
+        // The languages only the lexer reads, which no tree-sitter host can stand in for.
+        hosts.extend(
+            lexical_hosts()
+                .iter()
+                .filter(|host| host.like().is_none())
+                .map(|host| Box::new(host) as Box<dyn Host>),
+        );
         hosts.push(Box::new(properties::Properties));
         Hosts { hosts }
     }
@@ -282,9 +291,12 @@ const TREE_SITTER: &[&tree_sitter_host::TreeSitterHost] = &[
     &ini::HOST,
 ];
 
-/// A lexical host for each tree-sitter host whose grammar has rules for the lexer (`lex`), made
-/// once per process: a language is read by the lexer once its `lex.toml` is written, with no list
-/// to add it to.
+/// The languages only the lexer reads, with no grammar: templates written inside a page.
+const LEXICAL: &[&lexical_host::LexicalGrammar] = &[&twig::HOST, &twig::CODE, &blade::HOST];
+
+/// A lexical host for each tree-sitter host whose grammar has rules for the lexer (`lex`), and
+/// for each language only the lexer reads, made once per process: a language is read by the
+/// lexer once its `lex.toml` is written, with no list to add it to.
 fn lexical_hosts() -> &'static [lexical_host::LexicalHost] {
     static HOSTS: std::sync::OnceLock<Vec<lexical_host::LexicalHost>> = std::sync::OnceLock::new();
     HOSTS.get_or_init(|| {
@@ -292,6 +304,11 @@ fn lexical_hosts() -> &'static [lexical_host::LexicalHost] {
             .iter()
             .filter(|host| host.lex().is_some())
             .map(|host| lexical_host::LexicalHost::new(host))
+            .chain(
+                LEXICAL
+                    .iter()
+                    .map(|grammar| lexical_host::LexicalHost::own(grammar)),
+            )
             .collect()
     })
 }
@@ -304,7 +321,7 @@ fn lexical_languages() -> &'static orthra_lex::Languages {
         orthra_lex::Languages::new(
             lexical_hosts()
                 .iter()
-                .map(|host| (host.like().id(), host.rules())),
+                .map(|host| (Host::id(&host), host.rules())),
         )
     })
 }

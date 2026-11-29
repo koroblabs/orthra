@@ -13,31 +13,93 @@ use orthra_lex::{Kind, Token};
 
 use crate::{
     Conventions, Host, Span, SpanKind,
-    sweep::{Captured, Found, Sweep},
-    tree_sitter_host::TreeSitterHost,
+    sweep::{Captured, DocTags, Found, Sweep},
+    tree_sitter_host::{Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
 mod tests;
 
 pub(crate) struct LexicalHost {
-    like: &'static TreeSitterHost,
+    source: Source,
+}
+
+#[derive(Clone, Copy)]
+enum Source {
+    /// A language tree-sitter reads too: its host is this one's in everything but where its prose
+    /// is, and the two are held to the same spans.
+    Like(&'static TreeSitterHost),
+    /// A language only the lexer reads: a template language, Twig's, with no grammar.
+    Own(&'static LexicalGrammar),
+}
+
+/// Everything a language only the lexer reads is, as data: a tree-sitter host's grammar, with its
+/// rules for the lexer in place of a grammar and a query.
+pub(crate) struct LexicalGrammar {
+    pub(crate) id: &'static str,
+    pub(crate) language_ids: &'static [&'static str],
+    pub(crate) file_names: &'static [&'static str],
+    pub(crate) extensions: &'static [&'static str],
+    pub(crate) conventions: Conventions,
+    /// Its rules and its sample, which its own test reads.
+    pub(crate) lex: Lex,
+    pub(crate) vocabulary: &'static str,
+    pub(crate) test_files: &'static [&'static str],
+    pub(crate) generated_files: &'static [&'static str],
+    pub(crate) doc_tags: DocTags,
+    pub(crate) one_token_strings_are_values: bool,
 }
 
 impl LexicalHost {
     /// The language `like` reads, read by the lexer from the rules its grammar has.
     pub(crate) const fn new(like: &'static TreeSitterHost) -> LexicalHost {
-        LexicalHost { like }
+        LexicalHost {
+            source: Source::Like(like),
+        }
     }
 
-    /// The tree-sitter host of the same language: everything about it but where its prose is.
-    pub(crate) fn like(&self) -> &'static TreeSitterHost {
-        self.like
+    /// A language only the lexer reads.
+    pub(crate) const fn own(grammar: &'static LexicalGrammar) -> LexicalHost {
+        LexicalHost {
+            source: Source::Own(grammar),
+        }
+    }
+
+    /// The tree-sitter host of the same language, if tree-sitter reads it: everything about it
+    /// but where its prose is.
+    pub(crate) fn like(&self) -> Option<&'static TreeSitterHost> {
+        match self.source {
+            Source::Like(like) => Some(like),
+            Source::Own(_) => None,
+        }
+    }
+
+    fn lex(&self) -> Option<Lex> {
+        match self.source {
+            Source::Like(like) => like.lex(),
+            Source::Own(grammar) => Some(grammar.lex),
+        }
     }
 
     /// Its `lex.toml`.
     pub(crate) fn rules(&self) -> &'static str {
-        self.like.lex().map_or("", |lex| lex.rules)
+        self.lex().map_or("", |lex| lex.rules)
+    }
+
+    /// Its `lex_sample.*`.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn sample(&self) -> &'static str {
+        self.lex().map_or("", |lex| lex.sample)
+    }
+
+    fn sweeper(&self) -> Sweep {
+        match self.source {
+            Source::Like(like) => like.sweeper(),
+            Source::Own(grammar) => Sweep {
+                doc_tags: grammar.doc_tags,
+                one_token_strings_are_values: grammar.one_token_strings_are_values,
+            },
+        }
     }
 
     /// The spans of `tokens`, all of one language, read as that language's: its doc tags, its
@@ -70,38 +132,50 @@ impl LexicalHost {
             })
             .collect();
         let from = out.len();
-        self.like.sweeper().sweep(text, found, out);
-        self.like.cut_out(text, from, out);
+        self.sweeper().sweep(text, found, out);
+        if let Source::Like(like) = self.source {
+            like.cut_out(text, from, out);
+        }
     }
+}
+
+/// What a host's grammar says, from tree-sitter's host or the lexer's own.
+macro_rules! said {
+    ($host:expr, $field:ident) => {
+        match $host.source {
+            Source::Like(like) => like.$field(),
+            Source::Own(grammar) => grammar.$field,
+        }
+    };
 }
 
 impl fmt::Debug for LexicalHost {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LexicalHost")
-            .field("id", &self.like.id())
+            .field("id", &said!(self, id))
             .finish_non_exhaustive()
     }
 }
 
 impl Host for &'static LexicalHost {
     fn id(&self) -> &'static str {
-        self.like.id()
+        said!(self, id)
     }
 
     fn language_ids(&self) -> &'static [&'static str] {
-        self.like.language_ids()
+        said!(self, language_ids)
     }
 
     fn file_names(&self) -> &'static [&'static str] {
-        self.like.file_names()
+        said!(self, file_names)
     }
 
     fn extensions(&self) -> &'static [&'static str] {
-        self.like.extensions()
+        said!(self, extensions)
     }
 
     fn conventions(&self) -> Conventions {
-        self.like.conventions()
+        said!(self, conventions)
     }
 
     fn spans(&self, text: &str, out: &mut Vec<Span>) {
@@ -140,14 +214,14 @@ impl Host for &'static LexicalHost {
     }
 
     fn vocabulary(&self) -> &'static str {
-        self.like.vocabulary()
+        said!(self, vocabulary)
     }
 
     fn test_files(&self) -> &'static [&'static str] {
-        self.like.test_files()
+        said!(self, test_files)
     }
 
     fn generated_files(&self) -> &'static [&'static str] {
-        self.like.generated_files()
+        said!(self, generated_files)
     }
 }

@@ -189,16 +189,26 @@ impl Rules {
                 .push(text_of(test.get("marker"), "test.marker")?.ok_or("a test has no `marker`")?);
         }
         for embed in tables(table.get("embed"), "embed")? {
+            let word = flag(embed.get("word"), "embed.word")?;
+            let close = text_of(embed.get("close"), "embed.close")?;
             rules.embeds.push(Embed {
                 open: text_of(embed.get("open"), "embed.open")?.ok_or("an embed has no `open`")?,
                 head: text_of(embed.get("head"), "embed.head")?,
-                close: text_of(embed.get("close"), "embed.close")?
-                    .ok_or("an embed has no `close`")?,
+                // A directive ends with its brackets, and has no close of its own.
+                close: match close {
+                    Some(close) => close,
+                    None if word => Box::default(),
+                    None => return Err("an embed has no `close`".to_owned()),
+                },
                 language: text_of(embed.get("language"), "embed.language")?
                     .ok_or("an embed has no `language`")?,
                 nocase: flag(embed.get("nocase"), "embed.nocase")?,
                 attribute: text_of(embed.get("attribute"), "embed.attribute")?,
                 values: strings(embed.get("values"), "embed.values")?,
+                inside: flag(embed.get("inside"), "embed.inside")?,
+                word,
+                args: char_of(embed.get("args"), "embed.args")?,
+                skip: flag(embed.get("skip"), "embed.skip")?,
             });
         }
         if let Some(markup) = table.get("markup") {
@@ -313,6 +323,25 @@ impl Rules {
         }
         for word in type_words {
             words.entry(word.clone()).or_default().type_start = true;
+        }
+        if let Some(markup) = &self.markup {
+            let mut values: Vec<u8> = self
+                .comments
+                .iter()
+                .map(|rule| &*rule.open)
+                .chain(self.embeds.iter().map(|embed| &*embed.open))
+                .filter_map(|open| open.bytes().next())
+                .filter(|byte| *byte != b'<')
+                .collect();
+            values.sort_unstable();
+            values.dedup();
+            let mut stops = values.clone();
+            stops.push(b'<');
+            stops.extend(markup.entity.and_then(|c| u8::try_from(c).ok()));
+            stops.sort_unstable();
+            stops.dedup();
+            self.markup_stops = stops;
+            self.value_stops = values;
         }
         self.first = first;
         self.openers = openers;

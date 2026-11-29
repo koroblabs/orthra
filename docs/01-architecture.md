@@ -219,6 +219,14 @@ Kotlin, JavaScript, TypeScript and TSX have rules, and each is held to its sampl
   and on the zero corpus. On foundry-ui's 759 files (122 315 lines, the VM), a check per 2 000 lines
   went from 18.7 to 4.6 ms, a keystroke's p95 from 0.67 to 0.44 ms, the slowest language to load
   from 38.8 to 1.1 ms, and RSS after the run from 19.9 to 16.8 MB.
+- **Languages only the lexer reads** (built 2026-11-29): a host may be its rules alone
+  (`LexicalGrammar`), with no grammar beside it, and then serves both engines. Twig and Blade are
+  such hosts: a page read by HTML's rules, a template's comments, `{# #}` and `{{-- --}}`, and its
+  code read by the code's rules from inside it, `{{ ... }}` as Twig's or as PHP's, and a Blade
+  directive's brackets, `@foreach ($users as $user)`, as PHP's, its name no word of the page.
+  tree-sitter's PHP read a Blade template's `<?php` alone, and nothing read a Twig template. On
+  Drupal's core, 708 templates, they report 13 findings: words in their comments and text, a
+  `RESTFul` among them.
 - **Rules written, not yet held** (2026-11-29): 40 more languages have a `lex.toml` and a sample,
   written by one agent per family. Some wait only on their rules taking up the string forms the
   engine now reads: a string whole with its quotes, as most queries capture one, or uncut, a value,

@@ -1,0 +1,26 @@
+{#
+/**
+ * @file
+ * Theme override for a card that greets the person reading it.
+ *
+ * Available variables:
+ * - title: The title of the card.
+ *
+ * @see template_preprocess_card()
+ */
+#}
+{% extends 'layouts/base.html.twig' %}
+{% import 'macros/forms.html.twig' as forms %}
+{% set card_classes = ['card', 'card--wide', 'Some words of a class'] %}
+{% macro field(name, label = 'A field label') %}
+  <label for="{{ name }}">{{ label }}</label>
+{% endmacro %}
+<article{{ attributes.addClass(card_classes) }} title="{{ 'Close the card'|t }} now">
+  <h2>{{ title }}</h2>
+  <p>Welcome back to the page, {{ user.name }}. You have {{ count }} new messages.</p>
+  {% for item in items %}
+    <li>{{ item.label|default('Nothing to show here') }}</li>
+  {% endfor %}
+  {{ include('partials/footer.html.twig') }}
+  <p>{{ "Hello #{name}, and welcome"|t }}</p>
+</article>

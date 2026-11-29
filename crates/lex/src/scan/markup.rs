@@ -1,11 +1,15 @@
 //! A markup language: text between tags is prose, cut at entities; a comment is a comment; a tag
 //! is read for the attributes whose value is text; an element of `skip` is passed whole; and a
-//! region of `embed`, a page's `<script>` or `<style>`, is read by its own language's rules.
+//! region of `embed`, a page's `<script>` or `<style>`, a template's `{{ ... }}`, is read by its
+//! own language's rules.
 
 use memchr::memmem;
 
-use super::Scanner;
-use crate::{Kind, rules::Markup};
+use super::{Scanner, is_word};
+use crate::{
+    Kind,
+    rules::{Embed, Markup},
+};
 
 /// A tag's attribute, as read: its name, and its quoted value's range.
 struct Attribute {
@@ -13,22 +17,26 @@ struct Attribute {
     value: Option<(usize, usize)>,
 }
 
-impl Scanner<'_> {
+impl<'a> Scanner<'a> {
     pub(super) fn markup(&mut self, markup: &Markup) {
         let len = self.bytes.len();
         let entity = markup.entity.and_then(|c| u8::try_from(c).ok());
+        let rules = self.rules;
         let mut text = 0;
         let mut at = 0;
         while at < len {
-            let next = match entity {
-                Some(entity) => memchr::memchr2(b'<', entity, &self.bytes[at..]),
-                None => memchr::memchr(b'<', &self.bytes[at..]),
-            };
-            let Some(next) = next else {
+            let Some(next) = self.next_stop(at, &rules.markup_stops) else {
                 break;
             };
-            at += next;
-            if self.bytes[at] != b'<' {
+            at = next;
+            // A comment of the language's own, `{# ... #}`, and a template's code.
+            if let Some(end) = self.template_at(at) {
+                self.push(text, at, Kind::Prose);
+                at = end;
+                text = at;
+                continue;
+            }
+            if Some(self.bytes[at]) == entity {
                 // `&amp;`, `&#8212;`: an entity cuts the text, and is no part of a word.
                 let name = at + 1;
                 let end = name
@@ -56,12 +64,11 @@ impl Scanner<'_> {
                 text = at;
                 continue;
             }
-            let rules = self.rules;
-            if let Some(embed) = rules.embeds.iter().find(|embed| {
-                starts_with(rest, &embed.open, embed.nocase)
-                    && !rest[embed.open.len()..]
-                        .starts_with(|c: char| c.is_alphanumeric() || c == '-')
-            }) {
+            if self.bytes[at] != b'<' {
+                at += 1;
+                continue;
+            }
+            if let Some(embed) = self.embed_at(at) {
                 self.push(text, at, Kind::Prose);
                 let mut body = at + embed.open.len();
                 if let Some(head) = &embed.head {
@@ -82,8 +89,8 @@ impl Scanner<'_> {
                             embed.values.iter().any(|v| v.eq_ignore_ascii_case(value))
                         })
                 });
-                if read {
-                    self.region(body, close, &embed.language);
+                if read && !embed.skip {
+                    self.region(body, close, &embed.language, embed.inside);
                 }
                 at = memchr::memchr(b'>', &self.bytes[close..]).map_or(len, |i| close + i + 1);
                 text = at;
@@ -122,7 +129,7 @@ impl Scanner<'_> {
                             })
                     });
                 if read && let Some((from, to)) = attribute.value {
-                    self.push(from, to, Kind::String);
+                    self.value_text(from, to);
                 }
             }
             at = end;
@@ -143,6 +150,139 @@ impl Scanner<'_> {
             text = at;
         }
         self.push(text, len, Kind::Prose);
+    }
+
+    /// The embed whose open is at `at`: a tag's, `<script`, only where its name ends; a
+    /// directive's, `@if`, only where no word ends and a word follows.
+    fn embed_at(&self, at: usize) -> Option<&'a Embed> {
+        let rest = &self.text[at..];
+        let rules = self.rules;
+        rules.embeds.iter().find(|embed| {
+            if !starts_with(rest, &embed.open, embed.nocase) {
+                return false;
+            }
+            let after = &rest[embed.open.len()..];
+            if embed.word {
+                return !self.text[..at].ends_with(is_word)
+                    && after.starts_with(char::is_alphabetic);
+            }
+            !(embed.open.ends_with(char::is_alphanumeric)
+                && after.starts_with(|c: char| c.is_alphanumeric() || c == '-'))
+        })
+    }
+
+    /// A comment of the language's rules or an embed that opens with no `<`, at `at`: read, and
+    /// where the text resumes after it.
+    fn template_at(&mut self, at: usize) -> Option<usize> {
+        let byte = self.bytes[at];
+        if byte == b'<' || self.rules.value_stops.binary_search(&byte).is_err() {
+            return None;
+        }
+        let len = self.bytes.len();
+        let rest = &self.text[at..];
+        if let Some(rule) = self
+            .rules
+            .comments
+            .iter()
+            .find(|rule| rest.starts_with(&*rule.open))
+        {
+            // The comment's text, between its delimiters: what a doc comment's lines are read from,
+            // a PHPDoc block in Drupal's `{# /** ... */ #}`.
+            let body = at + rule.open.len();
+            let (text, end) = match &rule.close {
+                Some(close) => memmem::find(&self.bytes[body..], close.as_bytes())
+                    .map_or((len, len), |i| (body + i, body + i + close.len())),
+                None => {
+                    let line = memchr::memchr(b'\n', &self.bytes[body..]).map_or(len, |i| body + i);
+                    (line, line)
+                }
+            };
+            self.push(body, text, if rule.doc { Kind::Doc } else { Kind::Comment });
+            return Some(end);
+        }
+        let embed = self.embed_at(at)?;
+        let body = at + embed.open.len();
+        if embed.word {
+            // `@if ($admin)`: the directive's name, and the code in its brackets.
+            let name = self.word_end(body);
+            let spaced = name
+                + self.bytes[name..]
+                    .iter()
+                    .take_while(|b| **b == b' ' || **b == b'\t')
+                    .count();
+            let Some(open) = embed
+                .args
+                .filter(|open| self.text[spaced..].starts_with(*open))
+            else {
+                return Some(name);
+            };
+            let end = self.bracket_end(spaced, open);
+            if !embed.skip {
+                let inner = (end - 1).max(spaced + 1);
+                self.region(spaced + 1, inner, &embed.language, embed.inside);
+            }
+            return Some(end);
+        }
+        let close = find(&self.text[body..], &embed.close, embed.nocase).map_or(len, |i| body + i);
+        if !embed.skip {
+            self.region(body, close, &embed.language, embed.inside);
+        }
+        Some((close + embed.close.len()).min(len))
+    }
+
+    /// Where the bracket `open` at `at` closes, past the brackets and the quoted strings in it.
+    fn bracket_end(&self, at: usize, open: char) -> usize {
+        let close = match open {
+            '(' => b')',
+            '[' => b']',
+            _ => b'}',
+        };
+        let open = open as u8;
+        let mut depth = 0u32;
+        let mut quote = None;
+        let mut i = at;
+        while let Some(&byte) = self.bytes.get(i) {
+            match quote {
+                Some(_) if byte == b'\\' => i += 1,
+                Some(q) if byte == q => quote = None,
+                Some(_) => {}
+                None if byte == b'\'' || byte == b'"' => quote = Some(byte),
+                None if byte == open => depth += 1,
+                None if byte == close => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return i + 1;
+                    }
+                }
+                None => {}
+            }
+            i += 1;
+        }
+        self.bytes.len()
+    }
+
+    /// An attribute's value read as text: cut around a template's code or comment in it,
+    /// `title="{{ 'Close'|t }}"`.
+    fn value_text(&mut self, from: usize, to: usize) {
+        let mut piece = from;
+        let mut at = from;
+        while at < to {
+            let Some(next) = self
+                .next_stop(at, &self.rules.value_stops)
+                .filter(|next| *next < to)
+            else {
+                break;
+            };
+            match self.template_at(next) {
+                Some(end) => {
+                    self.push(piece, next, Kind::String);
+                    at = end.min(to);
+                    piece = at;
+                }
+                None => at = next + 1,
+            }
+        }
+        self.push(piece, to, Kind::String);
     }
 
     /// The start tag whose name begins at `from`: its name, its attributes, where it ends, and

@@ -79,8 +79,8 @@ Things that are never words are never checked:
 - **Code:** Rust, TypeScript and TSX, JavaScript and JSX, Python, Go, PHP, Java, Kotlin, Scala,
   Groovy, Swift, Objective-C, C, C++, C#, F#, Dart, Zig, Ruby, Lua, Elixir, Erlang, Haskell, OCaml,
   Elm, R, Julia, PowerShell, shell scripts and SQL.
-- **The web:** HTML (with the code of its templates left out), Vue and Svelte components, CSS, SCSS
-  and LESS.
+- **The web:** HTML (with the code of its templates left out), Twig and Blade templates (their text,
+  their comments and the strings of their code), Vue and Svelte components, CSS, SCSS and LESS.
 - **Data and configuration:** TOML, YAML, JSON, XML (Android resources, MSBuild, plists), Protocol
   Buffers, GraphQL, Nix, HCL and Terraform, INI and Java properties.
 - **Builds:** Makefiles, CMake and Dockerfiles.

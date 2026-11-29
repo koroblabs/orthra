@@ -21,6 +21,21 @@
 //! nocase = true                          # `<SCRIPT>` too
 //! attribute = "type"                     # read only when the tag has no such attribute, or its
 //! values = ["module", "text/javascript"] # value is one of these: not `application/json`
+//! [[embed]]
+//! open = "{{"                            # a template's code in the text or in an attribute's
+//! close = "}}"                           # value, `{{ $user->name }}`,
+//! language = "php"
+//! inside = true                          # read from inside the language's code, as if its own
+//!                                        # open tag came first
+//! [[embed]]
+//! open = "@"                             # a directive, `@if ($admin)`: a word after the open,
+//! word = true                            # where no word ends, and the code in its `args`
+//! args = "("
+//! language = "php"
+//! inside = true
+//! skip = true                            # a region read by no language: `@verbatim`
+//!
+//! A markup language's `[[comment]]` rules open comments in its text too: Twig's `{# #}`.
 //!
 //! [markup]                               # a markup language: text between tags is prose
 //! entity = "&"                           # `&amp;` cuts the text; it is no part of a word
@@ -162,6 +177,11 @@ pub struct Rules {
     /// What may start at each first byte ([`Starts`]): a byte that starts nothing, a letter or a
     /// space, is passed without asking any rule.
     pub(crate) first: Vec<u8>,
+    /// The bytes a markup language's text stops at: `<`, its entity, and the first bytes of its
+    /// comments and of its embeds that open with no `<`. Sorted.
+    pub(crate) markup_stops: Vec<u8>,
+    /// Those of them a template's code or comment may open with inside an attribute's value.
+    pub(crate) value_stops: Vec<u8>,
     /// Each string's openers with its prefixes, `b"` and `br#"`, longest first: the opener, the
     /// rule, and the prefix's length.
     pub(crate) openers: Vec<(Box<str>, usize, usize)>,
@@ -229,6 +249,13 @@ pub(crate) struct Embed {
     /// The attribute whose value, when the tag has it, must be one of `values`.
     pub(crate) attribute: Option<Box<str>>,
     pub(crate) values: Vec<Box<str>>,
+    /// Read from inside the language's code, past its own open tag.
+    pub(crate) inside: bool,
+    /// A directive: a word after `open`, and the code its `args` bracket holds.
+    pub(crate) word: bool,
+    pub(crate) args: Option<char>,
+    /// Read by no language: passed whole.
+    pub(crate) skip: bool,
 }
 
 #[derive(Debug, Default)]

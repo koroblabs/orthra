@@ -22,8 +22,12 @@ fn every_language_with_rules_reads_its_sample_as_tree_sitter_does() {
     let mut failures = Vec::new();
     let languages = crate::lexical_languages();
     for host in crate::lexical_hosts() {
-        let sample = host.like().lex().map_or("", |lex| lex.sample);
-        let parsed = spans(&host.like(), sample);
+        // A language only the lexer reads has its own test.
+        let Some(like) = host.like() else {
+            continue;
+        };
+        let sample = host.sample();
+        let parsed = spans(&like, sample);
         let own = languages.index(host.id());
         let mut tokens = Vec::new();
         if let Some(own) = own {

@@ -181,7 +181,7 @@ impl Scanner<'_> {
     }
 
     /// The next of `stops` at or after `at`.
-    fn next_stop(&self, at: usize, stops: &[u8]) -> Option<usize> {
+    pub(super) fn next_stop(&self, at: usize, stops: &[u8]) -> Option<usize> {
         let rest = &self.bytes[at..];
         let found = match *stops {
             [] => None,

@@ -1,0 +1,50 @@
+# Twig's code, inside `{{ ... }}` and `{% ... %}`: its strings and the names it sets.
+
+reserved = [
+  "and", "as", "autoescape", "block", "do", "else", "elseif", "embed", "endautoescape",
+  "endblock", "endembed", "endfor", "endif", "endmacro", "endset", "endapply", "endverbatim",
+  "endwith", "extends", "false", "for", "from", "if", "import", "in", "include", "is", "macro",
+  "none", "not", "null", "or", "set", "true", "use", "with", "without",
+]
+
+[[string]]
+open = "'"
+escape = '\'
+[[string]]
+open = '"'
+escape = '\'
+interpolate = ["#{"]
+
+# `{% set total = 0 %}`, `{% macro field(name, label) %}`, `{% for item in items %}`.
+[declare]
+after = ["set", "macro", "for"]
+not_before = ["in"]
+[[declare.scope]]
+after = "macro"
+open = "("
+mark = "first"
+
+# A template's path is not prose: `{% extends 'base.html.twig' %}`, `{{ include('card.twig') }}`.
+[[skip]]
+word = "extends"
+string = true
+[[skip]]
+word = "include"
+args = "("
+string = true
+[[skip]]
+word = "embed"
+string = true
+[[skip]]
+word = "import"
+string = true
+[[skip]]
+word = "from"
+string = true
+[[skip]]
+word = "use"
+string = true
+[[skip]]
+word = "source"
+args = "("
+string = true
