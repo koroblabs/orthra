@@ -3,6 +3,16 @@
 A release's section is its notes on GitHub: the release workflow publishes the section whose heading
 names the tag's version.
 
+## Unreleased
+
+- offers the project's own words as corrections, what it declares and what its words files list:
+  `Kubeflowmsh` gets the `Kubeflowmesh` a file declares, first among corrections as near; a known
+  typo the project declares is never offered;
+- offers every enabled pack's corrections: with both spellings of English on, `favourit` gets
+  `favourite`, not only `favorite`;
+- keeps the words a project taught cspell or VS Code's Code Spell Checker: `words` and `ignoreWords`
+  in `cspell.json`, the word lists it turns on, and `cSpell.words` in `.vscode/settings.json`.
+
 ## 0.2.1
 
 - reports less that is not a typo, and catches what it caught: on the zero corpus, unknown words
