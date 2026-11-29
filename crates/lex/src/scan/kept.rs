@@ -4,11 +4,11 @@
 //! The scanner's state is kept at points along the text, at the start of a line every
 //! [`SPACING`] bytes or so. After edits, a scan resumes from the last point before the first of
 //! them, with the tokens found before it, and reads on until, past the last edit, it reaches a line
-//! the old scan kept a point at with the same state: from there it would find what the old scan
-//! found, moved by what the edits added, and those tokens and points are taken as they were.
-//! Tokens before a point are final, as nothing after a line's start changes what was found before
-//! it; tokens after the meeting point move with the text, but for one the state held from before
-//! it, which stays where it is.
+//! the old scan kept a point at with the same state, its positions past the edits moved as the
+//! text moved: from there it would find what the old scan found, moved by what the edits added,
+//! and those tokens and points are taken as they were. Tokens before a point are final, as nothing
+//! after a line's start changes what was found before it; tokens past the edits move with the
+//! text, but for one the state held from before them, which stays where it is.
 //!
 //! A language with regions another reads, or a markup language, is read whole every time.
 
@@ -37,6 +37,9 @@ pub struct Lexed<'r> {
     /// Where the edits since are: from `start`, the same in the old text and the new, to `end` in
     /// the new, and how much longer they made the text.
     dirty: Option<Dirty>,
+    /// Whether the last scan met the scan before it, past the edits, and took the rest from it:
+    /// what makes a keystroke cheap, which a test holds.
+    met: bool,
 }
 
 impl std::fmt::Debug for Lexed<'_> {
@@ -87,6 +90,11 @@ impl Lexed<'_> {
     /// Nothing kept is worth keeping: the text is replaced whole.
     pub fn clear(&mut self) {
         *self = Lexed::default();
+    }
+
+    /// Whether the last scan met the one before it and took the rest of the text from it.
+    pub fn met(&self) -> bool {
+        self.met
     }
 }
 
@@ -153,7 +161,7 @@ impl<'r> Scanner<'r, '_> {
             test: self.test.clone(),
             skip_at: self.skip_at,
             key_at: self.key_at,
-            line_back: self.at - self.line_at,
+            line_back: self.line_back(),
             flows: self.flows.clone(),
             declarer: self.declarer.clone(),
         }
@@ -166,7 +174,7 @@ impl<'r> Scanner<'r, '_> {
             && self.test == state.test
             && self.skip_at == state.skip_at
             && self.key_at == state.key_at
-            && self.at - self.line_at == state.line_back
+            && self.line_back() == state.line_back
             && self.flows == state.flows
             && self.declarer == state.declarer
     }
@@ -184,6 +192,16 @@ impl<'r> Scanner<'r, '_> {
         self.declarer = state.declarer;
     }
 
+    /// How far back the line began, for a data format, whose keys it decides; nothing for any
+    /// other, whose scanner does not follow lines, and whose state then holds no position.
+    fn line_back(&self) -> usize {
+        if self.rules.keys.is_some() {
+            self.at - self.line_at
+        } else {
+            0
+        }
+    }
+
     /// At the start of a line: a point kept, if one is due; whether the scan met the old one here.
     pub(super) fn point(&mut self) -> bool {
         let at = self.at;
@@ -192,9 +210,16 @@ impl<'r> Scanner<'r, '_> {
         };
         if at >= track.from {
             let old = at as i64 - track.delta;
+            // The old point's state, its positions past the edits moved as the text moved: what
+            // the scan holds here if it reads on as the old one did.
+            let moved = |point: &Point<'r>| {
+                let mut state = point.state.clone();
+                state.shift((track.from as i64 - track.delta) as usize, track.delta);
+                state
+            };
             if let Ok(old) = usize::try_from(old)
                 && let Ok(i) = track.old.binary_search_by_key(&old, |point| point.at)
-                && self.is(&track.old[i].state)
+                && self.is(&moved(&track.old[i]))
             {
                 if let Some(track) = &mut self.track {
                     track.met = Some(i);
@@ -288,22 +313,26 @@ impl Languages {
         };
         if let Some(i) = track.met {
             // From here the old scan's tokens and points, moved with the text.
+            // Past the edits, the old scan's tokens and positions move with the text, as the
+            // state the scan met them by did; a token the state held from before them stays.
             let met = &track.old[i];
-            let (old_at, delta) = (met.at, track.delta);
+            let delta = track.delta;
+            let old_from = (track.from as i64 - delta) as usize;
             let found = out.len() - from;
             out.extend(lexed.tokens[met.tokens..].iter().map(|token| Token {
-                range: shifted(token.range, to_size(old_at), delta),
+                range: shifted(token.range, to_size(old_from), delta),
                 ..*token
             }));
             let base = met.tokens;
             for mut point in track.old.drain(i..) {
-                point.state.shift(old_at, delta);
+                point.state.shift(old_from, delta);
                 point.at = (point.at as i64 + delta) as usize;
                 point.reach = (point.reach as i64 + delta) as usize;
                 point.tokens = found + (point.tokens - base);
                 track.points.push(point);
             }
         }
+        lexed.met = track.met.is_some();
         lexed.language = Some(index);
         lexed.len = text.len();
         lexed.tokens.clear();

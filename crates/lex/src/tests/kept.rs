@@ -326,3 +326,41 @@ fn a_kept_scan_of_go_is_a_fresh_one_after_every_edit() {
         sweep(GO, PACKAGE, seed + 100, 3);
     }
 }
+
+/// A letter typed in the middle of a word of each text: the scan after it meets the scan before it
+/// past the edit, and reads no further, whatever the state at each line holds of the text after
+/// it. A scan that never meets finds the same tokens, and costs a whole scan a keystroke.
+#[test]
+fn a_kept_scan_after_a_letter_meets_the_scan_before_it() {
+    for (rules, text) in [
+        (SCRIPT, PAGE),
+        (C, SOURCE),
+        (PYTHON, MODULE),
+        (GO, PACKAGE),
+        (YAML, WORKFLOW),
+    ] {
+        let languages = Languages::new([("language", rules)]);
+        let mut lexed = Lexed::default();
+        let mut tokens = Vec::new();
+        languages.scan_kept(text, 0, &mut lexed, &mut tokens);
+        // The first letter after the first third of the text, inside a word.
+        let at = (text.len() / 3..text.len())
+            .find(|&at| {
+                text.as_bytes()[at].is_ascii_lowercase()
+                    && text.as_bytes()[at - 1].is_ascii_lowercase()
+            })
+            .expect("a letter inside a word");
+        let mut edited = text.to_owned();
+        edited.insert(at, 'q');
+        lexed.edit(
+            orthra_text::TextRange::empty(orthra_text::TextSize::try_from(at).unwrap()),
+            1,
+        );
+        let mut kept = Vec::new();
+        languages.scan_kept(&edited, 0, &mut lexed, &mut kept);
+        assert!(
+            lexed.met(),
+            "no meeting after a letter at {at} in:\n{edited}"
+        );
+    }
+}
