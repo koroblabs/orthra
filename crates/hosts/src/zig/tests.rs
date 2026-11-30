@@ -59,6 +59,7 @@ extern "c" fn puts(s: [*:0]const u8) c_int;
                         ^^^^^^^ declaration
             >     name: []const u8,
                   ^^^^ declaration
+                                ^^ declaration
             >     count: u32 = 0,
                   ^^^^^ declaration
             >
@@ -71,6 +72,7 @@ extern "c" fn puts(s: [*:0]const u8) c_int;
                          ^^^^^ declaration
                                ^^^^ declaration
                                                ^^^^^ declaration
+                                                              ^^ declaration
             >         // A comment.
                       ^^^^^^^^^^^^^ comment
             >         //// not a doc
@@ -84,8 +86,9 @@ extern "c" fn puts(s: [*:0]const u8) c_int;
             >         const multi =
                             ^^^^^ declaration
             >             \\multi line
-                          ^^^^^^^^^^^^ value (+1 lines)
+                          ^^^^^^^^^^^^ value
             >             \\text here
+                          ^^^^^^^^^^^ value
             >         ;
             >         std.debug.print("recieve {s}\n", .{other});
                                        ^^^^^^^^^^^ string
@@ -103,8 +106,6 @@ extern "c" fn puts(s: [*:0]const u8) c_int;
                                                 ^ declaration
             > const Err = error{ OutOfMemory, Bad };
                     ^^^ declaration
-                                 ^^^^^^^^^^^ declaration
-                                              ^^^ declaration
             >
             > test "greets teh world" {
                     ^^^^^^^^^^^^^^^^ string
@@ -118,8 +119,10 @@ extern "c" fn puts(s: [*:0]const u8) c_int;
                                   ^ declaration
                                            ^^^^^ declaration
             > extern "c" fn puts(s: [*:0]const u8) c_int;
+                      ^ value
                             ^^^^ declaration
                                  ^ declaration
+                                               ^^ declaration
         "#]],
     );
 }

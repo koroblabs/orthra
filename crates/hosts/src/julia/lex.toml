@@ -16,15 +16,26 @@ nested = true
 [[comment]]
 open = "#"
 
-# The text of a string, in pieces around its escapes and `$interpolations`.
+# The text of a string, in pieces around its escapes and `$interpolations`. A triple-quoted one is
+# a docstring, Markdown, whose `jldoctest` and code blocks are read past. One that opens with `\\`
+# is a LaTeX command's name, `"\\alpha" => "α"`, and so is what follows a `\\` in any string,
+# `"\\emph{x}"`.
 [[string]]
 open = '"""'
 escape = '\'
 interpolate = ["$"]
+doc = true
+commands = true
+[[string]]
+open = '"\\'
+close = '"'
+escape = '\'
+skip = true
 [[string]]
 open = '"'
 escape = '\'
 interpolate = ["$"]
+commands = true
 # Prefixed strings and commands are skipped whole.
 [[string]]
 open = 'raw"""'
@@ -78,9 +89,17 @@ quote = "'"
 escape = '\'
 
 # Names being declared, never a use: a function, a macro, a type and a module, and a function's
-# parameters, `x`, `x::T` and the keyword `k = 1`.
+# parameters, `x`, `x::T` and the keyword `k = 1`. A statement's names: `total = 0`, `a, b = pair`,
+# a short function's, `area(r) = ...`, a struct's fields, `width::Int`, and the one name of
+# `for item in items`.
 [declare]
 after = ["function", "macro", "struct", "module", "baremodule", "type"]
+[declare.statements]
+ends = "lines"
+assign = ["="]
+single = ["::", "in"]
+heads = ["for", "const", "global", "local"]
+defines = true
 [[declare.scope]]
 after = "function"
 open = "("

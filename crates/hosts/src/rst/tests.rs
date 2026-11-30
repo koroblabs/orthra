@@ -31,13 +31,14 @@ Run it::
                                                                                                            ^^^^^^^^^^^^^^^^^^^ prose
             >
             > Run it::
+              ^^^^^^^^ prose
             >
             >     recieve --occured
             >
             > >>> recieve()
             >
             > * a list item teh
-                ^^^^^^^^^^^^^^^ prose
+              ^^^^^^^^^^^^^^^^^ prose
         "#]],
     );
 }
@@ -100,12 +101,11 @@ fn a_directive_is_prose_only_where_it_holds_a_sentence() {
             > .. |sub| replace:: replaced teh
             >
             > .. a comment teh
-              ^^^^^^^^^^^^^^^^ comment
+                 ^^^^^^^^^^^^^ comment
             >
             > :Author: Teh Author
-                       ^^^^^^^^^^ prose
+                       ^^^^^^^^^^ prose (+1 lines)
             > :param recieve: teh
-                              ^^^ prose
         "#]],
     );
 }
@@ -139,6 +139,7 @@ A closing paragraph teh.
             > .. warning::
             >
             >    Run it teh way::
+                 ^^^^^^^^^^^^^^^^ prose
             >
             >       recieve --occured
             >
@@ -151,6 +152,7 @@ A closing paragraph teh.
                               ^^^^^^^^^ prose
             >
             >    Look.
+                 ^^^^^ prose
             >
             >    .. code-block:: python
             >

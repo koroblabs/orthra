@@ -9,6 +9,15 @@ open = "//"
 open = "/*"
 close = "*/"
 
+# A block's label is the name it declares: `variable "region" {`, and a resource's second, after
+# its type, `resource "aws_vpc" "main" {`.
+[[string]]
+open = '"'
+close = '"'
+follows = ["variable", "output", "module", 'resource "*"', 'data "*"']
+declares = true
+cut = false
+
 # `"my-${var.region}-logs"` is `my-` and `-logs`; `%{ if }` directives are code too.
 [[string]]
 open = '"'

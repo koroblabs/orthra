@@ -5,8 +5,10 @@ use lspkit_fuzz::Edits;
 
 use super::{
     cmake::CMAKE,
+    forms::{ERLANG, JULIA},
     fsharp::FSHARP,
     haskell::HASKELL,
+    labels::NIX,
     ruby::RUBY,
     statements::{GO, PYTHON, SHELL},
 };
@@ -397,6 +399,44 @@ if(NAME STREQUAL "AppleClang")
 endif()
 "##;
 
+/// What edits to Erlang, Julia and Nix are made of: what ends a form and a clause, a call's
+/// brackets, an assign, triple quotes, a character's `$`, an indented string's quotes and a path's
+/// dot.
+const FORMS_PALETTE: &[&str] = &[
+    "\n", " ", ".", ";", "(", ")", "=", "::", "\"", "\"\"\"", "$", "<<", ">>", "''", "''$", "-",
+    "x", "greet", "{", "}",
+];
+
+const MODULE_ERL: &str = r##"-module(greet).
+-doc """"
+Says hello, as `""" text """` does.
+"""".
+greet([]) -> ok;
+greet([H | T]) -> io:format(H), greet(T).
+quote() -> $".
+bin() -> <<"text/html", "a >> b">>.
+other(X) -> X.
+"##;
+
+const SCRIPT_JL: &str = r##"area(r) = pi * r
+width(s)::Int = 2
+println(x)
+s = "$name[:b"
+for item in items
+    total = item
+end
+t = "the \\emph{word} here"
+"##;
+
+const SET_NIX: &str = r##"{
+  services.yubikey-agent.enable = true;
+  buildPhase = ''make all'';
+  prefix = ''some text'';
+  doc = ''uses ''${name} here'';
+  programs.git = { enable = true; };
+}
+"##;
+
 /// Seeded edits to `text`, scanned after every `every` of them, both ways.
 fn sweep(rules: &str, text: &str, seed: u64, every: usize) {
     sweep_with(rules, text, seed, every, PALETTE);
@@ -547,5 +587,17 @@ fn a_kept_scan_of_cmake_is_a_fresh_one_after_every_edit() {
     for seed in 1..=12 {
         sweep_with(CMAKE, LISTS_CMAKE, seed, 1, CMAKE_PALETTE);
         sweep_with(CMAKE, LISTS_CMAKE, seed + 100, 3, CMAKE_PALETTE);
+    }
+}
+
+#[test]
+fn a_kept_scan_of_forms_and_short_functions_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep_with(ERLANG, MODULE_ERL, seed, 1, FORMS_PALETTE);
+        sweep_with(ERLANG, MODULE_ERL, seed + 100, 3, FORMS_PALETTE);
+        sweep_with(JULIA, SCRIPT_JL, seed + 200, 1, FORMS_PALETTE);
+        sweep_with(JULIA, SCRIPT_JL, seed + 300, 3, FORMS_PALETTE);
+        sweep_with(NIX, SET_NIX, seed + 400, 1, FORMS_PALETTE);
+        sweep_with(NIX, SET_NIX, seed + 500, 3, FORMS_PALETTE);
     }
 }

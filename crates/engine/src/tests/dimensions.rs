@@ -5,20 +5,9 @@ use orthra_harness::{
 };
 use orthra_testkit::fixture::Fixture;
 
-use super::subject::{ByLexer, ByTreeSitter, Orthra};
+use super::subject::Orthra;
 
 pub(super) fn check(source: &str, edits: &[(&str, &str)], expect: Expect) {
-    check_engines(source, edits, expect, None);
-}
-
-/// [`check`], for a fixture the lexer reads more of than tree-sitter: a page's script, which no
-/// tree-sitter host injects JavaScript into. `tree_sitter` is what tree-sitter finds.
-pub(super) fn check_engines(
-    source: &str,
-    edits: &[(&str, &str)],
-    expect: Expect,
-    tree_sitter: Option<Expect>,
-) {
     let fixture = Fixture::parse(source);
     let mut text = fixture.subject().text.clone();
     let edits: Vec<Edit> = edits
@@ -30,25 +19,7 @@ pub(super) fn check_engines(
         })
         .collect();
     let findings = check_all(&Orthra, &fixture, &edits);
-    let rendered = Observed::render(&fixture.subject().text, &findings);
-    expect.assert_eq(&rendered);
-    // Each engine alone, through the same dimensions, finds the same: the lexer for a language
-    // whose rules are not yet measured, and tree-sitter for one the lexer reads by default.
-    let by_lexer = check_all(&ByLexer, &fixture, &edits);
-    let by_lexer = Observed::render(&fixture.subject().text, &by_lexer);
-    assert_eq!(
-        by_lexer, rendered,
-        "the lexer's findings differ from the engine's"
-    );
-    let by_tree_sitter = check_all(&ByTreeSitter, &fixture, &edits);
-    let by_tree_sitter = Observed::render(&fixture.subject().text, &by_tree_sitter);
-    match tree_sitter {
-        Some(tree_sitter) => tree_sitter.assert_eq(&by_tree_sitter),
-        None => assert_eq!(
-            by_tree_sitter, rendered,
-            "tree-sitter's findings differ from the engine's"
-        ),
-    }
+    expect.assert_eq(&Observed::render(&fixture.subject().text, &findings));
 }
 
 #[test]
@@ -340,7 +311,7 @@ fn latex_through_every_dimension() {
 
 #[test]
 fn html_through_every_dimension() {
-    check_engines(
+    check(
         r##"
         //- /src/index.html
         <!-- Seperates teh header. -->
@@ -367,20 +338,6 @@ fn html_through_every_dimension() {
             > <script>var recieve = 1;</script>
                           ^^^^^^^ known-typo -> receive
         "##]],
-        // Tree-sitter reads no script in a page.
-        Some(expect![[r##"
-            > <!-- Seperates teh header. -->
-                   ^^^^^^^^^ known-typo -> Separates
-                             ^^^ known-typo -> the
-            > <h1 id="recieve" title="Hello occured">Welcome&nbsp;Seperates</h1>
-                                            ^^^^^^^ known-typo -> occurred
-                                                                  ^^^^^^^^^ known-typo -> Separates
-            > <a href="#recieve">teh link</a>
-                                 ^^^ known-typo -> the
-            > <p>{% if recieve %}{{ recieve.occured }} occured{% endif %}</p>
-                                                       ^^^^^^^ known-typo -> occurred
-            > <script>var recieve = 1;</script>
-        "##]]),
     );
 }
 
@@ -485,7 +442,7 @@ fn php_through_every_dimension() {
 
 #[test]
 fn php_heredocs_through_every_dimension() {
-    check_engines(
+    check(
         r#"
         //- /src/View.php
         <?php
@@ -516,24 +473,6 @@ fn php_heredocs_through_every_dimension() {
                         ^^^^^^^ known-typo -> receive
             >     LUA;
         "#]],
-        // Tree-sitter reads a heredoc as a string, whatever its name.
-        Some(expect![[r#"
-            > <?php
-            > // Seperates teh views.
-                 ^^^^^^^^^ known-typo -> Separates
-                           ^^^ known-typo -> the
-            > $html = <<<HTML
-            >     <p title="A {$kind} recieve">Hello, $name, occured</p>
-                                      ^^^^^^^ known-typo -> receive
-            >     HTML;
-            > $script = <<<'LUA'
-            >     -- Pops a job off the qeue.
-                                        ^^^^ known-typo -> queue
-            >     local recieve = redis.call('lpop', KEYS[1])
-                        ^^^^^^^ known-typo -> receive
-                                              ^^^^ unknown-word
-            >     LUA;
-        "#]]),
     );
 }
 
@@ -1045,7 +984,7 @@ fn ruby_through_every_dimension() {
 
 #[test]
 fn vue_through_every_dimension() {
-    check_engines(
+    check(
         r##"
         //- /src/Card.vue
         <template>
@@ -1078,28 +1017,12 @@ fn vue_through_every_dimension() {
                     ^^^^^^^ known-typo -> receive
             > </script>
         "#]],
-        Some(expect![[r#"
-            > <template>
-            >   <!-- Seperates teh header. -->
-                     ^^^^^^^^^ known-typo -> Separates
-                               ^^^ known-typo -> the
-            >   <h1 :id="recieve" title="Hello occured">Welcome&nbsp;Seperates</h1>
-                                               ^^^^^^^ known-typo -> occurred
-                                                                     ^^^^^^^^^ known-typo -> Separates
-            >   <p>{{ recieve.occured }} occured <a :href="recieve">teh link</a></p>
-                                         ^^^^^^^ known-typo -> occurred
-                                                                    ^^^ known-typo -> the
-            > </template>
-            > <script setup>
-            > const recieve = 1;
-            > </script>
-        "#]]),
     );
 }
 
 #[test]
 fn svelte_through_every_dimension() {
-    check_engines(
+    check(
         r##"
         //- /src/Card.svelte
         <script>
@@ -1132,22 +1055,6 @@ fn svelte_through_every_dimension() {
                                                                ^^^ known-typo -> the
             > {/if}
         "#]],
-        Some(expect![[r#"
-            > <script>
-            >   let recieve = 1;
-            > </script>
-            > <!-- Seperates teh header. -->
-                   ^^^^^^^^^ known-typo -> Separates
-                             ^^^ known-typo -> the
-            > <h1 id={recieve} title="Hello occured">Welcome&nbsp;Seperates</h1>
-                                            ^^^^^^^ known-typo -> occurred
-                                                                  ^^^^^^^^^ known-typo -> Separates
-            > {#if recieve}
-            >   <p>{recieve.occured} occured <a href={recieve}>teh link</a></p>
-                                     ^^^^^^^ known-typo -> occurred
-                                                               ^^^ known-typo -> the
-            > {/if}
-        "#]]),
     );
 }
 
@@ -1390,6 +1297,7 @@ fn objective_c_through_every_dimension() {
             >
             > @implementation Greeter
             > - (void)recieve:(NSString *)person {
+                      ^^^^^^^ known-typo -> receive
             >     NSString *message = @"Hello\nworld, occured";
                                                       ^^^^^^^ known-typo -> occurred
             >     [self recieve:message];

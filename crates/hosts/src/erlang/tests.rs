@@ -40,30 +40,30 @@ round_trip_test() -> "Hello teh world".
                       ^^^ declaration
             > -define(M(X), X + 1).
                       ^ declaration
+                            ^ declaration
             > -type my_type() :: integer().
                     ^^^^^^^ declaration
             > -callback init(term()) -> ok.
                         ^^^^ declaration
             > -doc "Attribute doc.".
-                   ^^^^^^^^^^^^^^^^ doccomment
+                    ^^^^^^^^^^^^^^ doccomment
             > -spec greet(string()) -> ok.
             > %% @doc Greet.
               ^^^^^^^^^^^^^^ comment
             > %% @spec greet(string()) -> ok
             > greet(Name) ->
-              ^^^^^ declaration
             >     Msg = "Hello\n",
-                        ^^^^^^^^^ string
+                         ^^^^^ string
             >     io:format("~s~n", [Name]),
-                            ^^^^^^ value
+                             ^^^^ value
             >     #person{name = Name}, ?MAX, foo:bar(Msg), atom_value, <<"permessage-deflate">>.
                                                                           ^^^^^^^^^^^^^^^^^^^^ value
             > other(A, B) when A > B -> ok;
               ^^^^^ declaration
             > other(_, _) -> error.
-              ^^^^^ declaration
             > round_trip_test() -> "Hello teh world".
               ^^^^^^^^^^^^^^^ declaration
+                                    ^^^^^^^^^^^^^^^ string
         "#]],
     );
 }

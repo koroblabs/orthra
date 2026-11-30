@@ -85,8 +85,7 @@ typealias Handler = (Int) -> Unit
             >         val message = "Hello\n$name, ${first + 1} there"
                           ^^^^^^^ declaration
                                      ^^^^^ string
-                                            ^ string
-                                             ^^^^^ string
+                                                 ^ string
                                                                 ^^^^^ string
             >         val raw = """raw $second text"""
                           ^^^ declaration
@@ -97,9 +96,6 @@ typealias Handler = (Int) -> Unit
                                         ^^^^^^^^^^^^^^^^^ value
             >         val handler = { item, (key, value) -> item }
                           ^^^^^^^ declaration
-                                      ^^^^ declaration
-                                             ^^^ declaration
-                                                  ^^^^^ declaration
             >         try {
             >             println(message + raw)
             >         } catch (failure: Exception) {

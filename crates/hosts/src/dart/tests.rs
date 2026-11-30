@@ -68,7 +68,6 @@ final topVar = 1;
               ^^^^^^^^^^^^^^^^^^^ comment
             > typedef Callback = void Function(int event);
                       ^^^^^^^^ declaration
-                                                   ^^^^^ declaration
             >
             > mixin Greeter on Object {}
                     ^^^^^^^ declaration
@@ -91,16 +90,13 @@ final topVar = 1;
                              ^^^^^^^^ declaration
             >   Person(this.name, {required this.age});
             >   Person.named(String nm) : name = nm;
-                       ^^^^^ declaration
                                     ^^ declaration
             >   factory Person.make() => Person('x');
-                               ^^^^ declaration
                                                  ^ string
             >
             >   String get title => name;
                            ^^^^^ declaration
             >   set title(String value) {}
-                    ^^^^^ declaration
                                  ^^^^^ declaration
             >
             >   /// Says hello to [other].
@@ -110,7 +106,6 @@ final topVar = 1;
             >   void greet(String other, [int times = 1]) {
                      ^^^^^ declaration
                                   ^^^^^ declaration
-                                              ^^^^^ declaration
             >     var message = 'Hello $other, ${name.length} times\n';
                       ^^^^^^^ declaration
                                  ^^^^^ string
@@ -118,6 +113,7 @@ final topVar = 1;
                                                               ^^^^^ string
             >     final raw = r'raw\d+ text';
                         ^^^ declaration
+                                ^^^^^^^^^^^ value
             >     var multi = '''
                       ^^^^^ declaration
             >       multi line text
@@ -159,8 +155,7 @@ fn an_apostrophe_in_a_double_quoted_string_is_inside_a_word() {
             > void f() { a("Queue doesn't belong"); b('say "hi"'); }
                    ^ declaration
                             ^^^^^^^^^^^^^^^^^^^^ string
-                                                       ^^^ string
-                                                            ^^ string
+                                                       ^^^^^^^^ string
         "#]],
     );
 }

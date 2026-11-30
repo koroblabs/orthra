@@ -37,26 +37,32 @@ close = "|}"
 open = "[@"
 close = "]"
 skip = true
+holds = '"'
 [[string]]
 open = "[%"
 close = "]"
 skip = true
+holds = '"'
 [[string]]
 open = '[@deprecated "'
 close = '"'
 escape = '\'
+spaced = true
 [[string]]
 open = '[@@deprecated "'
 close = '"'
 escape = '\'
+spaced = true
 [[string]]
 open = '[@ocaml.deprecated "'
 close = '"'
 escape = '\'
+spaced = true
 [[string]]
 open = '[@@ocaml.deprecated "'
 close = '"'
 escape = '\'
+spaced = true
 
 # `'a'` is a character; `'a` is a type variable.
 [[char]]
@@ -68,9 +74,25 @@ escape = '\'
 after = [
   "let", "and", "val", "external", "type", "module", "exception", "class", "method",
 ]
-skip = ["rec", "mutable", "private", "virtual", "nonrec"]
+skip = ["rec", "mutable", "private", "virtual", "nonrec", "~", "?"]
+# A variant type's constructors, after its `=` and each `|`.
+[[declare.list]]
+after = "type"
+mark = "keywords"
+keywords = ["=", "|"]
 # A record type's fields.
 [[declare.scope]]
 after = "type"
 open = "{"
 mark = "named"
+
+# A `let` declares its function and every curried parameter before its `=`, `let area r = ...`,
+# past a return type's `:`, at any depth, `let open M in`'s module none: none in brackets but a
+# typed parameter's, `(x : int)`.
+[declare.statements]
+ends = "layout"
+heads = ["let", "and"]
+nested = true
+assign = ["="]
+curried = true
+guards = [":"]

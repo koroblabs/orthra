@@ -76,7 +76,6 @@ enum Color { RED, GREEN }
                                      ^^^^^^^^^^^ string
             >         println message
             >         list.each { item -> item }
-                                  ^^^^ declaration
             >         for (x in xs) { x }
                            ^ declaration
             >         return 'plain words'

@@ -2,6 +2,9 @@
 # as rules. Comments and the text of strings. The names a binding or a function declares are in no
 # rule: Nix has no keyword before them (`name = ...;`, `{ pkgs, lib }:`, `name: body`).
 
+# A name holds `-` and `'`: `yubikey-agent`, `pkgs'`. Subtraction is spaced.
+identifier = "-'"
+
 # `/** ... */` is a doc comment (RFC 145); every other `#` and `/* */` is a comment.
 [[comment]]
 open = "/**"
@@ -20,11 +23,23 @@ open = '"'
 escape = '\'
 interpolate = ["${"]
 
-# An indented string. Its escapes are `'''`, `''$` and `''\n`, which an `escape` character cannot
-# read, since the close, `''`, is looked for first.
+# An indented string assigned to a script's or a build phase's key, `buildPhase = ''...''`,
+# `nmt.script = ''...''`, is a program, held to known typos.
 [[string]]
 open = "''"
 interpolate = ["${"]
+unless = ["$", "'", "\\"]
+value = true
+keys = [
+  "*Phase", "pre*", "post*", "shellHook", "script", "text", "run", "init", "extraInit", "initExtra",
+  "profileExtra", "interactiveShellInit", "shellInit", "loginShellInit",
+]
+
+# An indented string. Its escapes are `'''`, `''$` and `''\n`: its close and what follows it.
+[[string]]
+open = "''"
+interpolate = ["${"]
+unless = ["$", "'", "\\"]
 
 # `name = value;`: a binding's name, in a `let` and in a set's braces.
 [declare]
@@ -34,3 +49,4 @@ arrow = ":"
 assign = ["="]
 blocks = ["{"]
 heads = ["let"]
+paths = true

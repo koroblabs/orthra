@@ -7,6 +7,19 @@ use crate::{
     rules::{CharRule, Interpolation, StringRule},
 };
 
+/// Whether `key` is `pattern`, whose `*` at an end stands for the rest of a camelCase name: `*Phase`
+/// is `buildPhase`, `pre*` is `preBuild` and not `prefix`.
+fn key_matches(pattern: &str, key: &str) -> bool {
+    if let Some(suffix) = pattern.strip_prefix('*') {
+        key.len() > suffix.len() && key.ends_with(suffix)
+    } else if let Some(prefix) = pattern.strip_suffix('*') {
+        key.strip_prefix(prefix)
+            .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_uppercase()))
+    } else {
+        pattern == key
+    }
+}
+
 /// An interpolation found in a string.
 enum Interpolated {
     /// A variable, `$name`, to here.
@@ -45,6 +58,59 @@ impl Scanner<'_, '_> {
         Some(at)
     }
 
+    /// Whether `rule` may open here: one with no `keys`, or one assigned on its line to a key of
+    /// them, the last part of a dotted name, `nmt.script = ''`.
+    fn keyed(&self, rule: &StringRule) -> bool {
+        if rule.keys.is_empty() {
+            return true;
+        }
+        let line = &self.bytes[..self.at];
+        let before = line.trim_ascii_end();
+        let Some(before) = before.strip_suffix(b"=") else {
+            return false;
+        };
+        if before.ends_with(b"=") || before.ends_with(b"!") || before.ends_with(b"<") {
+            return false;
+        }
+        let before = before.trim_ascii_end();
+        let start = before.len()
+            - before
+                .iter()
+                .rev()
+                .take_while(|byte| self.rules.names(**byte))
+                .count();
+        let Ok(key) = std::str::from_utf8(&before[start..]) else {
+            return false;
+        };
+        // Not past the line: a point kept at its start reads it again.
+        if key.is_empty() || line[start..].contains(&b'\n') {
+            return false;
+        }
+        rule.keys.iter().any(|pattern| key_matches(pattern, key))
+    }
+
+    /// Whether `rule` may open here: one with no `follows`, or one whose line holds one of them
+    /// before it, word for word, a `"*"` any quoted label: `resource "aws_vpc" "main"`.
+    fn follows(&self, rule: &StringRule) -> bool {
+        if rule.follows.is_empty() {
+            return true;
+        }
+        let start = self.text[..self.at].rfind('\n').map_or(0, |i| i + 1);
+        let before = &self.text[start..self.at];
+        rule.follows.iter().any(|pattern| {
+            let mut words = before.split_ascii_whitespace();
+            pattern.split(' ').all(|want| {
+                words.next().is_some_and(|word| {
+                    if want == "\"*\"" {
+                        word.len() >= 2 && word.starts_with('"') && word.ends_with('"')
+                    } else {
+                        word == want
+                    }
+                })
+            }) && words.next().is_none()
+        })
+    }
+
     pub(super) fn string(&mut self) -> bool {
         let rules = self.rules;
         for (opener, index, _) in &rules.openers {
@@ -56,7 +122,7 @@ impl Scanner<'_, '_> {
             if opener.starts_with(is_word) && self.after_word(self.at) {
                 continue;
             }
-            if !self.inside(rule) {
+            if !self.inside(rule) || !self.keyed(rule) || !self.follows(rule) {
                 continue;
             }
             let mut content = self.at + opened;
@@ -74,6 +140,19 @@ impl Scanner<'_, '_> {
                     content = after + quote.len_utf8();
                     let mut close = quote.to_string();
                     close.extend(std::iter::repeat_n(repeat, hashes));
+                    raw_close = close;
+                    &raw_close
+                }
+                // `""""` ... `""""`: as many of its quote as it opened with, `"""` inside.
+                None if rule.repeats => {
+                    let quote = rule.close.chars().next().unwrap_or('"');
+                    let more = self.text[content..]
+                        .chars()
+                        .take_while(|c| *c == quote)
+                        .count();
+                    content += more * quote.len_utf8();
+                    let mut close = rule.close.to_string();
+                    close.extend(std::iter::repeat_n(quote, more));
                     raw_close = close;
                     &raw_close
                 }
@@ -193,6 +272,15 @@ impl Scanner<'_, '_> {
             };
             at = next;
             if self.bytes[at..].starts_with(close.as_bytes()) {
+                // Nix's `''$`, `'''`: the close and one of these are an escape.
+                if let Some(after) = rule
+                    .unless
+                    .iter()
+                    .find(|after| self.text[at + close.len()..].starts_with(&***after))
+                {
+                    at += close.len() + after.len();
+                    continue;
+                }
                 if rule.doubled && self.bytes[at + close.len()..].starts_with(close.as_bytes()) {
                     at += 2 * close.len();
                     continue;
@@ -250,7 +338,15 @@ impl Scanner<'_, '_> {
                     continue;
                 }
                 self.push_piece(piece, at, kind);
+                let escaped = self.bytes.get(at + 1) == Some(&b'\\');
                 at = self.escape_end(at);
+                // `"\\emph{x}"`: a LaTeX command's name, after an escaped backslash.
+                if rule.commands && escaped {
+                    at += self.bytes[at..]
+                        .iter()
+                        .take_while(|byte| byte.is_ascii_alphabetic())
+                        .count();
+                }
                 piece = at;
                 continue;
             }
@@ -276,6 +372,15 @@ impl Scanner<'_, '_> {
         while let Some(next) = self.next_stop(at, &rule.stops) {
             at = next;
             if self.bytes[at..].starts_with(close.as_bytes()) {
+                // Nix's `''$`, `'''`: the close and one of these are an escape.
+                if let Some(after) = rule
+                    .unless
+                    .iter()
+                    .find(|after| self.text[at + close.len()..].starts_with(&***after))
+                {
+                    at += close.len() + after.len();
+                    continue;
+                }
                 if rule.doubled && self.bytes[at + close.len()..].starts_with(close.as_bytes()) {
                     at += 2 * close.len();
                     continue;
@@ -411,8 +516,10 @@ impl Scanner<'_, '_> {
                     {
                         end = self.word_end(end + 2);
                     } else if self.text[end..].starts_with('[')
-                        && let Some(close) = self.text[end..].find(']')
+                        && let Some(close) = self.text[end..].find([']', '"', '\n'])
+                        && self.text[end + close..].starts_with(']')
                     {
+                        // Not past the string's quote: Julia's `"$name[:b"` indexes nothing.
                         end += close + 1;
                     }
                     return Some(Interpolated::Variable(end));

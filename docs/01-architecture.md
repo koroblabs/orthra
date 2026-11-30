@@ -177,41 +177,42 @@ list, closure and assignment, skips, test items) and hands the same captures to 
 files its findings are tree-sitter's, or fewer where tree-sitter misreads. Rust, PHP, HTML,
 JavaScript, TypeScript, TSX, C, C++, JSON, TOML, YAML, Python, Go, Lua, Protocol Buffers, Make,
 Dockerfile, Java, C#, Swift, CSS, SCSS, LESS, shell, Ruby, Vue, Svelte, Haskell, F#, CMake and XML
-are, and Twig, Blade and LaTeX have only the lexer: on gson and javapoet 306 of 309 Java files give
-tree-sitter's spans, the rest two constructors, on Newtonsoft.Json, AutoMapper, serilog and MediatR
-1 246 of 1 472 C# files, the rest names the lexer declares and tree-sitter does not, `out var x`,
-and an explicit interface member's, `void IList.Insert(`, which is somebody else's; the findings are
-the same on every one, and on Alamofire, swift-argument-parser, vapor and RxSwift. A stylesheet has
-a mode of its own (`[css]`, `scan/css.rs`): an item of a block is a declaration unless a `{` comes
-before its `;`; a selector's classes, ids, placeholders and the pieces of a name an interpolation
-cuts are declared, so are a variable, a custom property, a mixin and its parameters; a property's
-name is held to known typos, and a `content:` string is text. On bootstrap's CSS 147 of 151 files
-give tree-sitter's spans, and the findings are the same on bootstrap (3 044) and less.js (64); SCSS
-and LESS differ where tree-sitter's grammars recover from an error and lose the rest of a block.
-LaTeX has a mode too (`[tex]`, `scan/tex.rs`): its text is prose, a command's name and options are
-read past, a command of `skip` with its arguments, `\label{key}`, math and an environment of code or
-math are no text, and a comment is read by the same rules. A shell script's `#` opens a comment only
-where a word begins, `${name#prefix}` and `$#` are none; a `\` escapes one character, `\"`, and
-opens nothing (`escape`); a case pattern's `)` closes no bracket (`strays`); a heredoc's body is
-skipped; and a command's assignments, `x=1`, `list+=(a)`, `path=.git`, after a separator or a
-keyword, `name() {` and each name of `local`, `export` and `declare` are declared. On 1 288 scripts
-of oh-my-zsh, nvm, Gentoo's system and Go's and Python's trees, 853 give tree-sitter's spans; where
-both engines read a file whole the lexer reports what tree-sitter does or less, and on zsh, which
-tree-sitter-bash cannot parse, it reads the comments the grammar's error recovery loses: 676
-findings to 580, 132 the lexer's alone, all of them in those comments, and 36 tree-sitter's alone,
-its error recovery reading commands as text, or a word the lexer sees declared. A heredoc's body is
-read past at the end of the line that opens it, whose rest is code, `expect_offense(<<~RUBY)`, and
-may open another, whose body follows the first one's terminator. Ruby's percent literals nest their
-brackets, `%r{\d{3}}` (`nest`); `$"` and `?"` hold no quote (`specials`, a `[[char]]` of `prefix`);
-a regular expression may go on over lines, and begins where a line does (`regex.lines`); `?` and `!`
-only end a name (`endings`); what follows `__END__` is data; and a lambda's parameters, `->(x)`, are
-a scope a mark begins. On rubocop, sinatra and jekyll, 1 994 of 2 131 files give tree-sitter's spans
-and the findings are the same on all three (38, 5 and 14); the rest are a destructured block
-parameter, `|(k, v)|`, and a method's parameters without brackets, which tree-sitter declares and
-the lexer does not yet, the strings in a heredoc's interpolations, which only tree-sitter reads, and
-`*rest` in a multiple assignment, which only the lexer declares. A Vue or Svelte component is read
-by HTML's rules and what it adds to them: its code in a template, `{{ ... }}` or `{expr}`, is read
-by no language, Svelte's to the brace that balances it, in its text and in a tag, where
+are, and since 2026-11-30 every other language (below), and Twig, Blade and LaTeX have only the
+lexer: on gson and javapoet 306 of 309 Java files give tree-sitter's spans, the rest two
+constructors, on Newtonsoft.Json, AutoMapper, serilog and MediatR 1 246 of 1 472 C# files, the rest
+names the lexer declares and tree-sitter does not, `out var x`, and an explicit interface member's,
+`void IList.Insert(`, which is somebody else's; the findings are the same on every one, and on
+Alamofire, swift-argument-parser, vapor and RxSwift. A stylesheet has a mode of its own (`[css]`,
+`scan/css.rs`): an item of a block is a declaration unless a `{` comes before its `;`; a selector's
+classes, ids, placeholders and the pieces of a name an interpolation cuts are declared, so are a
+variable, a custom property, a mixin and its parameters; a property's name is held to known typos,
+and a `content:` string is text. On bootstrap's CSS 147 of 151 files give tree-sitter's spans, and
+the findings are the same on bootstrap (3 044) and less.js (64); SCSS and LESS differ where
+tree-sitter's grammars recover from an error and lose the rest of a block. LaTeX has a mode too
+(`[tex]`, `scan/tex.rs`): its text is prose, a command's name and options are read past, a command
+of `skip` with its arguments, `\label{key}`, math and an environment of code or math are no text,
+and a comment is read by the same rules. A shell script's `#` opens a comment only where a word
+begins, `${name#prefix}` and `$#` are none; a `\` escapes one character, `\"`, and opens nothing
+(`escape`); a case pattern's `)` closes no bracket (`strays`); a heredoc's body is skipped; and a
+command's assignments, `x=1`, `list+=(a)`, `path=.git`, after a separator or a keyword, `name() {`
+and each name of `local`, `export` and `declare` are declared. On 1 288 scripts of oh-my-zsh, nvm,
+Gentoo's system and Go's and Python's trees, 853 give tree-sitter's spans; where both engines read a
+file whole the lexer reports what tree-sitter does or less, and on zsh, which tree-sitter-bash
+cannot parse, it reads the comments the grammar's error recovery loses: 676 findings to 580, 132 the
+lexer's alone, all of them in those comments, and 36 tree-sitter's alone, its error recovery reading
+commands as text, or a word the lexer sees declared. A heredoc's body is read past at the end of the
+line that opens it, whose rest is code, `expect_offense(<<~RUBY)`, and may open another, whose body
+follows the first one's terminator. Ruby's percent literals nest their brackets, `%r{\d{3}}`
+(`nest`); `$"` and `?"` hold no quote (`specials`, a `[[char]]` of `prefix`); a regular expression
+may go on over lines, and begins where a line does (`regex.lines`); `?` and `!` only end a name
+(`endings`); what follows `__END__` is data; and a lambda's parameters, `->(x)`, are a scope a mark
+begins. On rubocop, sinatra and jekyll, 1 994 of 2 131 files give tree-sitter's spans and the
+findings are the same on all three (38, 5 and 14); the rest are a destructured block parameter,
+`|(k, v)|`, and a method's parameters without brackets, which tree-sitter declares and the lexer
+does not yet, the strings in a heredoc's interpolations, which only tree-sitter reads, and `*rest`
+in a multiple assignment, which only the lexer declares. A Vue or Svelte component is read by HTML's
+rules and what it adds to them: its code in a template, `{{ ... }}` or `{expr}`, is read by no
+language, Svelte's to the brace that balances it, in its text and in a tag, where
 `onclick={() => (open = !open)}` holds a `>` that ends no tag; and its script and style are read by
 their own languages' rules, TypeScript, SCSS or LESS when `lang` names one (an embed of `requires`).
 tree-sitter's hosts read no script, and the lexer's are the findings a `.js` file's script would
@@ -255,13 +256,12 @@ case, so the names in a project file's `<Authors>` and `<Copyright>` are no find
 tree-sitter's lowercase `<authors>` only. On 1 382 files of Android resources, Erlang's
 documentation and test data, XLIFF, JATS, DocBook, .NET project files and property lists the lexer's
 findings are 7 293 and tree-sitter's 7 314: the 23 those names, the one the lexer's alone a document
-of two roots, whose second tree-sitter's error recovery loses. Kotlin, Groovy, Scala, GraphQL, INI,
-PowerShell, R and Julia have rules held to their samples and are measured on real files, short of
-the bar (below). `--engine lex` reads every language that has rules with the lexer, and
-`--engine tree-sitter` every language that has a grammar with tree-sitter, for `orthra check`,
-`orthra perf`, `orthra explain` and `orthra spans <file>`, which prints a file's spans to diff the
-engines. Every fixture of the engine's dimensions runs through all three (`tests/dimensions.rs`),
-and each language is held to its sample (`lexical_host/tests.rs`):
+of two roots, whose second tree-sitter's error recovery loses. `--engine lex` reads every language
+that has rules with the lexer, and `--engine tree-sitter` every language that has a grammar with
+tree-sitter, for `orthra check`, `orthra perf`, `orthra explain` and `orthra spans <file>`, which
+prints a file's spans to diff the engines. Every language now reads by the lexer, so a fixture of
+the engine's dimensions runs through it alone (`tests/dimensions.rs`), and each language's sample is
+read into spans (`lexical_host/tests.rs`). How the engines compared:
 
 - **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
   two engines report the same, line for line. 259 of orthra's 287 Rust files give the same spans to
@@ -390,23 +390,22 @@ and each language is held to its sample (`lexical_host/tests.rs`):
   000 lines went from 15.3 to 3.6 ms on Go's `net`, 15.4 to 4.0 on Python's `asyncio` and 20.2 to
   4.5 on meson; a keystroke's p95 from 1.34 to 0.91 ms, 1.73 to 1.13 and 2.14 to 1.37; a language's
   load from 3.7 to 1.8 ms for Go and 14.0 to 1.9 for Python.
-- **Measured, short of the bar** (2026-11-29, one agent per family, on public repositories): each
-  language's findings are tree-sitter's or fewer, and what holds it back is a name the engine cannot
-  yet declare, or a word it reads that tree-sitter does not. Kotlin (115 of 313): an extension's
-  receiver with generics first, `fun <S : Sink> S.write(`, and a lambda's parameters, `{ a, b -> }`.
-  Scala (654 of 896): an arrow's parameter only where a value begins, not a function type's
-  `Path => T` nor a case's, and a run of quotes closing a triple string. Groovy: a command without
-  brackets, `println message`, read as a declaration only when capitalized. PowerShell: a string's
-  kind by what it holds or where it is. R: `x <- ...` inside a call's arguments. Julia: a string
-  before a definition read as its doc, and `f(x) = ...`.
-- **Rules written, waiting on the engine:** SQL (case-insensitive keywords), Dart (a closure's typed
-  parameters), Zig (`[]const u8`), Elixir (atoms and keywords as values), OCaml and Elm (a
-  function's space-separated parameters, which Haskell's and F#'s `curried` and layout now read,
-  `greet person n =`), Erlang (a function named once, at its first clause), Objective-C (selectors
-  and blocks), HCL (a block's string labels) and Nix (attribute paths and formals).
-
-When the lexer reads every language as well as tree-sitter, measured this way, tree-sitter and its
-grammars leave orthra.
+- **Every language** (2026-11-30): the nineteen tree-sitter still read by default went to the lexer,
+  each measured on a corpus of its own against tree-sitter, file by file, its findings tree-sitter's
+  or fewer, or more where they are real: Kotlin, Dart, Elm, Objective-C, GraphQL and Nix give the
+  same findings, line for line; Zig, Scala, PowerShell, INI, Groovy and SQL fewer; Erlang 974 to
+  984, its function named once, at its first clause (a form's `forms`), its `-doc """` Markdown
+  (`doc`, `repeats`, `""""` holding a `"""`), `$"` a character and a binary one value; Julia 1 598
+  to 1 581, its docstrings, `"\\alpha"` and `\\emph` a LaTeX command (`commands`), `area(r) = ...` a
+  function (`defines`), and `"$name[:b"` no index past its quote; OCaml 142 to 142, a `let` as F#'s;
+  Nix 102 to 102, an attribute's path (`paths`), a name with `-`, a script assigned to `buildPhase`
+  a value (`keys`) and `''$` an escape (`unless`); HCL a block's labels (`follows`, `declares`);
+  reStructuredText, read by its own mode (`[rst]`, `scan/rst.rs`), 1 775 to 1 770, an admonition
+  named in capitals and the sentence before a `::` read. Objective-C's method selectors, in an
+  implementation too, found `Capcity` and `Memoty`; Groovy `tiple`, which tree-sitter-groovy lost.
+  Cold, a check per 2 000 lines went from 10 to 82 ms to 2.6 to 7.3, a keystroke's p95 from as much
+  as 7.1 ms to at most 0.41 (GraphQL's one 20 000-line schema aside, 2.5), and the slowest keystroke
+  from as much as 110 ms (Julia) to 1.8.
 
 ---
 

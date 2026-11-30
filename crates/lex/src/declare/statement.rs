@@ -37,6 +37,9 @@ pub(super) struct Statement {
     /// The name it opened with, alone, and then a `(` with nothing in it yet: a shell's function,
     /// `greet() {`, once the `)` closes it.
     function: Option<TextRange>,
+    /// The name it opened with, alone, and then brackets, which an assign after them declares, a
+    /// short function's: `area(r) = ...`.
+    defined: Option<TextRange>,
     /// Its names are every name before the assign, a curried function's and its parameters'.
     curried: bool,
     /// A keyword of `heads` begins one inside brackets too.
@@ -94,6 +97,7 @@ impl Statement {
             first: true,
             valued: false,
             function: None,
+            defined: None,
             curried: rules.curried,
             nested: rules.nested,
             context: Context::default(),
@@ -129,6 +133,10 @@ impl Statement {
             return false;
         }
         self.colon = false;
+        // `width(s)::Int = 2`: a short function's return type, its name still to declare.
+        if self.defined.is_some() {
+            return false;
+        }
         match self.state {
             // `for item in items`: one name, and not `for key, value in items`, nor the
             // comparison of `item in items`.
@@ -191,6 +199,19 @@ impl Statement {
         if depth != self.depth {
             return false;
         }
+        // `area(r) = ...` declares `area`, and `area(r)::Float64 = ...` as well.
+        if let Some(name) = self.defined.take() {
+            if assigns(rules, mark) {
+                self.names.clear();
+                self.names.push(name);
+                self.state = State::Off;
+                return true;
+            }
+            if mark == "::" {
+                self.defined = Some(name);
+                return false;
+            }
+        }
         if self.curried
             && let Some(declared) = self.curried_mark(rules, mark)
         {
@@ -240,6 +261,11 @@ impl Statement {
             State::Names { comma: false } if begins && self.items == 1 => {
                 self.state = State::Start;
                 self.items = 0;
+                return false;
+            }
+            // `programs.git.enable = true`: each part of a path is a name, in Nix.
+            State::Names { comma: false } if mark == "." && rules.paths => {
+                self.state = State::Names { comma: true };
                 return false;
             }
             // `self.size`, `rows[0].size`: the item is a member, and no name.
@@ -322,6 +348,17 @@ impl Statement {
     pub(super) fn open(&mut self, rules: &Statements, bracket: char, depth: u32) {
         self.doc = false;
         self.valued = false;
+        if depth == self.depth {
+            // `area(r) = ...`: a name alone, and its brackets, which an assign may follow.
+            self.defined = match (self.state, self.names.last()) {
+                (State::Names { comma: false }, Some(&name))
+                    if rules.defines && bracket == '(' && self.items == 1 =>
+                {
+                    Some(name)
+                }
+                _ => None,
+            };
+        }
         // `greet() {`: a name alone, and a `(` after it.
         self.function = match (self.state, self.names.last()) {
             (State::Names { comma: false }, Some(&name))
@@ -430,6 +467,7 @@ impl Statement {
         self.depth = depth;
         self.state = State::Start;
         self.names.clear();
+        self.defined = None;
         self.items = 0;
         self.keyword = false;
         self.chained = false;
@@ -443,10 +481,13 @@ impl Statement {
     fn off(&mut self) {
         self.state = State::Off;
         self.names.clear();
+        self.defined = None;
     }
 
     pub(super) fn ranges_mut(&mut self) -> impl Iterator<Item = &mut TextRange> {
-        self.names.iter_mut().chain(self.function.iter_mut())
+        (self.names.iter_mut())
+            .chain(self.function.iter_mut())
+            .chain(self.defined.iter_mut())
     }
 }
 

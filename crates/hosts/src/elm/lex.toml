@@ -32,8 +32,8 @@ escape = '\'
 quote = "'"
 escape = '\'
 
-# Names being declared, never a use. A type's, an alias's and a port's name, and a record type's
-# fields; functions, parameters, variants and local bindings are declared by where they are.
+# Names being declared, never a use. A type's, an alias's and a port's name, a record type's fields,
+# and a custom type's variants, after its `=` and each `|`.
 [declare]
 after = ["type", "port"]
 skip = ["alias"]
@@ -41,3 +41,23 @@ skip = ["alias"]
 after = "type"
 open = "{"
 mark = "named"
+[[declare.list]]
+after = "type"
+mark = "keywords"
+keywords = ["=", "|"]
+# A lambda's parameters, `\name -> ...`.
+[[declare.list]]
+after = "\\"
+mark = "words"
+until = "->"
+
+# A definition declares its function and its parameters, `view model = ...`, and a `let` its
+# bindings; not a constructor's pattern, nor what brackets hold. A statement is read by the layout:
+# `let` and `of` open a block at their next word's column. A signature, `view : Model -> Html`, is
+# a use of the name the definition below it declares.
+[declare.statements]
+ends = "layout"
+layout = ["let", "of"]
+heads = ["let"]
+assign = ["="]
+curried = true

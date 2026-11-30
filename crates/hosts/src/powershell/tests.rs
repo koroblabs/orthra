@@ -54,16 +54,17 @@ enum Color { Red; Blue = 2 }
             >   )
             >   $result = Get-Item -Path "C:\network\path"
                  ^^^^^^ declaration
-                                         ^^^^^^^^^^^^^^^^^ string
+                                          ^^^^^^^^^^^^^^^ value
             >   $message = "Hello world, $Name"
                  ^^^^^^^ declaration
-                           ^^^^^^^^^^^^^^^^^^^^ value
+                            ^^^^^^^^^^^^ value
             >   $newline = "Hello`nworld, friend"
                  ^^^^^^^ declaration
-                           ^^^^^^^^^^^^^^^^^^^^^^ value
+                            ^^^^^ value
+                                   ^^^^^^^^^^^^^ value
             >   $plain = "Hello world, friend"
                  ^^^^^ declaration
-                         ^^^^^^^^^^^^^^^^^^^^^ string
+                          ^^^^^^^^^^^^^^^^^^^ value
             >   $raw = 'It is verbatim text'
                  ^^^ declaration
                        ^^^^^^^^^^^^^^^^^^^^^ string
@@ -79,13 +80,9 @@ enum Color { Red; Blue = 2 }
             >   [string]$Label
                          ^^^^^ declaration
             >   [void] Render([int]$width) { }
-                       ^^^^^^ declaration
-                                    ^^^^^ declaration
             > }
             > enum Color { Red; Blue = 2 }
                    ^^^^^ declaration
-                           ^^^ declaration
-                                ^^^^ declaration
         "#]],
     );
 }

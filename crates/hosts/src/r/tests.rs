@@ -49,12 +49,10 @@ mean <- \(vals) sum(vals)
                 ^^^^^ declaration
             >   "arrow" -> reversed
                  ^^^^^ value
-                           ^^^^^^^^ declaration
             >   invisible(local_var)
             > }
             > mean <- \(vals) sum(vals)
               ^^^^ declaration
-                        ^^^^ declaration
         "#]],
     );
 }

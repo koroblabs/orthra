@@ -83,6 +83,24 @@ open = "{"
 mark = "first"
 cancel = ["=", "("]
 
+# A method's selector and its parameters, `- (void)greet:(NSString *)person times:(NSInteger)n;`:
+# the name after each `)`, a parameter's or a selector without one, and each part of the selector,
+# a name before its `:`.
+[[declare.list]]
+after = "-"
+mark = "keywords"
+keywords = [")"]
+[[declare.list]]
+after = "-"
+mark = "named"
+[[declare.list]]
+after = "+"
+mark = "keywords"
+keywords = [")"]
+[[declare.list]]
+after = "+"
+mark = "named"
+
 # An include or import path is no prose.
 [[skip]]
 word = "include"

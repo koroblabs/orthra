@@ -85,6 +85,12 @@
 //! first = ["href"]                       # commands whose first argument is none, the rest text
 //! environments = ["verbatim", "align"]   # environments whose body is no text: code, math
 //!
+//! [rst]                                  # reStructuredText: a paragraph, a title, a comment
+//!                                        # are text, a literal block, a doctest, a table not
+//! prose = ["note", "seealso"]            # directives whose content is text
+//! titled = ["note"]                      # and whose argument is: an admonition's title
+//! options = ["caption", "alt"]           # a directive's options whose value is text
+//!
 //! [markup]                               # a markup language: text between tags is prose
 //! entity = "&"                           # `&amp;` cuts the text; it is no part of a word
 //! attributes = ["alt", "title"]          # whose quoted value is text a reader reads
@@ -134,6 +140,8 @@
 //!                                        # it ends with: `{$user}`, `\(name)`; a lone `{` that
 //!                                        # is doubled, `{{`, is the text's
 //! doubled = true                         # its close written twice is one of its characters: `'it''s'`
+//! unless = ["$", "'"]                    # its close and then one of these is an escape, and no
+//!                                        # close: Nix's `''$`, `'''`
 //! nest = true                            # the bracket `open` ends with nests in it, each closed
 //!                                        # by one `close`: Ruby's `%r{\d{3}}`, `%(a (b))`
 //! spec = ":"                             # in an interpolation, what follows this is a format's
@@ -143,6 +151,13 @@
 //! whole = true                           # one span, its quotes and escapes in it: `"a\nb"`
 //! cut = false                            # one span between the quotes, its escapes in it
 //! value = true                           # a value, held only to known typos: Zig's `\\` lines
+//! commands = true                        # after an escaped backslash, its letters are a LaTeX
+//!                                        # command's name, read past: `"\\emph{x}"`
+//! repeats = true                         # its close's quote written more times after its open
+//!                                        # closes it only as many times: Erlang's `""""`, which
+//!                                        # holds a `"""`
+//! doc = true                             # a doc, its fenced code read past: Erlang's
+//!                                        # `-doc """ ... """`
 //! [[string]]
 //! open = "r"
 //! raw = "#"                              # `r#"..."#`: as many after `close` as before `quote`
@@ -158,6 +173,12 @@
 //!                                        # `[<Obsolete("Use [<Separator>] instead")>]`
 //! [[string]]
 //! open = 'CACHE STRING "'
+//! follows = ['resource "*"', "variable"] # only right after one of these on its line, its words
+//!                                        # and its quoted labels, `"*"` any: HCL's block labels
+//! declares = true                        # its text is a name declared: `variable "region" {`
+//! keys = ["script", "*Phase", "pre*"]    # only assigned to one of these keys on its line,
+//!                                        # `nmt.script = ''...''`; a `*` is the rest of a
+//!                                        # camelCase name, `pre*` is `preBuild`, not `prefix`
 //! spaced = true                          # a space in `open` is any run of spaces and line
 //!                                        # breaks: a cache variable's doc on the line below
 //! [[string]]
@@ -204,6 +225,9 @@
 //!                                        # are the names in the `(...)` before it, or before a body
 //!                                        # when a name comes first: a method's `area(scale) {`
 //! assign = true                          # a variable right before `=` is declared
+//! forms = { ends = ".", open = "(" }    # a name right after a form's end, at no depth, and
+//!                                        # right before `open` is a function's: Erlang's first
+//!                                        # clause, `greet(Name) ->`, and not the next, after `;`
 //! members = ["member"]                  # of `after`, whose name is declared only after an object
 //!                                        # and a mark of `qualified`: F#'s `member this.Area`,
 //!                                        # and not `static member Create`
@@ -252,6 +276,11 @@
 //!                                        # keyword opens: `else: total = 0`
 //! functions = true                       # a name alone and then `()` declares a function: a
 //!                                        # shell's `greet() {`
+//! defines = true                         # a name, its brackets and then an `assign` declare a
+//!                                        # function, Julia's `area(r) = pi * r^2`, and a call
+//!                                        # does not, `println(x)`
+//! paths = true                           # each part of a dotted name is a name: Nix's
+//!                                        # `programs.git.enable = true`
 //! indexed = true                         # a name indexed is assigned: `emoji[key]=value`
 //! separators = ["&&", "|"]               # marks that end a statement, as a `;` does
 //! docs = ["def", "class"]                # a string alone, the first statement of a block a
@@ -391,6 +420,7 @@ pub struct Rules {
     pub(crate) embeds: Vec<Embed>,
     pub(crate) markup: Option<Markup>,
     pub(crate) tex: Option<Tex>,
+    pub(crate) rst: Option<Rst>,
     pub(crate) css: Option<Css>,
     pub(crate) keys: Option<Keys>,
     /// What may start at each first byte ([`Starts`]): a byte that starts nothing, a letter or a
@@ -540,6 +570,14 @@ pub(crate) struct Tex {
     pub(crate) environments: Vec<Box<str>>,
 }
 
+/// reStructuredText's: see `scan/rst.rs`.
+#[derive(Debug, Default)]
+pub(crate) struct Rst {
+    pub(crate) prose: Vec<Box<str>>,
+    pub(crate) titled: Vec<Box<str>>,
+    pub(crate) options: Vec<Box<str>>,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Markup {
     pub(crate) entity: Option<char>,
@@ -632,6 +670,12 @@ pub(crate) struct StringRule {
     pub(crate) cut: bool,
     /// A value, not text.
     pub(crate) value: bool,
+    /// A doc: see `doc`.
+    pub(crate) doc: bool,
+    /// Its quote written more times after its open closes it only as many: see `repeats`.
+    pub(crate) repeats: bool,
+    /// After an escaped backslash, a LaTeX command's name: see `commands`.
+    pub(crate) commands: bool,
     /// Its close written twice is a character of it.
     pub(crate) doubled: bool,
     /// An annotation, read past and nothing to what declares: F#'s `[<Literal>]`.
@@ -649,6 +693,14 @@ pub(crate) struct StringRule {
     pub(crate) inside: Vec<Box<str>>,
     /// A space in its open is any run of spaces and line breaks: see `spaced`.
     pub(crate) spaced: bool,
+    /// The keys it opens only when assigned to: see `keys`.
+    pub(crate) keys: Vec<Box<str>>,
+    /// What its line holds before it, for it to open: see `follows`.
+    pub(crate) follows: Vec<Box<str>>,
+    /// Its text is a name declared: see `declares`.
+    pub(crate) declares: bool,
+    /// What after its close makes the close an escape: see `unless`.
+    pub(crate) unless: Vec<Box<str>>,
     /// The bytes its content is searched for: what starts its close, its escape and its
     /// interpolations.
     pub(crate) stops: Vec<u8>,
@@ -657,7 +709,11 @@ pub(crate) struct StringRule {
 impl StringRule {
     /// What its text is.
     pub(crate) fn kind(&self) -> crate::Kind {
-        if self.value {
+        if self.declares {
+            crate::Kind::Declaration
+        } else if self.doc {
+            crate::Kind::Doc
+        } else if self.value {
             crate::Kind::Value
         } else {
             crate::Kind::String
@@ -757,6 +813,8 @@ pub(crate) struct Declare {
     pub(crate) named: Option<Box<str>>,
     /// Keywords of `after` whose name is declared only after an object: see `members`.
     pub(crate) members: Vec<Box<str>>,
+    /// What ends a form, and the bracket after a function's name: see `forms`.
+    pub(crate) forms: Option<(Box<str>, char)>,
     pub(crate) typed: Option<Typed>,
     pub(crate) statements: Option<Statements>,
     pub(crate) scopes: Vec<Scope>,
@@ -778,6 +836,10 @@ pub(crate) struct Statements {
     pub(crate) begin: Vec<Box<str>>,
     pub(crate) docs: Vec<Box<str>>,
     pub(crate) functions: bool,
+    /// A name and its brackets, and then an assign, declare a function: see `defines`.
+    pub(crate) defines: bool,
+    /// Each part of a dotted name is a name: see `paths`.
+    pub(crate) paths: bool,
     pub(crate) indexed: bool,
     pub(crate) separators: Vec<Box<str>>,
     /// A keyword of `heads` begins a statement inside brackets too: F#'s `let` in `task { }`.

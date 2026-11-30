@@ -48,6 +48,8 @@ after = [
   "SEQUENCE", "sequence", "TABLE", "table", "TYPE", "type",
   "VIEW", "view",
 ]
+# A schema's dotted name declares its last part: `CREATE TABLE app.users` declares `users`.
+qualified = ["."]
 
 # `CREATE TABLE app.users ( user_id uuid, ... )`: a column is the first name of each item, and so
 # is a function's parameter, when it has a type after it, `CREATE FUNCTION add_one(input_value int)`.

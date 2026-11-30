@@ -60,6 +60,48 @@ not = [
   "%%% @docfile",
 ]
 
+# `-doc """ ... """` and `-moduledoc`: Markdown, whose fenced code is read past. A triple-quoted
+# string may open with more quotes, `""""`, and closes with as many.
+[[string]]
+open = '-moduledoc """'
+close = '"""'
+repeats = true
+doc = true
+[[string]]
+open = '-doc """'
+close = '"""'
+repeats = true
+doc = true
+[[string]]
+open = '-moduledoc "'
+close = '"'
+escape = '\'
+doc = true
+[[string]]
+open = '-doc "'
+close = '"'
+escape = '\'
+doc = true
+[[string]]
+open = '"""'
+close = '"""'
+repeats = true
+
+# A binary, `<<"text/html">>`, `<<"PROXY " "ffff:...">>`: its strings are protocol tokens and keys
+# as often as text, held to known typos, and a `>>` in one closes nothing.
+[[string]]
+open = "<<"
+close = ">>"
+holds = '"'
+cut = false
+value = true
+
+# A character, `$"`, `$\n`, holds no quote.
+[[char]]
+quote = "$"
+escape = '\'
+prefix = true
+
 [[string]]
 open = '"'
 escape = '\'
@@ -258,10 +300,16 @@ args = "("
 word = "include_lib"
 args = "("
 
-# Names being declared, never a use. A type, an opaque type and a callback by their keyword; a
-# record's name and its fields by its parentheses and braces.
+# Names being declared, never a use. A function once, at its first clause, the name right after a
+# form's `.` and before its `(`; a type, an opaque type and a callback by their keyword; a macro by
+# its `-define`; a record's name and its fields by its parentheses and braces.
 [declare]
 after = ["type", "opaque", "callback"]
+forms = { ends = ".", open = "(" }
+[[declare.scope]]
+after = "define"
+open = "("
+mark = "first"
 [[declare.scope]]
 after = "record"
 open = "("

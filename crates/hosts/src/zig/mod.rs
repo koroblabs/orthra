@@ -3,7 +3,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -29,7 +29,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     generated_files: &[],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: true,
-    // `lex.toml` waits on the engine for `[]const u8`, whose `const` qualifies a type and declares
-    // nothing, and for `\\` lines read as one string.
-    lex: None,
+    lex: Some(Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.zig"),
+        replaces: true,
+    }),
 });

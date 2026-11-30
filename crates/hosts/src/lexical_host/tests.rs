@@ -1,5 +1,5 @@
-//! The lexer reads a language as its tree-sitter host does, while both engines exist: the same
-//! spans on the same text, whatever each engine finds them with.
+//! What every language the lexer reads holds to: a sample read into spans, regions of languages it
+//! knows, and a page around PHP read as HTML.
 
 use expect_test::expect;
 
@@ -30,76 +30,26 @@ fn every_region_is_a_language_the_lexer_reads() {
     assert!(unknown.is_empty(), "regions of no language: {unknown:?}");
 }
 
-/// Every language with rules for the lexer reads its sample, `lex_sample.*` beside its
-/// `lex.toml`, as its tree-sitter host does. A language is added by writing the two files and
-/// naming them in its grammar's `lex`; this test is its test.
-///
-/// Where the lexer reads a region by another language's rules, a page's `<script>`, it finds
-/// what tree-sitter, which injects no language, leaves unread: those spans are its own.
+/// Every language reads its sample, `lex_sample.*` beside its `lex.toml`, into spans: rules that
+/// parse and read nothing, a quote that never closes, fail here before they fail a user. What
+/// each sample reads is its host's own test.
 #[test]
-fn every_language_with_rules_reads_its_sample_as_tree_sitter_does() {
+fn every_language_reads_its_sample() {
     let mut failures = Vec::new();
-    let languages = crate::lexical_languages();
-    for host in crate::lexical_hosts() {
-        // A language only the lexer reads has its own test.
-        let Some(like) = host.like() else {
-            continue;
-        };
-        let sample = host.sample();
-        let parsed = spans(&like, sample);
-        let own = languages.index(host.id());
-        let mut tokens = Vec::new();
-        if let Some(own) = own {
-            languages.scan(sample, own, &mut tokens);
-        }
-        let foreign: Vec<_> = tokens
-            .iter()
-            .filter(|token| Some(usize::from(token.language)) != own)
-            .map(|token| token.range)
-            .collect();
-        let lexed: Vec<Span> = spans(&host, sample)
-            .into_iter()
-            .filter(|span| {
-                parsed.contains(span)
-                    || !foreign.iter().any(|range| range.contains_range(span.range))
-            })
-            .collect();
-        if lexed.len() < 5 {
+    // A language only read inside another, Twig's code, has no sample of its own.
+    for host in crate::lexical_hosts()
+        .iter()
+        .filter(|host| !host.sample().is_empty())
+    {
+        let found = spans(&host, host.sample()).len();
+        if found < 5 {
             failures.push(format!(
-                "{}: the sample gives {} spans",
-                host.id(),
-                lexed.len()
+                "{}: the sample gives {found} spans",
+                Host::id(&host)
             ));
         }
-        if lexed == parsed {
-            continue;
-        }
-        let show = |span: &Span| {
-            format!(
-                "{} {:?} {:?}",
-                u32::from(span.range.start()),
-                span.kind,
-                &sample[span.range]
-            )
-        };
-        let only_lexed: Vec<String> = lexed
-            .iter()
-            .filter(|s| !parsed.contains(s))
-            .take(5)
-            .map(show)
-            .collect();
-        let only_parsed: Vec<String> = parsed
-            .iter()
-            .filter(|s| !lexed.contains(s))
-            .take(5)
-            .map(show)
-            .collect();
-        failures.push(format!(
-            "{}: the lexer alone finds {only_lexed:?}, tree-sitter alone {only_parsed:?}",
-            host.id()
-        ));
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(failures.is_empty(), "{failures:#?}");
 }
 
 /// The page around PHP is HTML, read by HTML's rules, which tree-sitter's PHP host leaves

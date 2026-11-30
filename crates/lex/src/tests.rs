@@ -334,11 +334,14 @@ escape = '\'
 mod cmake;
 mod components;
 mod css;
+mod forms;
 mod fsharp;
 mod haskell;
 mod heredocs;
 mod kept;
+mod labels;
 mod names;
+mod rst;
 mod ruby;
 mod script;
 mod statements;

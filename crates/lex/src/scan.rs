@@ -11,6 +11,7 @@ mod heredoc;
 mod kept;
 mod mark;
 mod markup;
+mod rst;
 mod script;
 mod string;
 mod tex;
@@ -166,6 +167,10 @@ impl<'r, 't> Scanner<'r, 't> {
         }
         if let Some(tex) = &self.rules.tex {
             self.tex(tex);
+            return;
+        }
+        if let Some(rst) = &self.rules.rst {
+            self.rst(rst);
             return;
         }
         if let Some(css) = &self.rules.css {

@@ -78,6 +78,8 @@ static NSString *const kGreetKey = @"greetKey";
             > @interface Greeter : NSObject <Greeting>
                          ^^^^^^^ declaration
             > @property (nonatomic, strong) NSString *name;
+                         ^^^^^^^^^ declaration
+                                    ^^^^^^ declaration
                                                       ^^^^ declaration
             > + (instancetype)greeterWithName:(NSString *)name;
                               ^^^^^^^^^^^^^^^ declaration
@@ -87,10 +89,10 @@ static NSString *const kGreetKey = @"greetKey";
             > @interface Greeter ()
                          ^^^^^^^ declaration
             > @property (nonatomic) int hidden;
-                                        ^^^^^^ declaration
             > @end
             >
             > @interface Greeter (Extras)
+                         ^^^^^^^ declaration
                                   ^^^^^^ declaration
             > - (void)extra;
                       ^^^^^ declaration
@@ -103,6 +105,7 @@ static NSString *const kGreetKey = @"greetKey";
             > @synthesize name = _name;
             >
             > + (instancetype)greeterWithName:(NSString *)name {
+                              ^^^^^^^^^^^^^^^ declaration
                                                           ^^^^ declaration
             >     // Print it.
                   ^^^^^^^^^^^^ comment
@@ -121,7 +124,9 @@ static NSString *const kGreetKey = @"greetKey";
             > }
             >
             > - (void)greet:(NSString *)person times:(NSInteger)times {
+                      ^^^^^ declaration
                                         ^^^^^^ declaration
+                                               ^^^^^ declaration
                                                                 ^^^^^ declaration
             >     [self greetAll];
             > }

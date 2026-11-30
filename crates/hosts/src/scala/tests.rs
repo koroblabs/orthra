@@ -80,7 +80,6 @@ given intOrd: Ordering[Int] = ???
                       ^^^ declaration
                             ^^^^^^^^^^^^^^ string
             >     list.map { item => item }
-                             ^^^^ declaration
             >     for (x <- xs) yield x
                        ^ declaration
             >     println(message)
@@ -98,7 +97,6 @@ given intOrd: Ordering[Int] = ???
             > enum Color { case Red, Green }
                    ^^^^^ declaration
                                 ^^^ declaration
-                                     ^^^^^ declaration
             > given intOrd: Ordering[Int] = ???
                     ^^^^^^ declaration
         "#]],
@@ -161,9 +159,7 @@ val qzxvdouble = (qzxvn: Int) => qzxvn * 2
             > enum QzxvShape { case QzxvCircle(qzxvradius: Double); case QzxvSquare(qzxvside: Double) }
                    ^^^^^^^^^ declaration
                                     ^^^^^^^^^^ declaration
-                                               ^^^^^^^^^^ declaration
                                                                          ^^^^^^^^^^ declaration
-                                                                                    ^^^^^^^^ declaration
             > trait QzxvSized { val qzxvsize: Int; var qzxvlabel: String; def qzxvarea(qzxvscale: Int): Int }
                     ^^^^^^^^^ declaration
                                     ^^^^^^^^ declaration
@@ -193,6 +189,7 @@ fn scala_declares_names_in_any_script() {
                             ^^^^^^^^ declaration
             >   val подвоїти = (θ: Int) => θ * 2
                     ^^^^^^^^ declaration
+                                ^ declaration
             > }
         "#]],
     );

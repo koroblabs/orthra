@@ -89,12 +89,13 @@ output "bucket_arn" {
                 ^^^^^^^^^^^^^^^^^^^^^ comment
             >   user_data = <<-EOT
             >     #!/bin/bash
-                  ^^^^^^^^^^^ value (+1 lines)
+                  ^^^^^^^^^^^ value
             >     echo ${var.region}
+                  ^^^^ string
             >   EOT
             >   note = <<EOT
             >     A heredoc that is prose.
-                  ^^^^^^^^^^^^^^^^^^^^^^^^ value
+                  ^^^^^^^^^^^^^^^^^^^^^^^^ string
             >   EOT
             > }
             >

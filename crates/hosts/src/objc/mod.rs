@@ -4,7 +4,7 @@
 use crate::{
     Conventions,
     c::DOC_TAGS,
-    tree_sitter_host::{Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -31,5 +31,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     generated_files: &["*.pbobjc.m", "*.pbobjc.h", "*.pbrpc.m"],
     doc_tags: DOC_TAGS,
     one_token_strings_are_values: true,
-    lex: None,
+    lex: Some(Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.m"),
+        replaces: true,
+    }),
 });

@@ -50,15 +50,11 @@ let x = 1 [@@deprecated "A deprecation message."]
               ^^^^^^^^^^^^^^^^^^^^^ doccomment
             > let greet ?(label = "x") person (a, b) ~named =
                   ^^^^^ declaration
-                          ^^^^^ declaration
                                    ^ value
-                                       ^^^^^^ declaration
-                                               ^ declaration
-                                                  ^ declaration
-                                                      ^^^^^ declaration
             >   let msg = "Hello\nworld {|raw|}" in
                     ^^^ declaration
-                           ^^^^^^^^^^^^^^^^^^^^ string
+                           ^^^^^ string
+                                  ^^^^^^^^^^^^^ string
             >   let {field_a; field_b = renamed} = r in
             >   print_endline msg; Printf.printf "%d items" person
                                                   ^^^^^^^^ string
@@ -72,7 +68,6 @@ let x = 1 [@@deprecated "A deprecation message."]
                            ^^^ declaration
                                  ^^^^^ declaration
             > type 'a tree = Leaf | Node of { left_side : 'a tree; value : 'a }
-                      ^^^^ declaration
                              ^^^^ declaration
                                     ^^^^ declaration
                                               ^^^^^^^^^ declaration
@@ -91,9 +86,9 @@ let x = 1 [@@deprecated "A deprecation message."]
             > end
             > external c_func : int -> int = "caml_c_func"
                        ^^^^^^ declaration
+                                              ^^^^^^^^^^^ value
             > class point x_init = object
                     ^^^^^ declaration
-                          ^^^^^^ declaration
             >   val mutable x = x_init
                             ^ declaration
             >   method get_x = x
@@ -101,7 +96,6 @@ let x = 1 [@@deprecated "A deprecation message."]
             > end
             > let f = function Some value -> value | None -> 0
                   ^ declaration
-                                    ^^^^^ declaration
             > let s = {|raw string|}
                   ^ declaration
                         ^^^^^^^^^^ string
@@ -164,6 +158,7 @@ class point : int -> object method get_x : int end
                         ^^^^^^^^ declaration
             > external c_func : int -> int = "caml_c_func"
                        ^^^^^^ declaration
+                                              ^^^^^^^^^^^ value
             > class point : int -> object method get_x : int end
                     ^^^^^ declaration
                                                  ^^^^^ declaration

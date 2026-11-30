@@ -110,7 +110,29 @@ pub(crate) struct Declarer<'a> {
     layout: Option<layout::Layout>,
     /// The next word is read past by what lists names: an annotation's, `@SerializedName`.
     read_past: bool,
+    /// For a language of `forms`: where the form being read is.
+    form: Form,
     last: Last,
+}
+
+/// What a form is told of.
+#[derive(Clone, Copy)]
+enum FormToken<'t> {
+    Name(TextRange),
+    Mark(&'t str),
+    Open(char),
+    Other,
+}
+
+/// Where a form of a language of `forms` is: Erlang's function, `greet(Name) -> ok.`
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Form {
+    /// The language has no forms, or the form has begun.
+    Within,
+    /// One ended, or none has begun: a name now may be a function's.
+    Ended,
+    /// The name right after the end, a function's if its bracket follows.
+    Named(TextRange),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -330,8 +352,30 @@ impl<'a> Declarer<'a> {
                 .filter(|statements| statements.ends == crate::rules::Ends::Layout)
                 .map(|_| layout::Layout::default()),
             read_past: false,
+            form: if rules.forms.is_some() {
+                Form::Ended
+            } else {
+                Form::Within
+            },
             last: Last::Nothing,
         }
+    }
+
+    /// A token at `depth` for the forms: a name right after a form's end is held, the end of one
+    /// ends it, and anything else is within it.
+    fn form(&mut self, token: FormToken<'_>, depth: u32, out: &mut Vec<Token>) {
+        let Some((ends, open)) = &self.rules.forms else {
+            return;
+        };
+        self.form = match (self.form, token) {
+            (_, FormToken::Mark(mark)) if depth == 0 && mark == &**ends => Form::Ended,
+            (Form::Ended, FormToken::Name(range)) if depth == 0 => Form::Named(range),
+            (Form::Named(range), FormToken::Open(bracket)) if bracket == *open => {
+                items::declared(out, range, self.language);
+                Form::Within
+            }
+            _ => Form::Within,
+        };
     }
 
     fn declare(&self, range: TextRange, out: &mut Vec<Token>) {
@@ -404,6 +448,15 @@ impl<'a> Declarer<'a> {
         spaced: bool,
         out: &mut Vec<Token>,
     ) {
+        self.form(
+            if variable {
+                FormToken::Other
+            } else {
+                FormToken::Name(range)
+            },
+            depth,
+            out,
+        );
         // One lookup a word: most words are no keyword of any rule.
         let known = if variable {
             None

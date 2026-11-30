@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -28,7 +28,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     generated_files: &[],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: true,
-    // `lex.toml` reads most of pgvector as tree-sitter does, and waits on the engine for a
-    // schema's dotted name, `app.users`, and `ALTER TABLE ... ADD COLUMN`.
-    lex: None,
+    lex: Some(Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.sql"),
+        replaces: true,
+    }),
 });

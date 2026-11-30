@@ -51,7 +51,6 @@ INSERT INTO app.users (user_id, nick_name) VALUES (1, 'alice');
                               ^^^^^^^ declaration
                                       ^^^^^^^^^^^ declaration
             > ALTER TABLE app.users ADD COLUMN IF NOT EXISTS nick_name text;
-                                                             ^^^^^^^^^ declaration
             > INSERT INTO app.users (user_id, nick_name) VALUES (1, 'alice');
                                                                     ^^^^^^^ value
         "#]],
@@ -86,8 +85,8 @@ SELECT * FROM t WHERE status = 'done' AND "Odd Name" = "other";
             > );
             > INSERT INTO t (status, note) VALUES ('active', E'Line one\nline two'), (N'Hello world', 'x@example.com');
                                                    ^^^^^^^^ value
-                                                             ^^^^^^^^^^^^^^^^^^^^^ string
-                                                                                      ^^^^^^^^^^^^^^ string
+                                                              ^^^^^^^^^^^^^^^^^^^^ string
+                                                                                       ^^^^^^^^^^^^^ string
                                                                                                       ^^^^^^^^^^^^^^^ value
             > SELECT * FROM t WHERE status = 'done' AND "Odd Name" = "other";
                                              ^^^^^^ value
@@ -109,11 +108,10 @@ fn sql_mysql_backticks_and_engine_options() {
         expect![[r#"
             sql
             > CREATE TABLE `order_items` (
-                            ^^^^^^^^^^^^ declaration
             >   `item_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-                 ^^^^^^^^ declaration
+                 ^^^^^^^ declaration
             >   `qty_ordered` INT DEFAULT 0,
-                 ^^^^^^^^^^^^ declaration
+                 ^^^^^^^^^^^ declaration
             >   PRIMARY KEY (`item_id`),
             >   KEY `idx_qty` (`qty_ordered`)
             > ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -169,7 +167,6 @@ $body$ LANGUAGE plpgsql;
                                 ^ declaration
             > DECLARE
             >   my_var int := 3;
-                ^^^^^^ declaration
             > BEGIN
             >   -- inside the body
                 ^^^^^^^^^^^^^^^^^^ comment

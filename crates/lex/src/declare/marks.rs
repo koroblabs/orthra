@@ -2,12 +2,13 @@
 
 use crate::{Token, rules::Mark};
 
-use super::{Declarer, Event, Frame, Last, Pending, Waiting};
+use super::{Declarer, Event, FormToken, Frame, Last, Pending, Waiting};
 
 impl Declarer<'_> {
     /// A mark at `depth`; `tight` when nothing is between it and what came before, as the `<`
     /// of generics is written, `Map<K, V>`, and not a comparison's, `a < b`.
     pub(crate) fn mark(&mut self, mark: &str, depth: u32, tight: bool, out: &mut Vec<Token>) {
+        self.form(FormToken::Mark(mark), depth, out);
         if let Some(held) = self.held.take()
             && !(mark.starts_with("::") || mark.starts_with('!'))
         {

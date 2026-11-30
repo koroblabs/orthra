@@ -32,6 +32,7 @@ end
             > defmodule Foo.BarBaz do
                         ^^^^^^^^^^ declaration
             >   @moduledoc """
+                           ^^^ doccomment
             >   The module doc, with `code`.
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ doccomment
             >
@@ -40,7 +41,7 @@ end
             >   # A comment.
                 ^^^^^^^^^^^^ comment
             >   @doc "Short doc."
-                      ^^^^^^^^^^ doccomment
+                     ^^^^^^^^^^^^ doccomment
             >   @spec greet(String.t()) :: String.t()
             >   def greet(name, opts \\ []) when is_binary(name) do
                     ^^^^^ declaration
@@ -50,23 +51,19 @@ end
                          ^^^^^ string
             >     ~s(text here) <> ~r/regex here/ <> ~w(some words) <> msg
                      ^^^^^^^^^ string
+                                      ^^^^^^^^^^ value
+                                                        ^^^^^^^^^^ value
             >     foo(:atom, key: 1)
-                      ^^^^^ value
-                             ^^^^ value
             >   end
             >
             >   defp hidden(a, {b, c}), do: a
                      ^^^^^^ declaration
                             ^ declaration
-                                        ^^^ value
             >   defmacro mac(x), do: x
                          ^^^ declaration
                              ^ declaration
-                                 ^^^ value
             >   def unquoted, do: :ok
                     ^^^^^^^^ declaration
-                              ^^^ value
-                                  ^^^ value
             >   @attr "value"
                        ^^^^^ value
             > end
@@ -100,6 +97,7 @@ end
             > defmodule Greet do
                         ^^^^^ declaration
             >   @doc """
+                     ^^^ doccomment
             >   Greets a person.
                 ^^^^^^^^^^^^^^^^ doccomment
             >
@@ -112,10 +110,10 @@ end
             >   Returns the greeting.
                 ^^^^^^^^^^^^^^^^^^^^^ doccomment
             >   """
+                ^^^ doccomment
             >   def hello(name), do: name
                     ^^^^^ declaration
                           ^^^^ declaration
-                                 ^^^ value
             > end
         "#]],
     );

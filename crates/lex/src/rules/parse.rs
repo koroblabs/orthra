@@ -5,7 +5,7 @@ use toml::{Table, Value};
 
 use super::{
     CharRule, CommentRule, Css, Declare, Embed, Ends, HeredocRule, Interpolation, Keys, List, Mark,
-    Markup, Outside, Rules, Scope, SkipRule, Starts, Statements, StringRule, Tex, Typed, When,
+    Markup, Outside, Rst, Rules, Scope, SkipRule, Starts, Statements, StringRule, Tex, Typed, When,
     Word,
 };
 
@@ -138,6 +138,9 @@ impl Rules {
                     .get("cut")
                     .map_or(Ok(true), |cut| flag(Some(cut), "string.cut"))?,
                 value: flag(string.get("value"), "string.value")?,
+                doc: flag(string.get("doc"), "string.doc")?,
+                repeats: flag(string.get("repeats"), "string.repeats")?,
+                commands: flag(string.get("commands"), "string.commands")?,
                 doubled: flag(string.get("doubled"), "string.doubled")?,
                 annotation: flag(string.get("annotation"), "string.annotation")?,
                 holds,
@@ -146,6 +149,10 @@ impl Rules {
                 spec: char_of(string.get("spec"), "string.spec")?,
                 inside: strings(string.get("inside"), "string.inside")?,
                 spaced: flag(string.get("spaced"), "string.spaced")?,
+                keys: strings(string.get("keys"), "string.keys")?,
+                follows: strings(string.get("follows"), "string.follows")?,
+                declares: flag(string.get("declares"), "string.declares")?,
+                unless: strings(string.get("unless"), "string.unless")?,
                 stops,
             });
         }
@@ -213,6 +220,15 @@ impl Rules {
                 qualified: strings(declare.get("qualified"), "declare.qualified")?,
                 named: text_of(declare.get("named"), "declare.named")?,
                 members: strings(declare.get("members"), "declare.members")?,
+                forms: match declare.get("forms") {
+                    None => None,
+                    Some(forms) => Some((
+                        text_of(forms.get("ends"), "declare.forms.ends")?
+                            .ok_or("`declare.forms` has no `ends`")?,
+                        char_of(forms.get("open"), "declare.forms.open")?
+                            .ok_or("`declare.forms` has no `open`")?,
+                    )),
+                },
                 typed: match declare.get("typed") {
                     None => None,
                     Some(typed) => Some(Typed {
@@ -274,6 +290,8 @@ impl Rules {
                             statements.get("functions"),
                             "declare.statements.functions",
                         )?,
+                        defines: flag(statements.get("defines"), "declare.statements.defines")?,
+                        paths: flag(statements.get("paths"), "declare.statements.paths")?,
                         indexed: flag(statements.get("indexed"), "declare.statements.indexed")?,
                         separators: strings(
                             statements.get("separators"),
@@ -440,6 +458,13 @@ impl Rules {
                 skip: strings(tex.get("skip"), "tex.skip")?,
                 first: strings(tex.get("first"), "tex.first")?,
                 environments: strings(tex.get("environments"), "tex.environments")?,
+            });
+        }
+        if let Some(rst) = table.get("rst") {
+            rules.rst = Some(Rst {
+                prose: strings(rst.get("prose"), "rst.prose")?,
+                titled: strings(rst.get("titled"), "rst.titled")?,
+                options: strings(rst.get("options"), "rst.options")?,
             });
         }
         if let Some(markup) = table.get("markup") {

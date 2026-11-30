@@ -49,7 +49,7 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::cutting(
         lex: Some(Lex {
             rules: include_str!("lex.toml"),
             sample: include_str!("lex_sample.groovy"),
-            replaces: false,
+            replaces: true,
         }),
     },
     // `${expr}` in a double-quoted GString is code, and the grammar does not parse it.

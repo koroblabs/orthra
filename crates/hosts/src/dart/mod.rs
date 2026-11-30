@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -46,7 +46,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     ],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: false,
-    // `lex.toml` waits on the engine for a raw string of an escape alone, `r'raw \n text'`,
-    // which tree-sitter reads as no span.
-    lex: None,
+    lex: Some(Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.dart"),
+        replaces: true,
+    }),
 });

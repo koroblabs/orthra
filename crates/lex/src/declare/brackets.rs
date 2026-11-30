@@ -3,10 +3,11 @@
 
 use crate::{Token, rules::Mark};
 
-use super::{Closed, Declarer, Event, Frame, Last, Pending, Tentative};
+use super::{Closed, Declarer, Event, FormToken, Frame, Last, Pending, Tentative};
 
 impl Declarer<'_> {
     pub(crate) fn open(&mut self, bracket: char, depth: u32, tight: bool, out: &mut Vec<Token>) {
+        self.form(FormToken::Open(bracket), depth, out);
         self.settle_qualifier(out);
         if let (Some(statement), Some(rules)) = (&mut self.statement, &self.rules.statements) {
             statement.open(rules, bracket, depth);
@@ -150,6 +151,7 @@ impl Declarer<'_> {
 
     /// A literal: a number, a string, a character. What follows it is not a closure's `|`.
     pub(crate) fn value(&mut self, depth: u32, out: &mut Vec<Token>) {
+        self.form(FormToken::Other, depth, out);
         self.settle_qualifier(out);
         if let Some(statement) = &mut self.statement {
             statement.value(depth);
@@ -187,6 +189,7 @@ impl Declarer<'_> {
     }
 
     pub(crate) fn close(&mut self, bracket: char, depth: u32, out: &mut Vec<Token>) {
+        self.form(FormToken::Other, depth, out);
         self.settle_qualifier(out);
         if let Some(layout) = &mut self.layout {
             layout.close(depth);
@@ -209,6 +212,14 @@ impl Declarer<'_> {
         self.began = 0;
         self.last = Last::Value;
         self.pending = Pending::None;
+        // `- (void)greet`: the name after a closing bracket a list's keywords hold.
+        let closing = bracket.to_string();
+        if self.lists.iter().any(|frame| {
+            frame.depth == depth
+                && matches!(&frame.mark, Mark::Keywords(keywords) if keywords.iter().any(|k| **k == *closing))
+        }) {
+            self.pending = Pending::Name;
+        }
         self.path = None;
         self.assigned = None;
         self.colon = None;

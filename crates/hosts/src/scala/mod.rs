@@ -63,7 +63,7 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::cutting(
         lex: Some(Lex {
             rules: include_str!("lex.toml"),
             sample: include_str!("lex_sample.scala"),
-            replaces: false,
+            replaces: true,
         }),
     },
     // `${expr}` in `s"..."`, `f"..."` and `raw"..."` is code. A query cannot cut inside a string

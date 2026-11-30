@@ -49,6 +49,8 @@ until = "\n"
 # Names being declared, never a use.
 [declare]
 after = ["class", "object", "interface", "typealias", "fun", "val", "var"]
+# An extension's name follows its receiver's `.`: `fun String.shout()` declares `shout`.
+qualified = ["."]
 # A function's parameters and a primary constructor's, `name: Type`.
 [[declare.scope]]
 after = "fun"

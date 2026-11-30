@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -29,5 +29,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `"aws_s3_bucket"`, `"t3.micro"`, `"10.0.0.0/16"`: a string of one token is a name or a
     // value, and a description has spaces.
     one_token_strings_are_values: true,
-    lex: None,
+    lex: Some(Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.tf"),
+        replaces: true,
+    }),
 });

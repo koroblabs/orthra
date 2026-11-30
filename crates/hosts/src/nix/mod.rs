@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, TreeSitterHost},
+    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
 };
 
 #[cfg(test)]
@@ -37,5 +37,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `"https://..."`, `"sha256-..."`, `"x86_64-linux"`, the `"-v"` after a `${version}`: a string
     // of one token is a name, a URL or a hash, and a message has spaces.
     one_token_strings_are_values: true,
-    lex: None,
+    lex: Some(Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.nix"),
+        replaces: true,
+    }),
 });

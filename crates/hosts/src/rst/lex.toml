@@ -1,0 +1,20 @@
+# Where prose is in reStructuredText, for the lexer (`orthra-lex`): what `spell.scm` captures with
+# tree-sitter, as rules. Paragraphs, titles, lists and comments are text; a literal block, a
+# doctest, a table, a hyperlink target and a substitution's definition are not.
+
+[rst]
+# The directives whose content is text: the admonitions, `seealso`, `versionadded` and the like,
+# and a figure's caption. Every other's content is code, paths or data.
+prose = [
+  "note", "warning", "tip", "important", "caution", "danger", "error", "hint", "attention",
+  "admonition", "seealso", "versionadded", "versionchanged", "versionremoved", "deprecated",
+  "sidebar", "topic", "figure", "epigraph", "rubric",
+]
+# And whose argument is text, an admonition's title; `versionadded`'s is a version, `figure`'s a
+# path.
+titled = [
+  "note", "warning", "tip", "important", "caution", "danger", "error", "hint", "attention",
+  "admonition", "sidebar", "topic", "rubric",
+]
+# A directive's options are names, paths and values, but these.
+options = ["alt", "caption", "title"]

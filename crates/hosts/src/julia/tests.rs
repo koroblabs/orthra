@@ -48,6 +48,8 @@ Base.show(io::IO, p::Point) = print(io, "kept")
             > """
             > function greet(person::String, count::Int = 1; flag = true) where {T}
                        ^^^^^ declaration
+                             ^^^^^^ declaration
+                                             ^^^^^ declaration
             >     msg = "Hello\nworld, $person"
                   ^^^ declaration
                          ^^^^^ string
@@ -58,12 +60,12 @@ Base.show(io::IO, p::Point) = print(io, "kept")
             > end
             >
             > "Docs for the point."
-               ^^^^^^^^^^^^^^^^^^^ doccomment
+               ^^^^^^^^^^^^^^^^^^^ string
             > struct Point{T} <: Shape
+                     ^^^^^ declaration
             >     x::T
                   ^ declaration
             >     y
-                  ^ declaration
             > end
             >
             > const LIMIT = 5
@@ -89,11 +91,13 @@ pdf(d, x) = exp(d.κ * αsum)
             julia
             >
             > "The density is ``\\mathbf{x}`` here." # kept
-               ^^^^^^^^^^^^^^^^^ doccomment
+               ^^^^^^^^^^^^^^^^^ string
+                                        ^^^^^^^^^^^ string
                                                      ^^^^^^ comment
             > pdf(d, x) = exp(d.κ * αsum)
               ^^^ declaration
             > αsum = 1
+              ^^^^ declaration
         "#]],
     );
 }
@@ -108,15 +112,20 @@ fn julia_declares_plain_names_in_any_script() {
         expect_test::expect![[r#"
             julia
             > function résumé!(θ, κ::Int, λ = 1)
-                       ^^^^^^^ declaration
+                       ^^^^^^ declaration
+                               ^ declaration
+                                  ^ declaration
+                                          ^ declaration
             >     θ
             > end
             > Base.show(io) = io
             > +(a, b) = a
             > α = 1
+              ^ declaration
             > for (i, j) in pairs
             > end
             > for β in 1:3
+                  ^ declaration
             > end
             > struct Точка{T}
                      ^^^^^ declaration

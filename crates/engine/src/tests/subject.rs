@@ -98,43 +98,6 @@ fn ukrainian_installed() -> &'static std::path::Path {
 #[derive(Debug)]
 pub(super) struct Orthra;
 
-/// The same engine, each language that has rules for the lexer read by it, measured or not, and
-/// each that has a grammar read by tree-sitter: every fixture holds the two engines to the same
-/// findings, through every dimension, edits and random edits included.
-#[derive(Debug)]
-pub(super) struct ByLexer;
-
-impl Subject for ByLexer {
-    type Session = OrthraSession;
-
-    fn open(&self, fixture: &Fixture, text: &str) -> OrthraSession {
-        let mut session = Orthra.open(fixture, text);
-        session.engine.read_by_lexer();
-        session
-    }
-
-    fn neutral_line(&self, fixture: &Fixture) -> Option<String> {
-        Orthra.neutral_line(fixture)
-    }
-}
-
-#[derive(Debug)]
-pub(super) struct ByTreeSitter;
-
-impl Subject for ByTreeSitter {
-    type Session = OrthraSession;
-
-    fn open(&self, fixture: &Fixture, text: &str) -> OrthraSession {
-        let mut session = Orthra.open(fixture, text);
-        session.engine.read_by_tree_sitter();
-        session
-    }
-
-    fn neutral_line(&self, fixture: &Fixture) -> Option<String> {
-        Orthra.neutral_line(fixture)
-    }
-}
-
 impl Orthra {
     /// The subject's language: its `host=` flag, or what its path says.
     pub(super) fn language(fixture: &Fixture) -> String {

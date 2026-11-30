@@ -157,6 +157,9 @@ impl Scanner<'_, '_> {
                 whole: false,
                 cut: true,
                 value: false,
+                doc: false,
+                repeats: false,
+                commands: false,
                 doubled: false,
                 annotation: false,
                 holds: None,
@@ -165,6 +168,10 @@ impl Scanner<'_, '_> {
                 spec: None,
                 inside: Vec::new(),
                 spaced: false,
+                keys: Vec::new(),
+                follows: Vec::new(),
+                declares: false,
+                unless: Vec::new(),
                 stops: Vec::new(),
             };
             self.content_until(&string, body, body_end);

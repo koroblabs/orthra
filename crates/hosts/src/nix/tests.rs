@@ -35,8 +35,6 @@ pkgs.stdenv.mkDerivation {
         expect![[r#"
             nix
             > { pkgs, lib ? pkgs.lib, ... }:
-                ^^^^ declaration
-                      ^^^ declaration
             > # Builds the greeter.
               ^^^^^^^^^^^^^^^^^^^^^ comment
             > let
@@ -68,14 +66,16 @@ pkgs.stdenv.mkDerivation {
             >   };
             >   buildPhase = ''
                 ^^^^^^^^^^ declaration
-                             ^^ value (+3 lines)
             >     make recieve
+                  ^^^^^^^^^^^^ value (+1 lines)
             >     echo "${greet "x"}"
+                                 ^ value
+                                    ^ value
             >   '';
             >   installPhase = ''
                 ^^^^^^^^^^^^ declaration
-                               ^^ value (+2 lines)
             >     mkdir -p $out/bin
+                  ^^^^^^^^^^^^^^^^^ value
             >   '';
             >   /* a block comment */
                 ^^^^^^^^^^^^^^^^^^^^^ comment

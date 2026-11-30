@@ -25,6 +25,9 @@ impl Declarer<'_> {
         if let Some(held) = &mut self.held {
             moved(held);
         }
+        if let super::Form::Named(range) = &mut self.form {
+            moved(range);
+        }
         if let Some((range, _, _)) = &mut self.qualifier {
             moved(range);
         }

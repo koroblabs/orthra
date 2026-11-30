@@ -32,6 +32,20 @@ open = "@'"
 close = "'@"
 value = true
 whole = true
+# A test's name is text: Pester's `Describe "..."`, `Context "..."` and `It "..."`.
+[[string]]
+open = '"'
+close = '"'
+follows = ["Describe", "Context", "It", "describe", "context", "it"]
+escape = '`'
+doubled = true
+interpolate = ["$", "${", "$("]
+[[string]]
+open = "'"
+close = "'"
+follows = ["Describe", "Context", "It", "describe", "context", "it"]
+doubled = true
+cut = false
 # A double-quoted string's text, in the pieces around `$name` and `$(...)`; a backtick escapes.
 [[string]]
 open = '"'

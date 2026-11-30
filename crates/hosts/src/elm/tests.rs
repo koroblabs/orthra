@@ -95,14 +95,11 @@ view model =
             >             { model | count = model.count + 1 }
             >
             >         SetName newName ->
-                              ^^^^^^^ declaration
             >             let
             >                 helper x = x
                               ^^^^^^ declaration
                                      ^ declaration
             >                 ( a, b ) = ( 1, 2 )
-                                ^ declaration
-                                   ^ declaration
             >             in
             >             { model | userName = "Hello\nworld \u{1F600}" }
                                                 ^^^^^ string
