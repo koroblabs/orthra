@@ -12,8 +12,10 @@ names the tag's version.
   its findings on real files were the old engine's or fewer, or more where they were real typos:
   Objective-C methods' names, Groovy past what its grammar could not parse, zsh scripts' comments;
 - reads an open document again only around a keystroke: the lexer's scan resumes before the edit and
-  meets the old one past it, and Markdown's parse, the words and their verdicts are kept the same
-  way;
+  meets the old one past it, in PHP too, around its page, and Markdown's parse, the words and their
+  verdicts are kept the same way;
+- reads a language's rules on its first document, 0.2 to 1.6 ms, where every language's took 7 to 16
+  at once and a tree-sitter grammar's query up to 87;
 - checks Twig and Blade templates and LaTeX: their text and comments, and not their code, math or
   keys;
 - reads a page's `<script>` and `<style>`, and a Vue or Svelte component's, by their own languages,
