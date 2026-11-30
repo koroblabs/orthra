@@ -3,8 +3,26 @@
 A release's section is its notes on GitHub: the release workflow publishes the section whose heading
 names the tag's version.
 
-## Unreleased
+## 0.3.0
 
+- reads every language with its own lexer, each language's rules data in its `lex.toml`, in place of
+  tree-sitter and its grammars: on the projects measured, a check per 2 000 lines costs 1.5 to 7 ms
+  cold where it cost up to 82, a keystroke's p95 at most 0.6 ms where it was up to 7, its slowest a
+  few ms where it was up to 248, and the binary is 25 MB where it was 104. Each language moved once
+  its findings on real files were the old engine's or fewer, or more where they were real typos:
+  Objective-C methods' names, Groovy past what its grammar could not parse, zsh scripts' comments;
+- reads an open document again only around a keystroke: the lexer's scan resumes before the edit and
+  meets the old one past it, and Markdown's parse, the words and their verdicts are kept the same
+  way;
+- checks Twig and Blade templates and LaTeX: their text and comments, and not their code, math or
+  keys;
+- reads a page's `<script>` and `<style>`, and a Vue or Svelte component's, by their own languages,
+  and the page around PHP as HTML;
+- reads a PHP heredoc named for a language by that language's rules, `<<<HTML`, `<<<'SQL'`,
+  `<<<JSON`, `<<<'YAML'`, `<<<'LUA'`, what interpolates in it left out: Laravel's Redis scripts are
+  code, and no longer 20 findings;
+- reads cspell's comments as its own directives: `cspell:ignore` and `cspell:words` list a file's
+  words, and `cspell:disable`, `cspell:disable-line` and `cspell:disable-next-line` ignore lines;
 - offers the project's own words as corrections, what it declares and what its words files list:
   `Kubeflowmsh` gets the `Kubeflowmesh` a file declares, first among corrections as near; a known
   typo the project declares is never offered;

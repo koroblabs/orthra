@@ -66,21 +66,3 @@ license = "MIT"
 [[pulp-wasm-simd-flag.clarify.git]]
 path = "LICENSE"
 checksum = "d64f878c89bd5f1e5ada7e4aad57690b122727cf5229b7b87ea1980c188da1d9"
-
-[tree-sitter-json.clarify]
-license = "MIT"
-[[tree-sitter-json.clarify.git]]
-path = "LICENSE"
-checksum = "2e0110e07abef7c2548b26ec9d6969775617ca539a0dc8dbeeb14d6452c711d1"
-
-[tree-sitter-typescript.clarify]
-license = "MIT"
-[[tree-sitter-typescript.clarify.git]]
-path = "LICENSE"
-checksum = "49bf33cf78ef5897e4e161ce1517df7de1ae5042a65b6bcfd44401e0fc606559"
-
-[tree-sitter-toml-ng.clarify]
-license = "MIT"
-[[tree-sitter-toml-ng.clarify.git]]
-path = "LICENSE"
-checksum = "b727eee929bee836e8102cecf749a795b199f291b58c885bcd81cae727ac5a46"
