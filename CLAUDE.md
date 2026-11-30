@@ -348,9 +348,9 @@ after merging patterns that tree-sitter's query analysis made expensive (a patte
 **The lexer reads every measured language by default** (2026-11-29, on the VM idle, `just perf`;
 `docs/01-architecture.md` §3): Rust, PHP, HTML, JavaScript, TypeScript, C, C++, JSON, TOML, YAML,
 Python, Go, Lua, Protocol Buffers, Make, Dockerfile, Java, C#, Swift, CSS, SCSS, LESS, shell, Ruby,
-Vue, Svelte, Haskell, F# and CMake, and LaTeX has only the lexer. A keystroke segments again only
-the lines it touched, and judges again only the words it touched (`kept.rs`, `verdicts.rs`); the
-lexer's scan resumes before the edit and meets the old scan past it (`scan/kept.rs`). Against
+Vue, Svelte, Haskell, F#, CMake and XML, and LaTeX has only the lexer. A keystroke segments again
+only the lines it touched, and judges again only the words it touched (`kept.rs`, `verdicts.rs`);
+the lexer's scan resumes before the edit and meets the old scan past it (`scan/kept.rs`). Against
 `--engine tree-sitter` in the same minute, which has the same engine, a check per 2 000 lines went
 from 11.2 to 3.2 ms on phrost, 13.9 to 3.2 on ripgrep, 16.9 to 3.6 on composer, 5.9 to 1.6 on helix
 and 13.5 to 6.6 on starter workflows, every one within its budget; a keystroke's p95 from 0.96 to
@@ -405,7 +405,10 @@ HCL, INI, XML, Protocol Buffers, GraphQL, Make. Over a budget, and measured agai
   node each; read by the lexer (2026-11-30), on CMake's own tree and on a system's installed modules
   cold went from 31.4 and 29.4 ms per 2 000 lines, both over, to 2.6 and 2.9, a keystroke's p95 from
   0.83 and 0.72 ms to 0.05, its slowest from 15.9 and 3.8 to 0.47 and 0.50, the language's load from
-  19.6 to 4 to 6 ms, RSS from 18.3 and 17.7 MB to 17.5 and 17.3. PowerShell's parse puts it at 5 ms.
+  19.6 to 4 to 6 ms, RSS from 18.3 and 17.7 MB to 17.5 and 17.3. XML too: on 1 382 files of Android
+  resources, Erlang's documentation, XLIFF, JATS and .NET projects cold went from 29.3 ms per 2 000
+  lines to 2.3, a keystroke's p95 from 2.09 ms, over, to 0.24, its slowest from 248 (phpMyAdmin's
+  psalm baseline) to 5.6, RSS from 20.8 to 18.6 MB. PowerShell's parse puts it at 5 ms.
 - **A query's load:** Julia's at 92 to 105 ms after it was cut from 404, Elixir's at 78 (a pattern
   under its `arguments` node costs about 30 ms of tree-sitter's analysis; split into its five
   alternatives it cost more), and Dart's grammar at 25 to 97, against 50. On 2026-11-09 a

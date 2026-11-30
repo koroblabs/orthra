@@ -176,8 +176,8 @@ list, closure and assignment, skips, test items) and hands the same captures to 
 **The lexer reads a language by default once it is measured** (`Lex::replaces`, 2026-11-29): on real
 files its findings are tree-sitter's, or fewer where tree-sitter misreads. Rust, PHP, HTML,
 JavaScript, TypeScript, TSX, C, C++, JSON, TOML, YAML, Python, Go, Lua, Protocol Buffers, Make,
-Dockerfile, Java, C#, Swift, CSS, SCSS, LESS, shell, Ruby, Vue, Svelte, Haskell, F# and CMake are,
-and Twig, Blade and LaTeX have only the lexer: on gson and javapoet 306 of 309 Java files give
+Dockerfile, Java, C#, Swift, CSS, SCSS, LESS, shell, Ruby, Vue, Svelte, Haskell, F#, CMake and XML
+are, and Twig, Blade and LaTeX have only the lexer: on gson and javapoet 306 of 309 Java files give
 tree-sitter's spans, the rest two constructors, on Newtonsoft.Json, AutoMapper, serilog and MediatR
 1 246 of 1 472 C# files, the rest names the lexer declares and tree-sitter does not, `out var x`,
 and an explicit interface member's, `void IList.Insert(`, which is somebody else's; the findings are
@@ -247,13 +247,21 @@ is a value. A bracket comment opens with as many `=` as the writer likes and clo
 and every parameter are declared, and a variable `set` or `option` names, but not CMake's own,
 `CMAKE_CXX_STANDARD`, nor a private one (a scope's `unnamed`). On 2 700 files of CMake's modules,
 its own tree, zlib and a system's installed packages the findings are tree-sitter's, 504 and 639,
-line for line. Kotlin, Groovy, Scala, GraphQL, INI, PowerShell, R and Julia have rules held to their
-samples and are measured on real files, short of the bar (below). `--engine lex` reads every
-language that has rules with the lexer, and `--engine tree-sitter` every language that has a grammar
-with tree-sitter, for `orthra check`, `orthra perf`, `orthra explain` and `orthra spans <file>`,
-which prints a file's spans to diff the engines. Every fixture of the engine's dimensions runs
-through all three (`tests/dimensions.rs`), and each language is held to its sample
-(`lexical_host/tests.rs`):
+line for line. XML is markup, as HTML is, and a word that is all its element holds,
+`<version>3.11.0</version>`, is a value held to known typos (`values`); an attribute's value is read
+with its quotes, by its name as written and past a namespace's prefix, `xlink:title` (`quoted`,
+`cased`, `namespaces`); a CDATA section is read past to its `]]>`; a tag of `skip` is matched in any
+case, so the names in a project file's `<Authors>` and `<Copyright>` are no findings, as they are in
+tree-sitter's lowercase `<authors>` only. On 1 382 files of Android resources, Erlang's
+documentation and test data, XLIFF, JATS, DocBook, .NET project files and property lists the lexer's
+findings are 7 293 and tree-sitter's 7 314: the 23 those names, the one the lexer's alone a document
+of two roots, whose second tree-sitter's error recovery loses. Kotlin, Groovy, Scala, GraphQL, INI,
+PowerShell, R and Julia have rules held to their samples and are measured on real files, short of
+the bar (below). `--engine lex` reads every language that has rules with the lexer, and
+`--engine tree-sitter` every language that has a grammar with tree-sitter, for `orthra check`,
+`orthra perf`, `orthra explain` and `orthra spans <file>`, which prints a file's spans to diff the
+engines. Every fixture of the engine's dimensions runs through all three (`tests/dimensions.rs`),
+and each language is held to its sample (`lexical_host/tests.rs`):
 
 - **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
   two engines report the same, line for line. 259 of orthra's 287 Rust files give the same spans to
@@ -395,8 +403,7 @@ through all three (`tests/dimensions.rs`), and each language is held to its samp
   parameters), Zig (`[]const u8`), Elixir (atoms and keywords as values), OCaml and Elm (a
   function's space-separated parameters, which Haskell's and F#'s `curried` and layout now read,
   `greet person n =`), Erlang (a function named once, at its first clause), Objective-C (selectors
-  and blocks), XML (an element's one word of text as a value), HCL (a block's string labels) and Nix
-  (attribute paths and formals).
+  and blocks), HCL (a block's string labels) and Nix (attribute paths and formals).
 
 When the lexer reads every language as well as tree-sitter, measured this way, tree-sitter and its
 grammars leave orthra.

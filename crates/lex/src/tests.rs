@@ -346,3 +346,4 @@ mod strings;
 mod templates;
 mod tex;
 mod typed;
+mod xml;

@@ -3,14 +3,18 @@
 
 [markup]
 entity = "&"
-# Android's `android:text`, XAML's `Text`, and the XML-wide `title` and `alt`.
+# `<version>3.11.0</version>`, `<key>CFBundleName</key>`: a word that is all its element holds is a
+# value, held to known typos; a word beside other markup, `Use <b>this</b> one`, is prose.
+values = true
+quoted = true
+# Android's `android:text`, XAML's `Text`, and the XML-wide `title` and `alt`, matched as written
+# and past a namespace's prefix: `xlink:title`, `android:hint`.
+cased = true
+namespaces = true
 attributes = [
   "text", "title", "label", "hint", "summary", "description", "alt", "tooltip", "contentDescription",
-  "prompt", "subtitle", "message", "Text", "Title", "Content", "Header", "ToolTip", "Description",
-  "Label", "Caption", "Summary",
-  "android:text", "android:title", "android:label", "android:hint", "android:summary",
-  "android:description", "android:contentDescription", "android:prompt", "android:subtitle",
-  "android:message", "android:tooltipText",
+  "prompt", "subtitle", "message", "tooltipText", "Text", "Title", "Content", "Header", "ToolTip",
+  "Description", "Label", "Caption", "Summary",
 ]
 # Code or a placeholder in a sentence, and the people a manifest names.
 skip = [

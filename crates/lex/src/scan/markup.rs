@@ -11,6 +11,12 @@ use crate::{
     rules::{Embed, Markup},
 };
 
+/// Whether `text` is one word, with no space in it, past the spaces around it.
+fn one_word(text: &str) -> bool {
+    let word = text.trim();
+    !word.is_empty() && !word.contains(char::is_whitespace)
+}
+
 /// A tag's attribute, as read: its name, and its quoted value's range.
 struct Attribute {
     name: (usize, usize),
@@ -24,6 +30,8 @@ impl<'r> Scanner<'r, '_> {
         let rules = self.rules;
         let mut text = 0;
         let mut at = 0;
+        // Where the last start tag ended: text from there to an end tag is all its element holds.
+        let mut opened = None;
         while at < len {
             let Some(next) = self.next_stop(at, &rules.markup_stops) else {
                 break;
@@ -43,7 +51,11 @@ impl<'r> Scanner<'r, '_> {
                     + self.bytes[name..]
                         .iter()
                         .take(32)
-                        .take_while(|b| b.is_ascii_alphanumeric() || **b == b'#')
+                        // `&jclark-xmltest;`: an XML entity's name holds `-`, `_`, `.` and `:`.
+                        .take_while(|b| {
+                            b.is_ascii_alphanumeric()
+                                || matches!(**b, b'#' | b'-' | b'_' | b'.' | b':')
+                        })
                         .count();
                 if end > name && self.bytes.get(end) == Some(&b';') {
                     self.push(text, at, Kind::Prose);
@@ -55,6 +67,14 @@ impl<'r> Scanner<'r, '_> {
                 continue;
             }
             let rest = &self.text[at..];
+            // `<![CDATA[ if (a > b) ]]>`: somebody's script, SQL or markup, no text, to its own
+            // close.
+            if rest.starts_with("<![CDATA[") {
+                self.push(text, at, Kind::Prose);
+                at = memmem::find(&self.bytes[at + 9..], b"]]>").map_or(len, |i| at + 9 + i + 3);
+                text = at;
+                continue;
+            }
             if rest.starts_with("<!--") {
                 self.push(text, at, Kind::Prose);
                 let end =
@@ -87,7 +107,17 @@ impl<'r> Scanner<'r, '_> {
                 continue;
             }
             if rest.starts_with("</") || rest.starts_with("<!") || rest.starts_with("<?") {
-                self.push(text, at, Kind::Prose);
+                // `<version>3.11.0</version>`: a word that is all its element holds is a value.
+                let kind = if markup.values
+                    && rest.starts_with("</")
+                    && opened == Some(text)
+                    && one_word(&self.text[text..at])
+                {
+                    Kind::Value
+                } else {
+                    Kind::Prose
+                };
+                self.push(text, at, kind);
                 at = memchr::memchr(b'>', &self.bytes[at..]).map_or(len, |i| at + i + 1);
                 text = at;
                 continue;
@@ -102,27 +132,44 @@ impl<'r> Scanner<'r, '_> {
             let tag = &self.text[name.0..name.1];
             for attribute in &attributes {
                 let named = &self.text[attribute.name.0..attribute.name.1];
-                let read = markup
-                    .attributes
-                    .iter()
-                    .any(|a| a.eq_ignore_ascii_case(named))
-                    || markup.when.iter().any(|when| {
-                        when.tag.eq_ignore_ascii_case(tag)
-                            && when.attribute.eq_ignore_ascii_case(named)
-                            && attributes.iter().any(|other| {
-                                let key = &self.text[other.name.0..other.name.1];
-                                when.keys.iter().any(|k| k.eq_ignore_ascii_case(key))
-                                    && other.value.is_some_and(|(from, to)| {
-                                        let value = &self.text[from..to];
-                                        when.values.iter().any(|v| v.eq_ignore_ascii_case(value))
-                                    })
-                            })
-                    });
-                if read && let Some((from, to)) = attribute.value {
+                // `xlink:title`: the name past its namespace's prefix.
+                let local = match named.rsplit_once(':') {
+                    Some((_, local)) if markup.namespaces => local,
+                    _ => named,
+                };
+                let read = markup.attributes.iter().any(|a| {
+                    if markup.cased {
+                        **a == *named || **a == *local
+                    } else {
+                        a.eq_ignore_ascii_case(named) || a.eq_ignore_ascii_case(local)
+                    }
+                }) || markup.when.iter().any(|when| {
+                    when.tag.eq_ignore_ascii_case(tag)
+                        && when.attribute.eq_ignore_ascii_case(named)
+                        && attributes.iter().any(|other| {
+                            let key = &self.text[other.name.0..other.name.1];
+                            when.keys.iter().any(|k| k.eq_ignore_ascii_case(key))
+                                && other.value.is_some_and(|(from, to)| {
+                                    let value = &self.text[from..to];
+                                    when.values.iter().any(|v| v.eq_ignore_ascii_case(value))
+                                })
+                        })
+                });
+                if read && let Some((mut from, mut to)) = attribute.value {
+                    // `android:text="OK"`, its quotes in it, as tree-sitter-xml's value.
+                    if markup.quoted
+                        && from > 0
+                        && matches!(self.bytes[from - 1], b'"' | b'\'')
+                        && self.bytes.get(to) == Some(&self.bytes[from - 1])
+                    {
+                        from -= 1;
+                        to += 1;
+                    }
                     self.value_text(from, to);
                 }
             }
             at = end;
+            opened = (!closed).then_some(end);
             if !closed
                 && markup
                     .skip

@@ -448,6 +448,10 @@ impl Rules {
                 attributes: strings(markup.get("attributes"), "markup.attributes")?,
                 skip: strings(markup.get("skip"), "markup.skip")?,
                 when: Vec::new(),
+                values: flag(markup.get("values"), "markup.values")?,
+                quoted: flag(markup.get("quoted"), "markup.quoted")?,
+                cased: flag(markup.get("cased"), "markup.cased")?,
+                namespaces: flag(markup.get("namespaces"), "markup.namespaces")?,
             };
             for when in tables(markup.get("when"), "markup.when")? {
                 read.when.push(When {

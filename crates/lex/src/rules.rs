@@ -89,6 +89,12 @@
 //! entity = "&"                           # `&amp;` cuts the text; it is no part of a word
 //! attributes = ["alt", "title"]          # whose quoted value is text a reader reads
 //! skip = ["code", "pre"]                 # elements whose content is not the page's words
+//! values = true                          # an element's text that is all it holds, with no space
+//!                                        # in it, is a value: `<version>3.11.0</version>`
+//! quoted = true                          # an attribute's value is text with its quotes
+//! cased = true                           # an attribute's name is matched as written: XML's
+//!                                        # `header` is no XAML `Header`
+//! namespaces = true                      # and past its namespace's prefix: `xlink:title`
 //! [[markup.when]]
 //! tag = "meta"                           # `<meta name="description" content="...">`: the value
 //! attribute = "content"                  # of `attribute` is text when one of `keys` has one of
@@ -540,6 +546,14 @@ pub(crate) struct Markup {
     pub(crate) attributes: Vec<Box<str>>,
     pub(crate) skip: Vec<Box<str>>,
     pub(crate) when: Vec<When>,
+    /// An element's text that is all it holds, one word, is a value: see `values`.
+    pub(crate) values: bool,
+    /// An attribute's value is read with its quotes: see `quoted`.
+    pub(crate) quoted: bool,
+    /// An attribute's name is matched as written: see `cased`.
+    pub(crate) cased: bool,
+    /// An attribute's name is matched past its namespace's prefix: see `namespaces`.
+    pub(crate) namespaces: bool,
 }
 
 #[derive(Debug)]
