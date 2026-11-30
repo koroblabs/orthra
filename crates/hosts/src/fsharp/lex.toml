@@ -1,6 +1,11 @@
 # Where prose is in F#, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
 # as rules. Comments, XML doc, strings, and the names a file declares.
 
+# A name may end in primes, `xs'`, and one is written whole between double backticks, its spaces
+# in it: a test's ``parses a flag`` ().
+identifier = "'"
+quoted = "``"
+
 reserved = [
   "abstract", "and", "as", "begin", "class", "do", "done", "else", "end", "exception", "extern",
   "fun", "function", "if", "in", "inherit", "inline", "interface", "internal", "lazy", "let",
@@ -22,11 +27,14 @@ close = "*)"
 nested = true
 not = ["(*)"]
 
-# An attribute holds a type's name and arguments, and is read past: `[<Literal>]`.
+# An attribute holds a type's name and arguments, and is read past, its strings whole:
+# `[<Literal>]`, `[<Obsolete("Use [<Separator>] instead")>]`.
 [[string]]
 open = "[<"
 close = ">]"
 skip = true
+annotation = true
+holds = '"'
 # A verbatim string is a path or a pattern more often than text, and an interpolated one holds
 # code between its braces: neither is read.
 [[string]]
@@ -51,22 +59,85 @@ whole = true
 open = '"'
 escape = '\'
 whole = true
+# A byte string, `"GATTACA"B`, is data.
+suffixes = ["B"]
 
 # `'a'` is a character, and `'a` a type variable.
 [[char]]
 quote = "'"
 escape = '\'
 
+# A directive's line is the compiler's, to its end: `#nowarn 44`, `#r "nuget: Argu"`, `#if DEBUG`.
+[[string]]
+open = "#nowarn"
+close = "\n"
+skip = true
+[[string]]
+open = "#warnon"
+close = "\n"
+skip = true
+[[string]]
+open = "#r "
+close = "\n"
+skip = true
+[[string]]
+open = "#load"
+close = "\n"
+skip = true
+[[string]]
+open = "#if"
+close = "\n"
+skip = true
+# The preprocessor's other branch, `#else` to `#endif`, is one node to tree-sitter-fsharp, and
+# nothing in it is read: the code of one branch, not both.
+[[string]]
+open = "#else"
+close = "#endif"
+skip = true
+[[string]]
+open = "#endif"
+close = "\n"
+skip = true
+[[string]]
+open = "#elif"
+close = "\n"
+skip = true
+[[string]]
+open = "#light"
+close = "\n"
+skip = true
+[[string]]
+open = "#line"
+close = "\n"
+skip = true
+[[string]]
+open = "#time"
+close = "\n"
+skip = true
+[[string]]
+open = "#I "
+close = "\n"
+skip = true
+
 # An `open` names a namespace, to the end of its line.
 [[skip]]
 word = "open"
 until = "\n"
 
-# Names being declared, never a use. A module or a namespace is a product's name.
+# Names being declared, never a use. A module or a namespace is a product's name. A type's name,
+# a member's after its object, `member this.Area`, and the first name after `let`, `val` and `and`.
 [declare]
-after = ["type", "let", "val", "and"]
-skip = ["rec", "mutable", "inline", "private", "internal", "public"]
-# A primary constructor's parameters and a function's typed ones, `add (a: int)`.
+after = ["type", "let", "and", "member", "override", "default"]
+# Read past to the name; an access modifier is not, `let private run x`, whose name
+# tree-sitter-fsharp's query does not reach.
+skip = ["rec", "mutable", "inline", "static"]
+qualified = ["."]
+# A member's name is declared after its object only, `member this.Area`, and not a static one's.
+members = ["member", "override", "default"]
+# A name is followed by `:`, and not by an upcast's `:>` nor a type test's `:?`.
+named = ":"
+# A function's and a member's typed parameters, each bracket of them, `add (a: int) (b: int)`, and
+# a type's primary constructor's.
 [[declare.scope]]
 after = "type"
 open = "("
@@ -75,8 +146,54 @@ mark = "named"
 after = "let"
 open = "("
 mark = "named"
+again = true
+generics = true
+cancel = ["="]
+[[declare.scope]]
+after = "member"
+open = "("
+mark = "named"
+again = true
+generics = true
+cancel = ["="]
+[[declare.scope]]
+after = "override"
+open = "("
+mark = "named"
+again = true
+cancel = ["="]
 # A record type's fields.
 [[declare.scope]]
 after = "type"
 open = "{"
 mark = "named"
+# A union's cases, `| Circle of float`, up to its members.
+[[declare.list]]
+after = "type"
+mark = "keywords"
+keywords = ["|"]
+ends = ["member", "with", "interface", "static", "override", "default", "let", "val", "new"]
+# A lambda's parameters, `fun x y -> ...`, and its typed ones, `fun (ctx: HttpContext) ->`.
+[[declare.list]]
+after = "fun"
+mark = "words"
+until = "->"
+[[declare.scope]]
+after = "fun"
+open = "("
+mark = "named"
+again = true
+cancel = ["->"]
+
+# A `let` declares its function and every curried parameter before its `=`, `let add x y = ...`,
+# and none in brackets nor of a tuple; inside a computation expression's braces as well,
+# `let! value = ...`; and not a `use`. A statement goes on over the lines indented further than
+# it.
+[declare.statements]
+ends = "layout"
+heads = ["let", "and"]
+nested = true
+assign = ["="]
+curried = true
+# A return type's annotation, `let run input : Task<R> =`: the names wait for the `=`.
+guards = [":"]

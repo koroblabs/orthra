@@ -399,7 +399,10 @@ HCL, INI, XML, Protocol Buffers, GraphQL, Make. Over a budget, and measured agai
   read by the lexer now (2026-11-30): containers' keystroke p95 went from 12.0 to 0.85 ms, its
   slowest from 47.6 to 8.3 (a reStructuredText page's, which tree-sitter still parses whole), cold
   from 29.6 to 4.7 ms per 2 000 lines and RSS from 24.8 to 17.2 MB; pandoc's p95 from 2.25 to 0.16.
-  CMake's `#[=[ ]=]` docs are one node each, 17 ms p95. PowerShell's parse puts it at 5 ms.
+  F# too: on FsToolkit.ErrorHandling and Giraffe a keystroke's p95 went from 5.4 and 5.6 ms to 0.15
+  and 0.26, the slowest from 21.2 and 12.9 to 0.54 and 1.07, cold from 43.5 and 39.8 ms per 2 000
+  lines to 3.4 and 5.5, RSS from 29.9 and 28.1 MB to 17.2 and 16.8. CMake's `#[=[ ]=]` docs are one
+  node each, 17 ms p95. PowerShell's parse puts it at 5 ms.
 - **A query's load:** Julia's at 92 to 105 ms after it was cut from 404, Elixir's at 78 (a pattern
   under its `arguments` node costs about 30 ms of tree-sitter's analysis; split into its five
   alternatives it cost more), and Dart's grammar at 25 to 97, against 50. On 2026-11-09 a

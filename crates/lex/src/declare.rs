@@ -65,6 +65,8 @@ pub(crate) struct Declarer<'a> {
     /// `qualified` follows it: then the name after the mark is the keyword's, `function M.greet`,
     /// `def self.run`.
     qualifier: Option<(TextRange, u32, bool)>,
+    /// The pending name is a member's, declared only after an object: see `members`.
+    object_member: bool,
     /// Whether the keyword pending is one of `patterns`.
     pattern: bool,
     /// Declaring the parts of a path, at this depth: `namespace App\Models`.
@@ -302,6 +304,7 @@ impl<'a> Declarer<'a> {
             pending: Pending::None,
             held: None,
             qualifier: None,
+            object_member: false,
             pattern: false,
             path: None,
             waiting: Vec::new(),
@@ -443,6 +446,7 @@ impl<'a> Declarer<'a> {
                 documented: known.is_some_and(|known| known.documented),
                 single: known.is_some_and(|known| known.single),
                 capitalized: word.starts_with(char::is_uppercase),
+                modifier: known.is_some_and(|known| known.skip),
                 opens: listed(rules.map(|rules| &rules.methods)).then(|| layout::Context {
                     methods: true,
                     signatures: listed(rules.map(|rules| &rules.signatures)),
@@ -460,6 +464,14 @@ impl<'a> Declarer<'a> {
                 layout.open(opener.unwrap_or_default());
             }
         }
+        // `| Circle of float` and then `member this.Area`: a word that ends a list.
+        let lists = &self.rules.lists;
+        self.lists.retain(|list| {
+            list.depth != depth
+                || list
+                    .until
+                    .is_none_or(|index| !lists[index].ends.iter().any(|end| &**end == word))
+        });
         self.item_word(range, reserved, variable, depth, out);
         // `type Name func(`: a scope of `next` is none after a word.
         let scopes = &self.rules.scopes;
@@ -529,7 +541,10 @@ impl<'a> Declarer<'a> {
                 for waiting in self.waiting.iter_mut().filter(|w| w.depth == depth) {
                     waiting.named |= !reserved;
                 }
-                self.qualifier = Some((range, depth, reserved));
+                // `static member Create`: a member's name with no object before it is no
+                // declaration of these rules, as one that is a keyword is none.
+                let member = std::mem::take(&mut self.object_member);
+                self.qualifier = Some((range, depth, reserved || member));
                 return;
             }
             if !reserved {
@@ -651,6 +666,7 @@ impl<'a> Declarer<'a> {
             } else {
                 self.pending = Pending::Name;
                 self.pattern = known.pattern;
+                self.object_member = known.member;
             }
         } else if known.bang {
             self.pending = Pending::Bang;
@@ -672,7 +688,7 @@ impl<'a> Declarer<'a> {
             let mut frame = Frame::new(list.mark.clone(), depth, depth);
             frame.strict |= matches!(list.mark, Mark::First);
             frame.object = list.object.clone();
-            frame.until = list.until.is_some().then_some(index);
+            frame.until = (list.until.is_some() || !list.ends.is_empty()).then_some(index);
             frame.strings = list.strings;
             self.lists.push(frame);
         }

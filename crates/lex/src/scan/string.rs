@@ -57,7 +57,7 @@ impl Scanner<'_, '_> {
             if skipped {
                 self.skip_at = None;
                 self.declarer.skipped_string();
-            } else {
+            } else if !rule.annotation {
                 self.declarer.value(self.depth, self.out);
             }
             // A string uncut is one span, unless it interpolates: then one between its
@@ -71,6 +71,18 @@ impl Scanner<'_, '_> {
                 } else {
                     end
                 };
+                // `"GATTACA"B`: a byte string, no text, read past with its suffix.
+                if let Some(suffix) = rule
+                    .suffixes
+                    .iter()
+                    .find(|suffix| self.text[end..].starts_with(&***suffix))
+                {
+                    let past = end + suffix.len();
+                    self.push(start, past, Kind::Skip);
+                    self.at = past;
+                    self.value_ended = true;
+                    return true;
+                }
                 let kind = if doc && self.ends_statement(end) {
                     Kind::Doc
                 } else if self.declarer.in_directive() {
@@ -192,6 +204,10 @@ impl Scanner<'_, '_> {
                 at += 1;
                 continue;
             }
+            if rule.holds == Some(self.bytes[at]) {
+                at = self.held_end(at);
+                continue;
+            }
             let c = self.char_at(at);
             if !raw && Some(c) == rule.escape {
                 if !self.is_escape(at, &rule.escapes) {
@@ -250,12 +266,31 @@ impl Scanner<'_, '_> {
                 at += 1;
                 continue;
             }
+            if rule.holds == Some(self.bytes[at]) {
+                at = self.held_end(at);
+                continue;
+            }
             let c = self.char_at(at);
             at = if !raw && Some(c) == rule.escape && self.is_escape(at, &rule.escapes) {
                 self.escape_end(at)
             } else {
                 at + c.len_utf8()
             };
+        }
+        self.bytes.len()
+    }
+
+    /// Past the string a string holds from its quote at `at`, its backslash escapes in it: an
+    /// attribute's `"... >] ..."`.
+    fn held_end(&self, at: usize) -> usize {
+        let quote = self.bytes[at];
+        let mut end = at + 1;
+        while let Some(&byte) = self.bytes.get(end) {
+            match byte {
+                b'\\' => end += 2,
+                _ if byte == quote => return end + 1,
+                _ => end += 1,
+            }
         }
         self.bytes.len()
     }

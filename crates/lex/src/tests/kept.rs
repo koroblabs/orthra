@@ -4,6 +4,7 @@
 use lspkit_fuzz::Edits;
 
 use super::{
+    fsharp::FSHARP,
     haskell::HASKELL,
     ruby::RUBY,
     statements::{GO, PYTHON, SHELL},
@@ -328,6 +329,31 @@ main = do
     pure doubled) items
 "##;
 
+/// What edits to F# are made of: a binding's keywords and marks, braces, an attribute, a quoted
+/// name, a branch of the preprocessor.
+const FSHARP_PALETTE: &[&str] = &[
+    "\n", "    ", " ", "let ", "let! ", "member ", "fun ", "->", "=", ":", "|", "{", "}", "(", ")",
+    "[<", ">]", "``", "\"", "#else\n", "#endif\n", "x",
+];
+
+const MODULE_FS: &str = r##"module M
+
+type Shape =
+    | Circle of float
+    | [<Hidden>] Square
+    member this.Area = 1
+
+let rec factorial n : int = 1
+let ``parses a flag`` () = List.map (fun item rest -> item)
+let run = task { let! value = fetch (url :> obj) }
+#if DEBUG
+let shown = 1
+#else
+let secnd = 2
+#endif
+let alu = "GATTACA"B
+"##;
+
 /// Seeded edits to `text`, scanned after every `every` of them, both ways.
 fn sweep(rules: &str, text: &str, seed: u64, every: usize) {
     sweep_with(rules, text, seed, every, PALETTE);
@@ -462,5 +488,13 @@ fn a_kept_scan_of_haskell_is_a_fresh_one_after_every_edit() {
     for seed in 1..=12 {
         sweep_with(HASKELL, MODULE_HS, seed, 1, LAYOUT_PALETTE);
         sweep_with(HASKELL, MODULE_HS, seed + 100, 3, LAYOUT_PALETTE);
+    }
+}
+
+#[test]
+fn a_kept_scan_of_fsharp_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep_with(FSHARP, MODULE_FS, seed, 1, FSHARP_PALETTE);
+        sweep_with(FSHARP, MODULE_FS, seed + 100, 3, FSHARP_PALETTE);
     }
 }

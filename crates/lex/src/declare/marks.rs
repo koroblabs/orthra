@@ -59,10 +59,11 @@ impl Declarer<'_> {
             }
         }
         self.item_mark(mark, depth, out);
-        // A scope of `again` ends at a `,`: `(func(a int) error, b)`.
+        // A scope of `again` ends at a `,`: `(func(a int) error, b)`; not at one between its
+        // type's parameters, F#'s `let ignore<'ok, 'error> (tro: ...)`.
         let scopes = &self.rules.scopes;
         self.waiting
-            .retain(|w| w.depth != depth || mark != "," || !scopes[w.scope].again);
+            .retain(|w| w.depth != depth || mark != "," || !scopes[w.scope].again || w.angle > 0);
         for waiting in self.waiting.iter_mut().filter(|w| w.depth == depth) {
             waiting.name = None;
         }
@@ -267,7 +268,7 @@ impl Declarer<'_> {
             let list = &self.rules.lists[index];
             if &*list.after == mark {
                 let mut frame = Frame::new(list.mark.clone(), depth, depth);
-                frame.until = list.until.is_some().then_some(index);
+                frame.until = (list.until.is_some() || !list.ends.is_empty()).then_some(index);
                 frame.strings = list.strings;
                 self.lists.push(frame);
             }

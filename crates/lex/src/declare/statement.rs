@@ -39,6 +39,8 @@ pub(super) struct Statement {
     function: Option<TextRange>,
     /// Its names are every name before the assign, a curried function's and its parameters'.
     curried: bool,
+    /// A keyword of `heads` begins one inside brackets too.
+    nested: bool,
     /// What the block it is in holds, by the layout: see `layout.rs`.
     pub(super) context: Context,
     /// It opened with one of `methods`: what the block it opens holds.
@@ -72,6 +74,9 @@ pub(super) struct Said {
     pub(super) capitalized: bool,
     /// One of `methods`, and what the block a statement it opens opens holds.
     pub(super) opens: Option<Context>,
+    /// One the rules read past, `rec`, `inline`: right after a keyword of `heads`, still the
+    /// statement's start.
+    pub(super) modifier: bool,
 }
 
 impl Statement {
@@ -90,6 +95,7 @@ impl Statement {
             valued: false,
             function: None,
             curried: rules.curried,
+            nested: rules.nested,
             context: Context::default(),
             opener: None,
             signed: false,
@@ -115,6 +121,11 @@ impl Statement {
         // What ends a line decides its newline at any depth, as Go's semicolons are inserted.
         self.valued = true;
         if depth != self.depth {
+            // F#'s `task { let! value = ... }`: a statement begins inside the brackets.
+            if self.nested && said.head {
+                self.restart(depth);
+                self.keyword = true;
+            }
             return false;
         }
         self.colon = false;
@@ -141,6 +152,8 @@ impl Statement {
                 }
             }
             State::Guarded => {}
+            // `let rec go x = ...`: the names are still to come.
+            State::Start if self.keyword && said.modifier => {}
             State::Start if said.reserved => {
                 self.keyword = true;
                 self.header |= said.documented;
@@ -249,6 +262,8 @@ impl Statement {
     fn curried_mark(&mut self, rules: &Statements, mark: &str) -> Option<bool> {
         let guard = rules.guards.iter().any(|guard| &**guard == mark);
         match self.state {
+            // F#'s `let! value = ...`: the binding's `!`, after its keyword.
+            State::Start if self.keyword && mark == "!" => Some(false),
             // The equation's body follows, which declares nothing but in a `let` or a `where`.
             State::Names { comma: false } | State::Guarded if assigns(rules, mark) => {
                 // A method's name is somebody's: its parameters are declared, and it is not.
@@ -260,6 +275,11 @@ impl Statement {
             }
             State::Names { comma: false } if guard => {
                 self.state = State::Guarded;
+                Some(false)
+            }
+            // `let a, b = pair`: a tuple's pattern, whose names are not declared.
+            State::Names { comma: false } if mark == "," => {
+                self.off();
                 Some(false)
             }
             // `go (Just x) GT.AlignCenter`: a constructor's module, between parameters.

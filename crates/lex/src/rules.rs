@@ -10,6 +10,8 @@
 //! identifier = "$"                       # what a name holds besides letters, digits and `_`
 //! endings = "?!"                         # what a name may end with, and not begin with nor hold:
 //!                                        # Ruby's `empty?`, `merge!`, and not `!x` nor `a!=b`
+//! quoted = "``"                         # a name written whole between two of these, its spaces
+//!                                        # in it: F#'s ``parses a flag`` ()
 //! directives = ["NOLINT", "SPDX-"]       # a comment whose text begins with one of these is a
 //!                                        # tool's, and no prose: `// NOLINT(...)`
 //! regex = { after = ["return"] }         # a `/` where a value begins opens a regular expression:
@@ -136,6 +138,12 @@
 //! [[string]]
 //! open = "`"
 //! skip = true                            # read past, and nothing in it checked
+//! annotation = true                      # and no value either, between a keyword and its name:
+//!                                        # F#'s `| [<Hidden>] Verbose`
+//! suffixes = ["B"]                       # written right after its close, one of these makes it
+//!                                        # no text, read past: F#'s byte string, `"GATTACA"B`
+//! holds = '"'                            # the strings it holds are read past whole for its close:
+//!                                        # `[<Obsolete("Use [<Separator>] instead")>]`
 //!
 //! [[heredoc]]
 //! open = "<<<"                           # `<<<END` ... `END`
@@ -172,6 +180,9 @@
 //!                                        # are the names in the `(...)` before it, or before a body
 //!                                        # when a name comes first: a method's `area(scale) {`
 //! assign = true                          # a variable right before `=` is declared
+//! members = ["member"]                  # of `after`, whose name is declared only after an object
+//!                                        # and a mark of `qualified`: F#'s `member this.Area`,
+//!                                        # and not `static member Create`
 //! named = "::"                          # what a name is followed by for `mark = "named"`: a
 //!                                        # `:`, unless given, Haskell's `{ name :: String }`
 //! closure = "|"                          # names between two of these where a value begins:
@@ -211,6 +222,7 @@
 //! single = [":", "in"]                   # one name alone, before one of these: `count: int`,
 //!                                        # `for item in items`
 //! heads = ["for", "if"]                  # keywords after which the statement's names begin
+//! nested = true                          # and inside brackets too: F#'s `let` in `task { }`
 //! blocks = ["{"]                         # brackets inside which statements begin
 //! begin = [":"]                          # marks after which a statement begins, in one a
 //!                                        # keyword opens: `else: total = 0`
@@ -278,6 +290,7 @@
 //! object = "keys"                        # an object assigned in it, `= { ... }`, and its mark
 //! until = ":"                            # what ends it besides a `;`: a lambda's parameters
 //! strings = true                         # a string in it is skipped: an import's path
+//! ends = ["member", "with"]              # words that end it: a union's cases, before its members
 //!
 //! [[skip]]
 //! word = "cfg"
@@ -326,6 +339,8 @@ pub struct Rules {
     pub(crate) endings: Box<str>,
     /// What a tool's comment begins with: see `directives`.
     pub(crate) directives: Vec<Box<str>>,
+    /// What a name written whole is quoted with: see `quoted`.
+    pub(crate) quoted: Option<Box<str>>,
     /// Whether a `/` where a value begins opens a regular expression.
     pub(crate) regex: bool,
     /// Whether a regular expression may go on over lines.
@@ -393,6 +408,8 @@ pub(crate) struct Word {
     pub(crate) path: bool,
     /// The name after it is a pattern's.
     pub(crate) pattern: bool,
+    /// One of `members`: its name is declared only after an object, `member this.Area`.
+    pub(crate) member: bool,
     /// A keyword written with a `!` after it: `macro_rules!`.
     pub(crate) bang: bool,
     pub(crate) scopes: Vec<usize>,
@@ -548,6 +565,12 @@ pub(crate) struct StringRule {
     pub(crate) value: bool,
     /// Its close written twice is a character of it.
     pub(crate) doubled: bool,
+    /// An annotation, read past and nothing to what declares: F#'s `[<Literal>]`.
+    pub(crate) annotation: bool,
+    /// The quote of the strings it holds, read past whole for its close: see `holds`.
+    pub(crate) holds: Option<u8>,
+    /// What written right after its close makes it no text: see `suffixes`.
+    pub(crate) suffixes: Vec<Box<str>>,
     /// The bracket its `open` ends with, which nests in it: see `nest`.
     pub(crate) nests: Option<u8>,
     /// In an interpolation, what follows this at its depth is a format's spec, and no code:
@@ -574,8 +597,9 @@ impl StringRule {
         escape: Option<char>,
         interpolate: &[Interpolation],
         nests: Option<u8>,
+        holds: Option<u8>,
     ) -> Vec<u8> {
-        let mut stops: Vec<u8> = close.bytes().take(1).chain(nests).collect();
+        let mut stops: Vec<u8> = close.bytes().take(1).chain(nests).chain(holds).collect();
         let mut first = |text: &str| stops.extend(text.bytes().take(1));
         if let Some(escape) = escape {
             first(escape.encode_utf8(&mut [0; 4]));
@@ -656,6 +680,8 @@ pub(crate) struct Declare {
     pub(crate) qualified: Vec<Box<str>>,
     /// What a name of `mark = "named"` is followed by: a `:` that is no `::`, unless given.
     pub(crate) named: Option<Box<str>>,
+    /// Keywords of `after` whose name is declared only after an object: see `members`.
+    pub(crate) members: Vec<Box<str>>,
     pub(crate) typed: Option<Typed>,
     pub(crate) statements: Option<Statements>,
     pub(crate) scopes: Vec<Scope>,
@@ -679,6 +705,8 @@ pub(crate) struct Statements {
     pub(crate) functions: bool,
     pub(crate) indexed: bool,
     pub(crate) separators: Vec<Box<str>>,
+    /// A keyword of `heads` begins a statement inside brackets too: F#'s `let` in `task { }`.
+    pub(crate) nested: bool,
     /// The keywords after which a block of the layout begins: see `ends = "layout"`.
     pub(crate) layout: Vec<Box<str>>,
     /// Every name before the assign is declared: a function's and its parameters'.
@@ -788,6 +816,8 @@ pub(crate) struct List {
     pub(crate) object: Option<Mark>,
     /// The mark that ends it, besides a `;`.
     pub(crate) until: Option<Box<str>>,
+    /// The words that end it: F#'s `member` after a union's cases.
+    pub(crate) ends: Vec<Box<str>>,
     /// A string at its names' depth is skipped: an import's path.
     pub(crate) strings: bool,
 }

@@ -263,6 +263,13 @@ impl<'r, 't> Scanner<'r, 't> {
                 self.declarer
                     .token(to_size(self.base + self.at), self.depth);
             }
+            // F#'s ``parses a flag``: a name written whole, its spaces in it.
+            if let Some(quote) = self.rules.quoted.as_deref()
+                && self.bytes[self.at..].starts_with(quote.as_bytes())
+                && self.quoted_name(quote)
+            {
+                continue;
+            }
             // Most bytes start nothing a rule reads, and are passed without asking one.
             let starts = self.rules.first[usize::from(byte)];
             if starts != 0 {
@@ -421,6 +428,31 @@ impl<'r, 't> Scanner<'r, 't> {
                 .any(|rule| rest.starts_with(&*rule.open))
         }) || (starts & (Starts::REGEX | Starts::JSX) != 0
             && self.bytes.get(at + 1).is_some_and(|next| *next != b'='))
+    }
+
+    /// The name at `self.at` written between two `quote`s on one line, read as a word: whether
+    /// one is there.
+    fn quoted_name(&mut self, quote: &str) -> bool {
+        let start = self.at + quote.len();
+        let line =
+            memchr::memchr(b'\n', &self.bytes[start..]).map_or(self.bytes.len(), |i| start + i);
+        let Some(close) = memchr::memmem::find(&self.bytes[start..line], quote.as_bytes()) else {
+            return false;
+        };
+        let end = start + close;
+        // Its closing quotes in the name's range, as tree-sitter-fsharp gives it: `parses``.
+        self.declarer.word(
+            self.range(start, end + quote.len()),
+            &self.text[start..end],
+            false,
+            self.depth,
+            false,
+            true,
+            self.out,
+        );
+        self.value_ended = true;
+        self.at = end + quote.len();
+        true
     }
 
     /// Whether a comment opens at `at`.

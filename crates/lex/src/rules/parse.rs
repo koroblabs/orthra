@@ -27,6 +27,7 @@ impl Rules {
                 None => None,
             },
             directives: strings(table.get("directives"), "directives")?,
+            quoted: text_of(table.get("quoted"), "quoted")?,
             ..Rules::default()
         };
         let identifier = text_of(table.get("identifier"), "identifier")?.unwrap_or_default();
@@ -105,11 +106,18 @@ impl Rules {
             } else {
                 None
             };
+            let holds = match char_of(string.get("holds"), "string.holds")? {
+                Some(quote) if quote.is_ascii() => Some(quote as u8),
+                Some(quote) => {
+                    return Err(format!("a string holds strings of {quote:?}, not ASCII"));
+                }
+                None => None,
+            };
             let stops = match raw {
                 Some((_, quote)) => {
-                    StringRule::stops_of(quote.encode_utf8(&mut [0; 4]), None, &[], None)
+                    StringRule::stops_of(quote.encode_utf8(&mut [0; 4]), None, &[], None, None)
                 }
-                None => StringRule::stops_of(&close, escape, &interpolate, nests),
+                None => StringRule::stops_of(&close, escape, &interpolate, nests, holds),
             };
             rules.strings.push(StringRule {
                 close,
@@ -126,6 +134,9 @@ impl Rules {
                     .map_or(Ok(true), |cut| flag(Some(cut), "string.cut"))?,
                 value: flag(string.get("value"), "string.value")?,
                 doubled: flag(string.get("doubled"), "string.doubled")?,
+                annotation: flag(string.get("annotation"), "string.annotation")?,
+                holds,
+                suffixes: strings(string.get("suffixes"), "string.suffixes")?,
                 nests,
                 spec: char_of(string.get("spec"), "string.spec")?,
                 stops,
@@ -181,6 +192,7 @@ impl Rules {
                 postfix: strings(declare.get("postfix"), "declare.postfix")?,
                 qualified: strings(declare.get("qualified"), "declare.qualified")?,
                 named: text_of(declare.get("named"), "declare.named")?,
+                members: strings(declare.get("members"), "declare.members")?,
                 typed: match declare.get("typed") {
                     None => None,
                     Some(typed) => Some(Typed {
@@ -247,6 +259,7 @@ impl Rules {
                             statements.get("separators"),
                             "declare.statements.separators",
                         )?,
+                        nested: flag(statements.get("nested"), "declare.statements.nested")?,
                         layout: strings(statements.get("layout"), "declare.statements.layout")?,
                         curried: flag(statements.get("curried"), "declare.statements.curried")?,
                         guards: strings(statements.get("guards"), "declare.statements.guards")?,
@@ -296,6 +309,7 @@ impl Rules {
                         None => None,
                     },
                     until: text_of(list.get("until"), "declare.list.until")?,
+                    ends: strings(list.get("ends"), "declare.list.ends")?,
                     strings: flag(list.get("strings"), "declare.list.strings")?,
                 });
             }
@@ -493,6 +507,9 @@ impl Rules {
         }
         for word in &declare.patterns {
             words.entry(word.clone()).or_default().pattern = true;
+        }
+        for word in &declare.members {
+            words.entry(word.clone()).or_default().member = true;
         }
         for (index, scope) in declare.scopes.iter().enumerate() {
             words
