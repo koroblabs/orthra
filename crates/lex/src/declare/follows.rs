@@ -31,7 +31,15 @@ impl Declarer<'_> {
     }
 
     /// A newline that a `\\` continues does not end a statement.
-    pub(crate) fn newline(&mut self, depth: u32, continued: bool, out: &mut Vec<Token>) {
+    /// `line` is where the next line starts, and how far in its first word is: what the layout
+    /// reads.
+    pub(crate) fn newline(
+        &mut self,
+        depth: u32,
+        continued: bool,
+        line: Option<(orthra_text::TextSize, u32)>,
+        out: &mut Vec<Token>,
+    ) {
         if let Some(typed) = &mut self.typed {
             typed.newline(depth);
         }
@@ -50,10 +58,27 @@ impl Declarer<'_> {
                 .statement
                 .as_ref()
                 .is_some_and(|statement| statement.valued),
+            Some(Ends::Layout) => {
+                let read = self
+                    .layout
+                    .as_mut()
+                    .zip(line)
+                    .map(|(layout, (start, column))| layout.line(start, column));
+                if read == Some(super::layout::Line::Resumes)
+                    && let Some(statement) = &mut self.statement
+                {
+                    statement.resume();
+                }
+                read == Some(super::layout::Line::Begins)
+            }
             _ => false,
         };
         if ends {
             self.mark(";", depth, false, out);
+            // The next statement is the block's the line is in.
+            if let (Some(layout), Some(statement)) = (&self.layout, &mut self.statement) {
+                statement.context = layout.context();
+            }
         }
         if let Some(member) = self.member
             && !member.key

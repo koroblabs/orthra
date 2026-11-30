@@ -1,16 +1,30 @@
 # Where prose is in Haskell, for the lexer (`orthra-lex`): what `spell.scm` captures with
 # tree-sitter, as rules. Comments, Haddock, the text of strings, and the names a file declares.
 
+# A name may end in primes, `foldr'`, `xs''`: part of it, and no character's quote; and in a
+# hash, GHC's `I#` and `x#`.
+identifier = "'#"
+
 # Words never declared: `data family` and `type instance` are not a type's name.
 reserved = [
   "case", "class", "data", "default", "deriving", "do", "else", "family", "forall", "foreign", "if",
-  "import", "in", "infix", "infixl", "infixr", "instance", "let", "module", "newtype", "of", "then",
-  "type", "where",
+  "import", "in", "infix", "infixl", "infixr", "instance", "let", "module", "newtype", "of",
+  "pattern", "then", "type", "where",
 ]
 
 # Haddock: `-- |` and `-- ^`, `{-|` and `{-^`. A pragma, `{-# LANGUAGE ... #-}`, is read past below.
 [[comment]]
 open = "{-|"
+close = "-}"
+nested = true
+doc = true
+[[comment]]
+open = "{- |"
+close = "-}"
+nested = true
+doc = true
+[[comment]]
+open = "{- ^"
 close = "-}"
 nested = true
 doc = true
@@ -24,15 +38,20 @@ open = "{-"
 close = "-}"
 nested = true
 not = ["{-#"]
+# A Haddock line comment goes on over the comment lines right below it.
 [[comment]]
 open = "-- |"
 doc = true
+continues = true
 [[comment]]
 open = "-- ^"
 doc = true
-# `-->` and `--|` are operators: a `--` is a comment only when no symbol follows it.
+continues = true
+# `-->` and `--|` are operators: a `--` is a comment only when no symbol follows it. Comment lines
+# one right below the other are one comment, as they are one node to tree-sitter's grammar.
 [[comment]]
 open = "--"
+joined = true
 not = [
   "--!",
   "--#",
@@ -55,6 +74,35 @@ not = [
   "--:",
 ]
 
+# A line of the C preprocessor is no Haskell, and nothing in it is read: `#include "x.h"`, `#if`.
+[[string]]
+open = "#include"
+close = "\n"
+skip = true
+[[string]]
+open = "#if"
+close = "\n"
+skip = true
+[[string]]
+open = "#define"
+close = "\n"
+skip = true
+[[string]]
+open = "#undef"
+close = "\n"
+skip = true
+
+# The C preprocessor's other branch, `#else` or `#elif` to `#endif`, is one node to tree-sitter's
+# grammar, and nothing in it is read: the code of one branch, not both.
+[[string]]
+open = "#else"
+close = "#endif"
+skip = true
+[[string]]
+open = "#elif"
+close = "#endif"
+skip = true
+
 # A pragma is a node of its own and nothing is captured in it.
 [[string]]
 open = "{-#"
@@ -72,7 +120,46 @@ whole = true
 quote = "'"
 escape = '\'
 
-# Names being declared, never a use. Only a type's, a class's and a synonym's name can be told by
-# its keyword; functions, parameters, constructors and fields are declared by where they are.
+# Names being declared, never a use. A type's, a class's and a synonym's name by its keyword; a
+# data type's constructors after its `=` and each `|`, and its record's fields before their `::`.
 [declare]
 after = ["data", "newtype", "type", "class"]
+named = "::"
+# A name may end in a prime, `go'`, which is no quote.
+[[declare.list]]
+after = "data"
+mark = "keywords"
+keywords = ["=", "|"]
+[[declare.list]]
+after = "newtype"
+mark = "keywords"
+keywords = ["="]
+# A lambda's parameters, `\ref m -> ...`: each name, and none in brackets.
+[[declare.list]]
+after = "\\"
+mark = "words"
+until = "->"
+[[declare.scope]]
+after = "data"
+open = "{"
+mark = "named"
+[[declare.scope]]
+after = "newtype"
+open = "{"
+mark = "named"
+
+# An equation declares its function and its parameters, `greet person n = ...`, and a binding its
+# name, `quiet = 'q'`; not a constructor's pattern, nor what brackets hold, `go (Just x) acc`. A
+# statement is read by the layout: `where`, `let`, `of` and `do` open a block at their next word's
+# column. In an instance's block an equation names the class's method, which is not declared, and
+# in a class's a signature names one, `area :: a -> Int`.
+[declare.statements]
+ends = "layout"
+layout = ["where", "let", "of", "do"]
+heads = ["where", "let"]
+assign = ["="]
+curried = true
+guards = ["|"]
+methods = ["instance", "class"]
+signatures = ["class"]
+sign = "::"

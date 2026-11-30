@@ -442,6 +442,16 @@ impl Scanner<'_, '_> {
         }
         if Some(inner) == rule.escape {
             at = self.escape_end(at);
+            // Haskell's `'\x2070'`, `'\160'`, `'\SOH'`: an escape of more letters and digits
+            // than the common ones, up to the quote.
+            let more = self.bytes[at..]
+                .iter()
+                .take(10)
+                .take_while(|byte| byte.is_ascii_alphanumeric())
+                .count();
+            if self.bytes.get(at + more) == Some(&(rule.quote as u8)) {
+                at += more;
+            }
         } else if inner == rule.quote || inner == '\n' {
             return false;
         } else {

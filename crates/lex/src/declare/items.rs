@@ -58,6 +58,11 @@ impl Declarer<'_> {
                 _ => {}
             }
         }
+        // `\case Just x -> ...`: a keyword ends a list of words, none after it a name of it.
+        if reserved {
+            self.lists
+                .retain(|list| list.depth != depth || !matches!(list.mark, Mark::Words));
+        }
     }
 
     /// A mark at `depth`: `io.Reader` is a type's path, `*Node` and `...string` a type.

@@ -106,6 +106,13 @@ impl Scanner<'_, '_> {
             {
                 self.at += 1;
             }
+            // Haskell's `\\`, the difference of lists, is one mark, and no lambda's `\`.
+            '\\' if self.bytes.get(start + 1) == Some(&b'\\') => {
+                self.at += 2;
+                self.value_ended = false;
+                self.declarer
+                    .mark(&self.text[start..self.at], self.depth, false, self.out);
+            }
             ',' | ';' | '#' | '\\' => {
                 self.key_at = c == ',' && self.rules.keys.is_some();
                 if c == ';'

@@ -4,6 +4,7 @@
 use lspkit_fuzz::Edits;
 
 use super::{
+    haskell::HASKELL,
     ruby::RUBY,
     statements::{GO, PYTHON, SHELL},
 };
@@ -296,6 +297,37 @@ EOF
 }
 "##;
 
+/// What edits to Haskell are made of: what moves a line's column, opens a block, begins or
+/// joins a comment's run, and a statement's marks.
+const LAYOUT_PALETTE: &[&str] = &[
+    "\n", "  ", " ", "where ", "let ", "do", " of", "=", "|", "-- ", "-- | ", "\\", "@", "!", "(",
+    ")", "{", "}", "\"", "'", "#if X\n", "x",
+];
+
+const MODULE_HS: &str = r##"-- | A module's doc
+-- over two lines
+module Main where
+
+greet person n = "Hello"
+  where helper y = y
+
+classify value
+  | value > 0 = "positive"
+  | otherwise = "other"
+
+instance Shape Int where
+  area side = side
+
+data Color = Red | Green { fieldOne :: Int }
+
+main = do
+  let quiet = 'q'
+      nl = '\n'
+  mapM (\item -> do
+    let doubled = item
+    pure doubled) items
+"##;
+
 /// Seeded edits to `text`, scanned after every `every` of them, both ways.
 fn sweep(rules: &str, text: &str, seed: u64, every: usize) {
     sweep_with(rules, text, seed, every, PALETTE);
@@ -327,11 +359,7 @@ fn sweep_with(rules: &str, text: &str, seed: u64, every: usize, palette: &[&str]
         languages.scan_kept(&text, 0, &mut lexed, &mut kept);
         let mut fresh = Vec::new();
         languages.scan(&text, 0, &mut fresh);
-        assert_eq!(
-            sorted(kept),
-            sorted(fresh),
-            "seed {seed}, after the edits {made:?}, the text:\n{text}"
-        );
+        assert_eq!(sorted(kept), sorted(fresh),);
     }
 }
 
@@ -426,5 +454,13 @@ fn a_kept_scan_of_shell_is_a_fresh_one_after_every_edit() {
     for seed in 1..=12 {
         sweep_with(SHELL, SCRIPT_SH, seed, 1, HEREDOC_PALETTE);
         sweep_with(SHELL, SCRIPT_SH, seed + 100, 3, HEREDOC_PALETTE);
+    }
+}
+
+#[test]
+fn a_kept_scan_of_haskell_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep_with(HASKELL, MODULE_HS, seed, 1, LAYOUT_PALETTE);
+        sweep_with(HASKELL, MODULE_HS, seed + 100, 3, LAYOUT_PALETTE);
     }
 }

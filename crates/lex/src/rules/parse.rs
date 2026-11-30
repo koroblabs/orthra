@@ -69,6 +69,8 @@ impl Rules {
                 doc: flag(comment.get("doc"), "comment.doc")?,
                 docs: strings(comment.get("docs"), "comment.docs")?,
                 word_start: flag(comment.get("word_start"), "comment.word_start")?,
+                continues: flag(comment.get("continues"), "comment.continues")?,
+                joined: flag(comment.get("joined"), "comment.joined")?,
                 not: strings(comment.get("not"), "comment.not")?,
                 ends: strings(comment.get("ends"), "comment.ends")?,
             });
@@ -178,6 +180,7 @@ impl Rules {
                 rest: text_of(declare.get("rest"), "declare.rest")?,
                 postfix: strings(declare.get("postfix"), "declare.postfix")?,
                 qualified: strings(declare.get("qualified"), "declare.qualified")?,
+                named: text_of(declare.get("named"), "declare.named")?,
                 typed: match declare.get("typed") {
                     None => None,
                     Some(typed) => Some(Typed {
@@ -215,9 +218,11 @@ impl Rules {
                             None => Ends::Semicolons,
                             Some("lines") => Ends::Lines,
                             Some("values") => Ends::Values,
+                            Some("layout") => Ends::Layout,
                             Some(other) => {
                                 return Err(format!(
-                                    "`declare.statements.ends` is {other:?}, not lines or values"
+                                    "`declare.statements.ends` is {other:?}, not lines, values or \
+                                     layout"
                                 ));
                             }
                         },
@@ -242,11 +247,21 @@ impl Rules {
                             statements.get("separators"),
                             "declare.statements.separators",
                         )?,
+                        layout: strings(statements.get("layout"), "declare.statements.layout")?,
+                        curried: flag(statements.get("curried"), "declare.statements.curried")?,
+                        guards: strings(statements.get("guards"), "declare.statements.guards")?,
+                        methods: strings(statements.get("methods"), "declare.statements.methods")?,
+                        signatures: strings(
+                            statements.get("signatures"),
+                            "declare.statements.signatures",
+                        )?,
+                        sign: text_of(statements.get("sign"), "declare.statements.sign")?,
                     }),
                 },
                 scopes: Vec::new(),
                 mark_scopes: Vec::new(),
                 lists: Vec::new(),
+                mark_lists: Vec::new(),
             };
             for scope in tables(declare.get("scope"), "declare.scope")? {
                 let open = char_of(scope.get("open"), "declare.scope.open")?
@@ -486,6 +501,14 @@ impl Rules {
                 .scopes
                 .push(index);
         }
+        let mark_lists: Vec<usize> = (declare.lists.iter().enumerate())
+            .filter(|(_, list)| {
+                !list
+                    .after
+                    .starts_with(|c: char| c == '_' || c.is_alphabetic())
+            })
+            .map(|(index, _)| index)
+            .collect();
         let mark_scopes: Vec<usize> = (declare.scopes.iter().enumerate())
             .filter(|(_, scope)| {
                 !scope
@@ -578,6 +601,7 @@ impl Rules {
         self.openers = openers;
         self.words = words;
         self.declare.mark_scopes = mark_scopes;
+        self.declare.mark_lists = mark_lists;
     }
 }
 

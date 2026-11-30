@@ -97,6 +97,11 @@
 //! open = "///"
 //! doc = true                             # a doc comment
 //! word_start = true                      # it opens only where a word begins: a shell's `#`
+//! continues = true                       # a doc the line comments right after it, line by
+//!                                        # line, are part of, one doc: Haddock's `-- |`; at a
+//!                                        # line's first column, both
+//! joined = true                          # line comments one right below the other, at a line's
+//!                                        # first column, are one
 //! docs = ["func", "type"]                # a doc when it and the comments it runs with come
 //!                                        # right before one of these: Go's
 //! not = ["////"]                         # unless one of these starts here
@@ -167,6 +172,8 @@
 //!                                        # are the names in the `(...)` before it, or before a body
 //!                                        # when a name comes first: a method's `area(scale) {`
 //! assign = true                          # a variable right before `=` is declared
+//! named = "::"                          # what a name is followed by for `mark = "named"`: a
+//!                                        # `:`, unless given, Haskell's `{ name :: String }`
 //! closure = "|"                          # names between two of these where a value begins:
 //!                                        # Rust's `|a, b|`, not the `|` of `a | b`
 //! [declare.typed]                         # a name declared after its type, `char *name`, where
@@ -214,6 +221,20 @@
 //! docs = ["def", "class"]                # a string alone, the first statement of a block a
 //!                                        # statement opened by one of these holds, is a doc,
 //!                                        # and so is a file's first
+//! [declare.statements]                   # Haskell's, by its layout:
+//! ends = "layout"                        # a line at a block's column begins a statement, one
+//!                                        # indented further goes on with it, one less ends the
+//!                                        # block; a block's column is its first word's after one
+//!                                        # of `layout`
+//! layout = ["where", "let", "of", "do"]
+//! curried = true                         # every name before the `assign`, `f x y = ...`, and
+//!                                        # none in brackets, capitalized or after a `@`
+//! guards = ["|"]                         # the names wait past these for the `assign`
+//! methods = ["instance", "class"]        # in a block a statement opened by one of these, an
+//!                                        # equation names somebody's method: its parameters are
+//!                                        # declared, and its name is not
+//! signatures = ["class"]                 # and in a block of one of these, `name :: type` is the
+//! sign = "::"                            # method's name
 //!
 //! [[declare.scope]]
 //! after = "fn"                           # in the first `(` after this word, or this mark:
@@ -221,7 +242,8 @@
 //! open = "("
 //! mark = "named"                         # named: a name right before `:`; variables: every
 //!                                        # variable; first: the first name of each item;
-//!                                        # keywords: the name after one of `keywords`;
+//!                                        # keywords: the name after one of `keywords`, words
+//!                                        # or marks, `data Color = Red | Green`;
 //!                                        # after: every variable after the word `word`;
 //!                                        # params: the first name of each item, and none of an
 //!                                        # item that opens with a bracket or a value;
@@ -247,7 +269,8 @@
 //! depth = 2                              # the names one bracket further in: the fields of
 //!                                        # `Shape { Rect { width: u32 } }` (1 unless given)
 //! [[declare.list]]
-//! after = "const"                        # up to the next `;`:
+//! after = "const"                        # up to the next `;`, after this word or this mark:
+//!                                        # Haskell's lambda, `\x y -> ...`
 //! mark = "assigned"                      # assigned: a name right before `=`; after: the name
 //!                                        # after the word `word`; first: the first name after
 //!                                        # each `,`; words: every word but an option's, after a
@@ -497,6 +520,10 @@ pub(crate) struct CommentRule {
     pub(crate) docs: Vec<Box<str>>,
     /// It opens only where a word begins: a shell's `#`, and not `${name#prefix}` nor `$#`.
     pub(crate) word_start: bool,
+    /// A doc that the line comments right after it go on with: Haddock's `-- |`.
+    pub(crate) continues: bool,
+    /// Line comments of it, one right below the other, are one comment, as a grammar's node.
+    pub(crate) joined: bool,
     pub(crate) not: Vec<Box<str>>,
     pub(crate) ends: Vec<Box<str>>,
 }
@@ -627,12 +654,16 @@ pub(crate) struct Declare {
     /// Marks after a keyword's name that make it a qualifier's: the name after the last is the
     /// keyword's, `function M.greet`, `def self.run`, `class Rack::Builder`.
     pub(crate) qualified: Vec<Box<str>>,
+    /// What a name of `mark = "named"` is followed by: a `:` that is no `::`, unless given.
+    pub(crate) named: Option<Box<str>>,
     pub(crate) typed: Option<Typed>,
     pub(crate) statements: Option<Statements>,
     pub(crate) scopes: Vec<Scope>,
     /// The scopes a mark begins, `->(x)`, and no word: what a mark looks for, most often none.
     pub(crate) mark_scopes: Vec<usize>,
     pub(crate) lists: Vec<List>,
+    /// The lists a mark begins, Haskell's lambda, `\x y -> ...`, and no word.
+    pub(crate) mark_lists: Vec<usize>,
 }
 
 /// What a statement declares by its first names: see `declare/statement.rs`.
@@ -648,6 +679,14 @@ pub(crate) struct Statements {
     pub(crate) functions: bool,
     pub(crate) indexed: bool,
     pub(crate) separators: Vec<Box<str>>,
+    /// The keywords after which a block of the layout begins: see `ends = "layout"`.
+    pub(crate) layout: Vec<Box<str>>,
+    /// Every name before the assign is declared: a function's and its parameters'.
+    pub(crate) curried: bool,
+    pub(crate) guards: Vec<Box<str>>,
+    pub(crate) methods: Vec<Box<str>>,
+    pub(crate) signatures: Vec<Box<str>>,
+    pub(crate) sign: Option<Box<str>>,
 }
 
 /// Which newlines end a statement.
@@ -660,6 +699,8 @@ pub(crate) enum Ends {
     Lines,
     /// One after a word, a value, a closing bracket, `++` or `--`: Go's.
     Values,
+    /// One that begins a line at its block's column, or left of it: Haskell's layout.
+    Layout,
 }
 
 /// What a language declares after a type: see `declare/typed.rs`.

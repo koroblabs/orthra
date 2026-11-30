@@ -3,7 +3,7 @@
 //! hold, the names of a list up to its `;`, a variable assigned to, and the parameters of a
 //! function that no keyword names, `(a, b) => a`, known by what follows their `)`.
 
-use orthra_text::TextRange;
+use orthra_text::{TextRange, TextSize};
 use rustc_hash::FxHashMap;
 
 use crate::{
@@ -14,6 +14,7 @@ use crate::{
 mod brackets;
 mod follows;
 mod items;
+mod layout;
 mod marks;
 mod shift;
 mod statement;
@@ -103,6 +104,8 @@ pub(crate) struct Declarer<'a> {
     typed: Option<typed::Typed>,
     /// The statement being read, for a language with `[declare.statements]`.
     statement: Option<statement::Statement>,
+    /// The blocks of the layout, for a language whose statements end by it.
+    layout: Option<layout::Layout>,
     /// The next word is read past by what lists names: an annotation's, `@SerializedName`.
     read_past: bool,
     last: Last,
@@ -315,6 +318,11 @@ impl<'a> Declarer<'a> {
             began: 0,
             typed: rules.typed.as_ref().map(typed::Typed::new),
             statement: rules.statements.as_ref().map(statement::Statement::new),
+            layout: rules
+                .statements
+                .as_ref()
+                .filter(|statements| statements.ends == crate::rules::Ends::Layout)
+                .map(|_| layout::Layout::default()),
             read_past: false,
             last: Last::Nothing,
         }
@@ -322,6 +330,24 @@ impl<'a> Declarer<'a> {
 
     fn declare(&self, range: TextRange, out: &mut Vec<Token>) {
         items::declared(out, range, self.language);
+    }
+
+    /// Whether a block of the layout waits for its first token, which the scanner then says
+    /// with [`Declarer::token`].
+    pub(crate) fn layout_opening(&self) -> bool {
+        self.layout.as_ref().is_some_and(layout::Layout::opening)
+    }
+
+    /// A token at `start` that is no comment, a bracket or a literal as well as a word: the first
+    /// after a keyword of the layout opens its block, `where (chunk, rest) = ...`.
+    pub(crate) fn token(&mut self, start: TextSize, depth: u32) {
+        if let Some(layout) = &mut self.layout
+            && layout.word(start, depth)
+            && let Some(statement) = &mut self.statement
+        {
+            statement.enter(depth);
+            statement.context = layout.context();
+        }
     }
 
     /// The names the statement opened with, declared.
@@ -399,14 +425,39 @@ impl<'a> Declarer<'a> {
             // `$stdout = STDERR`, `echo $name`: a variable is a value, no name a statement assigns.
             statement.value(depth);
         } else if let Some(statement) = &mut self.statement {
+            // The first word of a block of the layout begins its statements.
+            if let Some(layout) = &mut self.layout
+                && layout.word(range.start(), depth)
+            {
+                statement.enter(depth);
+                statement.context = layout.context();
+            }
+            let declare = self.rules;
+            let rules = declare.statements.as_ref();
+            let listed = |list: Option<&Vec<Box<str>>>| {
+                list.is_some_and(|list| list.iter().any(|listed| &**listed == word))
+            };
             let said = statement::Said {
                 reserved,
                 head: known.is_some_and(|known| known.head),
                 documented: known.is_some_and(|known| known.documented),
                 single: known.is_some_and(|known| known.single),
+                capitalized: word.starts_with(char::is_uppercase),
+                opens: listed(rules.map(|rules| &rules.methods)).then(|| layout::Context {
+                    methods: true,
+                    signatures: listed(rules.map(|rules| &rules.signatures)),
+                }),
             };
+            // What the block a keyword of the layout opens holds: the statement's, before the
+            // keyword begins another, `instance Show Color where`.
+            let opener = statement.opener;
             if statement.word(range, said, depth) {
                 self.declare_statement(out);
+            }
+            if let Some(layout) = &mut self.layout
+                && listed(rules.map(|rules| &rules.layout))
+            {
+                layout.open(opener.unwrap_or_default());
             }
         }
         self.item_word(range, reserved, variable, depth, out);

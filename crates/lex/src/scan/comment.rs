@@ -3,7 +3,9 @@
 
 use memchr::memmem;
 
-use super::Scanner;
+use orthra_text::TextRange;
+
+use super::{Scanner, to_size};
 use crate::Kind;
 
 impl Scanner<'_, '_> {
@@ -71,14 +73,57 @@ impl Scanner<'_, '_> {
             .iter()
             .any(|directive| text.starts_with(&**directive))
         {
-            let doc = rule.doc || (!rule.docs.is_empty() && self.documents(&rule.docs, start, end));
-            let kind = if doc { Kind::Doc } else { Kind::Comment };
-            self.push(start, end, kind);
+            // A line comment right below one it goes on with, nothing but its line break and
+            // indentation between, is part of it: Haddock's `-- |` and the lines after it, and a
+            // run of `--` lines, each one node to tree-sitter's grammar.
+            // Only at a line's first column, both of them: indented, each line is a node of its
+            // own to tree-sitter-haskell, which is what `joined` and `continues` follow.
+            let first_column = start == 0 || self.bytes[start - 1] == b'\n';
+            // A doc's line joins a run too, of the kind the run began as: a `-- |` below a line
+            // of dashes is the comment's.
+            let joins = rule.close.is_none()
+                && first_column
+                && self
+                    .run
+                    .is_some_and(|(until, _)| self.right_below(until, start));
+            if joins && let Some((until, doc)) = self.run {
+                let joined_to = self
+                    .out
+                    .last_mut()
+                    .filter(|last| usize::from(last.range.end()) == self.base + until);
+                match joined_to {
+                    Some(last) => {
+                        last.range = TextRange::new(last.range.start(), to_size(self.base + end));
+                    }
+                    // A token came between, a name the line before declared: its own.
+                    None => self.push(start, end, if doc { Kind::Doc } else { Kind::Comment }),
+                }
+                self.run = Some((end, doc));
+            } else {
+                let doc =
+                    rule.doc || (!rule.docs.is_empty() && self.documents(&rule.docs, start, end));
+                self.run = (rule.close.is_none()
+                    && first_column
+                    && (doc && rule.continues || rule.joined))
+                    .then_some((end, doc));
+                let kind = if doc { Kind::Doc } else { Kind::Comment };
+                self.push(start, end, kind);
+            }
+        } else {
+            self.run = None;
         }
         self.at = end;
         self.comment_end = end;
         self.declarer.comment();
         true
+    }
+
+    /// Whether a comment at `start` is right below what ends at `until`: nothing but one line
+    /// break and the line's indentation between.
+    pub(super) fn right_below(&self, until: usize, start: usize) -> bool {
+        let between = &self.bytes[until.min(start)..start];
+        between.iter().all(u8::is_ascii_whitespace)
+            && between.iter().filter(|b| **b == b'\n').count() == 1
     }
 
     /// Whether the comments the one from `start` to `end` runs with, nothing but space between

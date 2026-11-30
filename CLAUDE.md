@@ -395,8 +395,11 @@ three times it cold: C#, Scala, Groovy, Dart, Zig, Objective-C, OCaml, Elm, Elix
 HCL, INI, XML, Protocol Buffers, GraphQL, Make. Over a budget, and measured again in the perf stage:
 
 - **A keystroke:** tree-sitter-fsharp and tree-sitter-haskell parse slowly, 19 to 27 ms a keystroke
-  p95 against 2, 60 ms at worst in containers' 5 000-line `Data/Sequence/Internal.hs`. CMake's
-  `#[=[ ]=]` docs are one node each, 17 ms p95. PowerShell's parse puts it at 5 ms.
+  p95 against 2, 60 ms at worst in containers' 5 000-line `Data/Sequence/Internal.hs`. Haskell is
+  read by the lexer now (2026-11-30): containers' keystroke p95 went from 12.0 to 0.85 ms, its
+  slowest from 47.6 to 8.3 (a reStructuredText page's, which tree-sitter still parses whole), cold
+  from 29.6 to 4.7 ms per 2 000 lines and RSS from 24.8 to 17.2 MB; pandoc's p95 from 2.25 to 0.16.
+  CMake's `#[=[ ]=]` docs are one node each, 17 ms p95. PowerShell's parse puts it at 5 ms.
 - **A query's load:** Julia's at 92 to 105 ms after it was cut from 404, Elixir's at 78 (a pattern
   under its `arguments` node costs about 30 ms of tree-sitter's analysis; split into its five
   alternatives it cost more), and Dart's grammar at 25 to 97, against 50. On 2026-11-09 a

@@ -79,6 +79,14 @@ impl Declarer<'_> {
             Pending::Name if skip_mark && !key => {}
             _ => self.pending = Pending::None,
         }
+        // `data Color = Red | Green`: the name after a mark a list's keywords hold.
+        let keyword = |frame: &Frame| {
+            frame.depth == depth
+                && matches!(&frame.mark, Mark::Keywords(keywords) if keywords.iter().any(|k| &**k == mark))
+        };
+        if self.frames.iter().chain(&self.lists).any(keyword) {
+            self.pending = Pending::Name;
+        }
         // `function M.greet`: the name was a qualifier's, and the keyword's is still to come.
         match self.qualifier {
             Some((_, at, _))
@@ -93,7 +101,10 @@ impl Declarer<'_> {
             return;
         }
         self.path = None;
-        let named = mark.starts_with(':') && !mark.starts_with("::");
+        let named = match &self.rules.named {
+            Some(named) => mark == &**named,
+            None => mark.starts_with(':') && !mark.starts_with("::"),
+        };
         let assigned = mark.starts_with('=') && !mark[1..].starts_with(['=', '>']);
         self.assigned = assigned.then_some(depth);
         if let Last::Word {
@@ -249,6 +260,16 @@ impl Declarer<'_> {
             if self.rules.scopes[waiting.scope].generics && !matches!(mark, "->" | "=>") {
                 waiting.angle += mark.matches('<').count() as i32;
                 waiting.angle -= mark.matches('>').count() as i32;
+            }
+        }
+        // `\x y -> ...`: a list a mark begins.
+        for &index in &self.rules.mark_lists {
+            let list = &self.rules.lists[index];
+            if &*list.after == mark {
+                let mut frame = Frame::new(list.mark.clone(), depth, depth);
+                frame.until = list.until.is_some().then_some(index);
+                frame.strings = list.strings;
+                self.lists.push(frame);
             }
         }
         // `->(x)`: a scope a mark begins.

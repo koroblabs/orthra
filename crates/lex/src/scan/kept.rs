@@ -122,6 +122,7 @@ struct State<'r> {
     line_back: usize,
     flows: Vec<u8>,
     brackets: Vec<u8>,
+    run: Option<(usize, bool)>,
     declarer: Declarer<'r>,
 }
 
@@ -138,6 +139,7 @@ impl State<'_> {
             test.start = moved(test.start);
         }
         self.skip_at = self.skip_at.map(moved);
+        self.run = self.run.map(|(at, doc)| (moved(at), doc));
         self.declarer.shift(to_size(from), delta);
     }
 }
@@ -165,6 +167,7 @@ impl<'r> Scanner<'r, '_> {
             line_back: self.line_back(),
             flows: self.flows.clone(),
             brackets: self.brackets.clone(),
+            run: self.run,
             declarer: self.declarer.clone(),
         }
     }
@@ -179,6 +182,7 @@ impl<'r> Scanner<'r, '_> {
             && self.line_back() == state.line_back
             && self.flows == state.flows
             && self.brackets == state.brackets
+            && self.run == state.run
             && self.declarer == state.declarer
     }
 
@@ -193,6 +197,7 @@ impl<'r> Scanner<'r, '_> {
         self.line_at = at - state.line_back;
         self.flows = state.flows;
         self.brackets = state.brackets;
+        self.run = state.run;
         self.declarer = state.declarer;
     }
 
@@ -212,6 +217,14 @@ impl<'r> Scanner<'r, '_> {
         let Some(track) = &self.track else {
             return false;
         };
+        // A comment that the line here may go on with: its token is not done, and no scan
+        // resumes or meets inside it.
+        if self
+            .run
+            .is_some_and(|(until, _)| self.right_below(until, at))
+        {
+            return false;
+        }
         if at >= track.from {
             let old = at as i64 - track.delta;
             // The old point's state, its positions past the edits moved as the text moved: what

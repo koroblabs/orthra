@@ -333,6 +333,7 @@ escape = '\'
 
 mod components;
 mod css;
+mod haskell;
 mod kept;
 mod names;
 mod ruby;

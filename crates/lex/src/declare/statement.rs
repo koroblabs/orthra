@@ -7,6 +7,7 @@
 
 use orthra_text::TextRange;
 
+use super::layout::Context;
 use crate::rules::Statements;
 
 #[derive(Clone, PartialEq)]
@@ -36,6 +37,14 @@ pub(super) struct Statement {
     /// The name it opened with, alone, and then a `(` with nothing in it yet: a shell's function,
     /// `greet() {`, once the `)` closes it.
     function: Option<TextRange>,
+    /// Its names are every name before the assign, a curried function's and its parameters'.
+    curried: bool,
+    /// What the block it is in holds, by the layout: see `layout.rs`.
+    pub(super) context: Context,
+    /// It opened with one of `methods`: what the block it opens holds.
+    pub(super) opener: Option<Context>,
+    /// A strict or a lazy pattern's sign came: the parameter after it is a pattern's, `!acc`.
+    signed: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -46,6 +55,8 @@ enum State {
     Names { comma: bool },
     /// Items, the last no name, `self.size` or `rows[0]`, and whether a `.` came last.
     Item { dot: bool },
+    /// A curried statement's names past a guard, waiting for the assign: `f x | x > 0 = 1`.
+    Guarded,
     /// Nothing it holds now is declared.
     Off,
 }
@@ -57,6 +68,10 @@ pub(super) struct Said {
     pub(super) head: bool,
     pub(super) documented: bool,
     pub(super) single: bool,
+    /// It begins with a capital: a constructor, in a curried language.
+    pub(super) capitalized: bool,
+    /// One of `methods`, and what the block a statement it opens opens holds.
+    pub(super) opens: Option<Context>,
 }
 
 impl Statement {
@@ -74,6 +89,10 @@ impl Statement {
             first: true,
             valued: false,
             function: None,
+            curried: rules.curried,
+            context: Context::default(),
+            opener: None,
+            signed: false,
         }
     }
 
@@ -115,11 +134,23 @@ impl Statement {
                 self.items = 0;
                 self.chained = false;
             }
+            // `greet person n`: every name, and no constructor, `go Nothing acc`.
+            State::Names { comma: false } if self.curried && !said.reserved => {
+                if !said.capitalized && !std::mem::take(&mut self.signed) {
+                    self.names.push(range);
+                }
+            }
+            State::Guarded => {}
             State::Start if said.reserved => {
                 self.keyword = true;
                 self.header |= said.documented;
+                if self.items == 0 && self.opener.is_none() {
+                    self.opener = said.opens;
+                }
                 self.off();
             }
+            // `Just x = ...`, `Red`: a constructor's pattern, and no name.
+            State::Start if self.curried && said.capitalized => self.off(),
             State::Start => {
                 self.names.clear();
                 self.names.push(range);
@@ -146,6 +177,11 @@ impl Statement {
         self.valued = matches!(mark, "++" | "--");
         if depth != self.depth {
             return false;
+        }
+        if self.curried
+            && let Some(declared) = self.curried_mark(rules, mark)
+        {
+            return declared;
         }
         let begins = rules.begin.iter().any(|begin| &**begin == mark);
         self.colon = self.header && begins;
@@ -209,6 +245,49 @@ impl Statement {
         false
     }
 
+    /// A mark in a curried statement: whether its names are declared, when it decides.
+    fn curried_mark(&mut self, rules: &Statements, mark: &str) -> Option<bool> {
+        let guard = rules.guards.iter().any(|guard| &**guard == mark);
+        match self.state {
+            // The equation's body follows, which declares nothing but in a `let` or a `where`.
+            State::Names { comma: false } | State::Guarded if assigns(rules, mark) => {
+                // A method's name is somebody's: its parameters are declared, and it is not.
+                if self.context.methods && !self.names.is_empty() {
+                    self.names.remove(0);
+                }
+                self.state = State::Off;
+                Some(true)
+            }
+            State::Names { comma: false } if guard => {
+                self.state = State::Guarded;
+                Some(false)
+            }
+            // `go (Just x) GT.AlignCenter`: a constructor's module, between parameters.
+            State::Names { comma: false } if mark == "." => Some(false),
+            // `go !acc ~rest`: a strict or a lazy pattern, which is no parameter's name.
+            State::Names { comma: false } if matches!(mark, "!" | "~") => {
+                self.signed = true;
+                Some(false)
+            }
+            // `all@(first:_)`: an as-pattern's name, which is no parameter's.
+            State::Names { comma: false } if mark == "@" => {
+                self.names.pop();
+                Some(false)
+            }
+            // A class's `area :: a -> Int`.
+            State::Names { comma: false }
+                if self.context.signatures
+                    && self.names.len() == 1
+                    && rules.sign.as_deref() == Some(mark) =>
+            {
+                self.state = State::Off;
+                Some(true)
+            }
+            State::Guarded => Some(false),
+            _ => None,
+        }
+    }
+
     /// A `begin` mark in a statement a keyword opened: another begins, `else: total = 0`.
     fn begin(&mut self, begins: bool) {
         if begins && self.keyword {
@@ -241,6 +320,13 @@ impl Statement {
         }
         self.colon = false;
         match self.state {
+            // `go (Just x) acc`: a pattern's brackets, between parameters.
+            State::Names { comma: false } | State::Guarded if self.curried => self.signed = false,
+            // `(!?) m k = ...`: an operator named in brackets, whose parameters follow; and a
+            // pattern bound whole, `(a, b) = pair`, which names nothing.
+            State::Start if self.curried && !self.keyword => {
+                self.state = State::Names { comma: false };
+            }
             // `emoji[key]=value`: a name indexed is still the one assigned, in a shell.
             State::Names { comma: false } if rules.indexed && bracket == '[' => {
                 self.state = State::Item { dot: false };
@@ -270,7 +356,10 @@ impl Statement {
         }
 
         self.colon = false;
-        if depth < self.depth || self.state != (State::Item { dot: false }) {
+        let pattern = self.curried
+            && matches!(self.state, State::Names { comma: false } | State::Guarded)
+            && depth == self.depth;
+        if !pattern && (depth < self.depth || self.state != (State::Item { dot: false })) {
             self.depth = depth;
             self.off();
         }
@@ -284,7 +373,13 @@ impl Statement {
         self.valued = true;
         if depth == self.depth {
             self.colon = false;
-            self.off();
+            // `go 0 acc`: a literal's pattern, between parameters.
+            if self.curried && matches!(self.state, State::Names { comma: false } | State::Guarded)
+            {
+                self.signed = false;
+            } else {
+                self.off();
+            }
         }
     }
 
@@ -299,6 +394,18 @@ impl Statement {
         self.restart(depth);
     }
 
+    /// A block of the layout closed, and the statement around it goes on, which nothing was read
+    /// of: none of what follows is declared.
+    pub(super) fn resume(&mut self) {
+        self.off();
+    }
+
+    /// A block of the layout opened at `depth`: its statements begin, inside brackets as well,
+    /// `(\x -> do let y = ...)`.
+    pub(super) fn enter(&mut self, depth: u32) {
+        self.restart(depth);
+    }
+
     fn restart(&mut self, depth: u32) {
         self.depth = depth;
         self.state = State::Start;
@@ -309,6 +416,8 @@ impl Statement {
         self.header = false;
         self.colon = false;
         self.valued = false;
+        self.opener = None;
+        self.signed = false;
     }
 
     fn off(&mut self) {

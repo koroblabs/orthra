@@ -63,6 +63,9 @@ pub(crate) struct Scanner<'r, 't> {
     heredocs: Vec<heredoc::Pending>,
     /// Where the last comment ended.
     comment_end: usize,
+    /// Where the last line comment that the one right below it would go on with ended, and
+    /// whether it is a doc: see `continues` and `joined`.
+    run: Option<(usize, bool)>,
     /// The run of comments last looked past for what follows it, from where to where, and
     /// whether it is a doc: each comment of the run is, or none.
     doc_run: Option<(usize, usize, bool)>,
@@ -136,6 +139,7 @@ impl<'r, 't> Scanner<'r, 't> {
             heredocs: Vec::new(),
             reach: std::cell::Cell::new(0),
             comment_end: 0,
+            run: None,
             doc_run: None,
             out,
         }
@@ -202,7 +206,17 @@ impl<'r, 't> Scanner<'r, 't> {
                     let continued =
                         from > 0 && self.bytes[from - 1] == b'\\' && self.comment_end != from;
                     if self.declarer.reads_lines() {
-                        self.declarer.newline(self.depth, continued, self.out);
+                        // Where the next line starts, and how far in its first word is.
+                        let line_start = memchr::memrchr(b'\n', &self.bytes[from..self.at])
+                            .map_or(from, |last| from + last + 1);
+                        let column = u32::try_from(self.at - line_start).unwrap_or(u32::MAX);
+                        // A comment's line, or a preprocessor's, is none to the layout.
+                        let line = (!self.comment_at(self.at) && !self.skipped_at(self.at))
+                            .then(|| (to_size(self.base + line_start), column));
+                        // The line's column and first token were read, which an edit there
+                        // changes: no scan resumes from this line's start after one.
+                        self.reach.set(self.reach.get().max(self.at + LOOKED_AHEAD));
+                        self.declarer.newline(self.depth, continued, line, self.out);
                     }
                     // Ruby's `/` that begins a line opens a regular expression.
                     if self.rules.regex_lines && !continued {
@@ -240,6 +254,14 @@ impl<'r, 't> Scanner<'r, 't> {
                 self.value_ended = true;
                 self.at += 1 + next.len_utf8();
                 continue;
+            }
+            // The first token of a block of the layout, which is no comment, sets its column.
+            if self.declarer.layout_opening()
+                && !self.comment_at(self.at)
+                && !self.skipped_at(self.at)
+            {
+                self.declarer
+                    .token(to_size(self.base + self.at), self.depth);
             }
             // Most bytes start nothing a rule reads, and are passed without asking one.
             let starts = self.rules.first[usize::from(byte)];
@@ -401,6 +423,24 @@ impl<'r, 't> Scanner<'r, 't> {
             && self.bytes.get(at + 1).is_some_and(|next| *next != b'='))
     }
 
+    /// Whether a comment opens at `at`.
+    fn comment_at(&self, at: usize) -> bool {
+        let rest = &self.bytes[at..];
+        self.rules
+            .comments
+            .iter()
+            .any(|rule| rest.starts_with(rule.open.as_bytes()))
+    }
+
+    /// Whether a string the rules read past opens at `at`: a preprocessor's line, a pragma.
+    fn skipped_at(&self, at: usize) -> bool {
+        let rest = &self.bytes[at..];
+        self.rules
+            .strings
+            .iter()
+            .any(|rule| rule.skip && rest.starts_with(rule.open.as_bytes()))
+    }
+
     /// Whether a string that does not interpolate opens at `at`.
     fn plain_string_at(&self, at: usize) -> bool {
         self.rules.openers.iter().any(|(opener, index, _)| {
@@ -475,6 +515,10 @@ impl<'r, 't> Scanner<'r, 't> {
         self.at = at;
     }
 }
+
+/// How far past a line's first character a newline looks, for what begins the line: a comment's
+/// or a skipped string's open, the column the layout reads.
+const LOOKED_AHEAD: usize = 16;
 
 /// What runs together into one mark: `::`, `->`, `=>`, `==`.
 const OPERATORS: &str = "=<>!:&|+-*/%^~?.@";

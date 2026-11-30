@@ -51,6 +51,9 @@ impl Declarer<'_> {
         if let Some(statement) = &mut self.statement {
             statement.ranges_mut().for_each(moved);
         }
+        if let Some(layout) = &mut self.layout {
+            layout.shift(from, delta);
+        }
         for waiting in &mut self.waiting {
             if let Some(name) = &mut waiting.name {
                 moved(name);
