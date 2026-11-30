@@ -21,7 +21,7 @@ findings at all.
 | right correction first, Ukrainian (UA-GEC)      |        **49.1 %** |          42.2 % |
 | first check of 2 000 lines                      |          1.5–6 ms |               — |
 | re-check after a keystroke, p95                 |       0.06–0.6 ms |               — |
-| memory for a whole project                      |          16–18 MB |               — |
+| memory for a whole project                      |          15–17 MB |               — |
 
 ## What it finds
 

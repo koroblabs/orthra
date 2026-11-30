@@ -505,12 +505,12 @@ class Greeter {
 "##;
 
 /// Seeded edits to `text`, scanned after every `every` of them, both ways.
-fn sweep(rules: &str, text: &str, seed: u64, every: usize) {
+fn sweep(rules: &'static str, text: &str, seed: u64, every: usize) {
     sweep_with(rules, text, seed, every, PALETTE);
 }
 
 /// [`sweep`], with edits made of `palette`.
-fn sweep_with(rules: &str, text: &str, seed: u64, every: usize, palette: &[&str]) {
+fn sweep_with(rules: &'static str, text: &str, seed: u64, every: usize, palette: &[&str]) {
     let languages = Languages::new([("language", rules)]);
     let mut lexed = Lexed::default();
     let mut text = text.to_owned();

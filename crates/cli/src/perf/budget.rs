@@ -9,12 +9,11 @@ use lspkit_perf::Budget;
 pub(crate) const BUDGETS: &[Budget] = &[
     // Most of `initialize` → first diagnostics: reading the built-in packs.
     Budget::ms("pack load", 100.0),
-    // The first document of a language: every language's rules read, once per process, since a
-    // region of one is another's, the page around PHP, and the language's first check. The
-    // slowest language's, the first. Measured on 2026-11-30, the VM: 7 to 16 ms on the zero
-    // corpus's projects; with tree-sitter's grammars and queries a language's took up to 50, and
-    // Julia's 87.
-    Budget::ms("language load, slowest", 30.0),
+    // The first document of a language: its rules read, and the rules of the languages its
+    // regions are, once per process, and its first check. The slowest language's. Measured on
+    // 2026-11-30, the VM: 0.2 to 1.6 ms on the zero corpus's projects, where every language's
+    // rules read at once took 7 to 16, and tree-sitter's grammars and queries up to 50, Julia's 87.
+    Budget::ms("language load, slowest", 10.0),
     // A 2 000-line file opened with an empty verdict cache, its language already loaded.
     Budget::ms("check per 2 000 lines, cold", 10.0),
     // A letter typed in the middle of an open document, checked again with what its last check

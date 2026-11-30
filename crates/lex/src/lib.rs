@@ -54,34 +54,40 @@ pub fn scan(text: &str, rules: &Rules, out: &mut Vec<Token>) {
 }
 
 /// Every language the lexer reads, so that a region of one can be read by another's rules: the
-/// HTML around PHP, a page's `<script>`.
+/// HTML around PHP, a page's `<script>`. A language's rules are read on its first use, so the first
+/// document pays for its own language and the ones its regions are, not for every language's
+/// (2026-11-30: 7 to 16 ms for all 55 at once).
 #[derive(Debug, Default)]
 pub struct Languages {
-    ids: Vec<Box<str>>,
-    rules: Vec<Result<Rules, String>>,
+    ids: Vec<&'static str>,
+    texts: Vec<&'static str>,
+    rules: Vec<std::sync::OnceLock<Result<Rules, String>>>,
 }
 
 impl Languages {
     /// The languages of `sources`, each its id and its `lex.toml`. A file that does not read is
     /// that language's error alone.
-    pub fn new<'a>(sources: impl IntoIterator<Item = (&'a str, &'a str)>) -> Languages {
+    pub fn new(sources: impl IntoIterator<Item = (&'static str, &'static str)>) -> Languages {
         let mut languages = Languages::default();
         for (id, text) in sources {
-            languages.ids.push(id.into());
-            languages.rules.push(Rules::parse(text));
+            languages.ids.push(id);
+            languages.texts.push(text);
+            languages.rules.push(std::sync::OnceLock::new());
         }
         languages
     }
 
     pub fn index(&self, id: &str) -> Option<usize> {
-        self.ids.iter().position(|known| &**known == id)
+        self.ids.iter().position(|known| *known == id)
     }
 
     pub fn rules(&self, index: usize) -> Result<&Rules, &str> {
-        match self.rules.get(index) {
-            Some(Ok(rules)) => Ok(rules),
-            Some(Err(err)) => Err(err),
-            None => Err("no such language"),
+        let (Some(rules), Some(text)) = (self.rules.get(index), self.texts.get(index)) else {
+            return Err("no such language");
+        };
+        match rules.get_or_init(|| Rules::parse(text)) {
+            Ok(rules) => Ok(rules),
+            Err(err) => Err(err),
         }
     }
 

@@ -286,8 +286,9 @@ fn lexical_hosts() -> &'static [lexical_host::LexicalHost] {
     })
 }
 
-/// Every language the lexer reads, read once per process: a region of one is another's, the HTML
-/// around PHP, so each scan needs them all. In the order of [`lexical_hosts`].
+/// Every language the lexer reads, made once per process, each language's rules read on its
+/// first use: a region of one is another's, the HTML around PHP. In the order of
+/// [`lexical_hosts`].
 fn lexical_languages() -> &'static orthra_lex::Languages {
     static LANGUAGES: std::sync::OnceLock<orthra_lex::Languages> = std::sync::OnceLock::new();
     LANGUAGES.get_or_init(|| {

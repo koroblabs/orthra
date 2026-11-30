@@ -388,6 +388,10 @@ to 18.9.
 25.3 MB. On the zero corpus, cold is 1.5 to 6.1 ms per 2 000 lines, a keystroke's p95 0.06 to 0.56
 ms, the languages' load 7 to 16 ms, and RSS after the run 15.6 to 17.5 MB.
 
+**A language's rules are read on its first use** (2026-11-30): the first document paid 7 to 16 ms
+for all 55 languages' rules, and pays 0.2 to 1.6 for its own now; RSS after `just perf` went from
+15.6–17.5 to 14.8–16.3 MB.
+
 **PHP keeps its scan** (2026-11-30): the page outside its tags is read in one step and holds no
 point, so a keystroke resumes in the code. On Laravel a keystroke's p95 went from 0.39 to 0.12 ms
 and the slowest from 8.9 to 2.5; on composer the p95 from 0.56 to 0.17.

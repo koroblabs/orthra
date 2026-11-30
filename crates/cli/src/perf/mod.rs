@@ -51,7 +51,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         .iter()
         .map(|(file, language)| (file.to_string_lossy().into_owned(), *language))
         .collect();
-    // The languages' rules load on the first document, once per process, like the packs; they are
+    // A language's rules load on its first document, once per process, like the packs; they are
     // timed apart so that a small project's cold check does not carry them.
     let mut languages: Vec<&str> = documents.iter().map(|(_, language)| *language).collect();
     languages.sort_unstable();
