@@ -10,7 +10,9 @@
 //! after a line's start changes what was found before it; tokens past the edits move with the
 //! text, but for one the state held from before them, which stays where it is.
 //!
-//! A language with regions another reads, or a markup language, is read whole every time.
+//! A markup language, a stylesheet, TeX, reStructuredText, and a language with embeds, regions of
+//! another language's it opens anywhere, are read whole every time. The text outside a language's
+//! code, PHP's page, is read in one step and holds no point, so PHP keeps.
 
 use orthra_text::{TextRange, TextSize};
 
@@ -363,14 +365,13 @@ impl Languages {
 }
 
 impl Rules {
-    /// Whether a scan of this language can be resumed from a point: one that hands no region to
-    /// another language, and is no markup.
+    /// Whether a scan of this language can be resumed from a point: one that opens no embed, and
+    /// is no markup.
     fn keeps(&self) -> bool {
         self.markup.is_none()
             && self.tex.is_none()
             && self.rst.is_none()
             && self.css.is_none()
-            && self.outside.is_none()
             && self.embeds.is_empty()
     }
 }

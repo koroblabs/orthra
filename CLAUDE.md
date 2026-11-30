@@ -388,6 +388,10 @@ to 18.9.
 25.3 MB. On the zero corpus, cold is 1.5 to 6.1 ms per 2 000 lines, a keystroke's p95 0.06 to 0.56
 ms, the languages' load 7 to 16 ms, and RSS after the run 15.6 to 17.5 MB.
 
+**PHP keeps its scan** (2026-11-30): the page outside its tags is read in one step and holds no
+point, so a keystroke resumes in the code. On Laravel a keystroke's p95 went from 0.39 to 0.12 ms
+and the slowest from 8.9 to 2.5; on composer the p95 from 0.56 to 0.17.
+
 **The hosts added on 2026-11-09** cost, with tree-sitter, about what Rust did or up to three times
 it cold, and some went over a budget: tree-sitter-fsharp and tree-sitter-haskell parsed at 19 to 27
 ms a keystroke p95, 60 at worst; CMake's `#[=[ ]=]` docs were one node each, 17 ms p95; Julia's,

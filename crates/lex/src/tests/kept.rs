@@ -437,6 +437,73 @@ const SET_NIX: &str = r##"{
 }
 "##;
 
+/// PHP's: its code between open and close tags, a page outside them, a heredoc and a comment.
+const PHP: &str = r##"
+variable = "$"
+outside = { open = ["<?php", "<?"], close = "?>", not = ["<?xml"] }
+[[comment]]
+open = "//"
+[[comment]]
+open = "/*"
+close = "*/"
+[[string]]
+open = '"'
+escape = '\'
+interpolate = ["$", "{$"]
+[[string]]
+open = "'"
+escape = '\'
+[[heredoc]]
+open = "<<<"
+raw = "'"
+interpolate = ["$", "{$"]
+[declare]
+after = ["function", "class"]
+"##;
+
+/// What edits to PHP are made of: its tags, a page's markup, a heredoc's name and quotes.
+const PHP_PALETTE: &[&str] = &[
+    "\n",
+    " ",
+    "<?php ",
+    "?>",
+    "<?",
+    "<p>",
+    "</p>",
+    "<<<EOT\n",
+    "EOT;\n",
+    "\"",
+    "'",
+    "$",
+    "//",
+    "/*",
+    "*/",
+    "function ",
+    "(",
+    ")",
+    "{",
+    "}",
+    "x",
+];
+
+const PAGE_PHP: &str = r##"<p>A page before the code.</p>
+<?php
+// A comment.
+function greet($name) {
+    $text = <<<EOT
+    Hello, $name.
+    EOT;
+    return "Hi {$name}";
+}
+?>
+<p>The page between.</p>
+<?php
+class Greeter {
+    /* a block
+       comment */
+}
+"##;
+
 /// Seeded edits to `text`, scanned after every `every` of them, both ways.
 fn sweep(rules: &str, text: &str, seed: u64, every: usize) {
     sweep_with(rules, text, seed, every, PALETTE);
@@ -599,5 +666,13 @@ fn a_kept_scan_of_forms_and_short_functions_is_a_fresh_one_after_every_edit() {
         sweep_with(JULIA, SCRIPT_JL, seed + 300, 3, FORMS_PALETTE);
         sweep_with(NIX, SET_NIX, seed + 400, 1, FORMS_PALETTE);
         sweep_with(NIX, SET_NIX, seed + 500, 3, FORMS_PALETTE);
+    }
+}
+
+#[test]
+fn a_kept_scan_of_php_and_the_page_around_it_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep_with(PHP, PAGE_PHP, seed, 1, PHP_PALETTE);
+        sweep_with(PHP, PAGE_PHP, seed + 100, 3, PHP_PALETTE);
     }
 }

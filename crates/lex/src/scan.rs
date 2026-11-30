@@ -177,7 +177,9 @@ impl<'r, 't> Scanner<'r, 't> {
             self.css(css);
             return;
         }
-        let mut outside = self.rules.outside.is_some() && !self.inside;
+        // The text outside the code is read in one step, to the next open, and no point is kept
+        // in it: a scan resumed from a point resumes in the code.
+        let mut outside = self.rules.outside.is_some() && !self.inside && self.at == 0;
         while self.at < self.bytes.len() {
             if outside {
                 let (end, resume) = self.next_open();

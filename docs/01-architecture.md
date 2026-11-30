@@ -294,7 +294,10 @@ the removal):
   meeting point stays where it is. A sweep of seeded edits holds a kept scan to a fresh one, the two
   meeting about two scans in five. On foundry-ui a keystroke's p95 went from 0.44 to 0.27 ms,
   against tree-sitter's 0.67, and the slowest, in a 111 KB file, from 3.5 to 1.9 ms, against 2.47. A
-  markup language, or one with regions another reads, is read whole.
+  markup language, a stylesheet, TeX, reStructuredText and a language that opens embeds are read
+  whole. PHP keeps since 2026-11-30: the page outside its tags is read in one step and holds no
+  point, so a scan resumes in the code. On Laravel a keystroke's p95 went from 0.39 to 0.12 ms and
+  the slowest from 8.9 to 2.5; on composer the p95 from 0.56 to 0.17.
 - **Languages with no tree-sitter grammar** (built 2026-11-29): Twig and Blade are hosts that are
   their rules alone (`LexicalGrammar`): a page read by HTML's rules, a template's comments, `{# #}`
   and `{{-- --}}`, and its code read by the code's rules from inside it, `{{ ... }}` as Twig's or as
