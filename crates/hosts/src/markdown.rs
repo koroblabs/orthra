@@ -16,7 +16,9 @@
 //! took 2.5 ms a keystroke (2026-11-30).
 
 use orthra_text::{TextRange, TextSize};
-use pulldown_cmark::{BrokenLink, CowStr, Event, LinkType, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{
+    BrokenLink, CodeBlockKind, CowStr, Event, LinkType, Options, Parser, Tag, TagEnd,
+};
 use rustc_hash::FxHashSet;
 
 use crate::{Conventions, Host, Span, SpanKind, parsed::Parsed};
@@ -127,8 +129,10 @@ struct Read {
     /// Where a paragraph or a heading opens with no state of what came before: see the module's
     /// doc.
     starts: Vec<usize>,
-    /// The furthest any event reached: a window whose last block reached its end may be one the
-    /// window cut short, an unclosed fence.
+    /// The furthest a fence or an HTML block reached: one that reached a window's end may be one
+    /// the window cut short, unclosed, which would go on past it. Nothing else goes on past a blank
+    /// line into a line at the first column: a list, a quote or a paragraph ends there, though
+    /// its range holds the blank lines after it.
     reached: usize,
     /// Whether a footnote definition was read: footnote references depend on them, and the
     /// callback has no say in them.
@@ -142,6 +146,8 @@ struct Read {
     labels: FxHashSet<Box<str>>,
     ascii: bool,
     longest: usize,
+    /// Where each definition the text holds is, and its label, lower-cased.
+    definitions: Vec<(usize, Box<str>)>,
 }
 
 impl Read {
@@ -179,9 +185,10 @@ impl Read {
         };
         let parser = Parser::new_with_broken_link_callback(text, options(), Some(callback));
         let (mut depth, mut not_prose) = (0usize, 0usize);
+        // A fence is open: its end is what `reached` minds.
+        let mut fenced = None;
         let mut events = parser.into_offset_iter();
         for (event, range) in events.by_ref() {
-            read.reached = read.reached.max(range.end);
             match event {
                 Event::Start(tag) => {
                     if depth == 0
@@ -191,9 +198,13 @@ impl Read {
                         read.starts.push(base + range.start);
                     }
                     match &tag {
-                        Tag::CodeBlock(_) | Tag::HtmlBlock | Tag::MetadataBlock(_) => {
+                        Tag::CodeBlock(kind) => {
                             not_prose += 1;
+                            if matches!(kind, CodeBlockKind::Fenced(_)) {
+                                fenced = Some(());
+                            }
                         }
+                        Tag::HtmlBlock | Tag::MetadataBlock(_) => not_prose += 1,
                         Tag::FootnoteDefinition(_) => read.footnotes = true,
                         Tag::Link {
                             link_type,
@@ -219,6 +230,9 @@ impl Read {
                     ) {
                         not_prose = not_prose.saturating_sub(1);
                     }
+                    if fenced.take().is_some() || end == TagEnd::HtmlBlock {
+                        read.reached = read.reached.max(range.end);
+                    }
                 }
                 Event::Text(_) if not_prose == 0 => read.spans.push(Span {
                     range: TextRange::new(size(base + range.start), size(base + range.end)),
@@ -233,15 +247,18 @@ impl Read {
         }
         read.unsure = unsure.get();
         read.ascii = true;
-        if keep {
-            for (label, definition) in events.reference_definitions().iter() {
+        for (label, definition) in events.reference_definitions().iter() {
+            let lower = label.to_ascii_lowercase().into_boxed_str();
+            read.definitions
+                .push((base + definition.span.start, lower.clone()));
+            if keep {
                 read.ascii &= label.is_ascii();
                 let title = definition.title.as_ref().map_or(0, |title| title.len());
                 read.longest = read.longest.max(definition.dest.len() + title);
-                read.labels
-                    .insert(label.to_ascii_lowercase().into_boxed_str());
+                read.labels.insert(lower);
             }
         }
+        read.definitions.sort_unstable();
         read
     }
 }
@@ -282,9 +299,9 @@ pub(crate) struct Kept {
     len: usize,
     spans: Vec<Span>,
     starts: Vec<usize>,
-    /// Where a `]:` was written, a link's or a footnote's definition perhaps: a window that held
-    /// one is read again whole, as its definitions are everybody's.
-    defining: Vec<usize>,
+    /// Where each link definition is, and its label, lower-cased: a window whose definitions name
+    /// other labels than it held is read again whole, as its definitions are everybody's.
+    defining: Vec<(usize, Box<str>)>,
     /// The document's link definitions, lower-cased: all ASCII, or the document is not kept.
     labels: FxHashSet<Box<str>>,
     /// What the edits since wrote, in the text as it is now.
@@ -311,7 +328,7 @@ impl Kept {
         let read = Read::from_start(text, true);
         Kept {
             len: text.len(),
-            defining: memchr::memmem::find_iter(text.as_bytes(), b"]:").collect(),
+            defining: read.definitions.clone(),
             spans: read.spans,
             starts: read.starts,
             labels: read.labels,
@@ -358,7 +375,7 @@ impl Kept {
             true
         });
         // A definition the edit wrote over is still the window's to read again.
-        for at in &mut self.defining {
+        for (at, _) in &mut self.defining {
             *at = if *at >= start && *at <= end {
                 start
             } else {
@@ -406,17 +423,21 @@ impl Kept {
         loop {
             let end = self.starts.get(next).copied().unwrap_or(text.len());
             let window = &text[start..end];
-            let defined_at = self.defining.partition_point(|at| *at < start);
-            let defined = window.contains("]:")
-                || self
-                    .defining
-                    .get(defined_at)
-                    .is_some_and(|at| *at < end.max(start + 1));
-            if defined {
-                return false;
-            }
             let read = Read::window(window, start, Some(&self.labels), false);
             if read.footnotes || read.unsure {
+                return false;
+            }
+            // The window defines the labels it defined: the document's links resolve as they did.
+            let held = self.defining.partition_point(|(at, _)| *at < start)
+                ..self.defining.partition_point(|(at, _)| *at < end);
+            let mut were: Vec<&str> = self.defining[held.clone()]
+                .iter()
+                .map(|(_, label)| &**label)
+                .collect();
+            let mut are: Vec<&str> = read.definitions.iter().map(|(_, label)| &**label).collect();
+            were.sort_unstable();
+            are.sort_unstable();
+            if were != are {
                 return false;
             }
             // Clean: the new text opens a block there as the old did, after a blank line that
@@ -425,7 +446,7 @@ impl Kept {
             let clean = end == text.len()
                 || opens_clean(text, end) && start + read.reached <= line_start(text, end - 1);
             if clean {
-                self.splice(start, end, read);
+                self.splice(start, end, read, held);
                 self.windows += 1;
                 return true;
             }
@@ -438,7 +459,8 @@ impl Kept {
     }
 
     /// The spans and starts of `start..end` replaced by what `read` read there.
-    fn splice(&mut self, start: usize, end: usize, read: Read) {
+    fn splice(&mut self, start: usize, end: usize, read: Read, held: std::ops::Range<usize>) {
+        self.defining.splice(held, read.definitions);
         let (from, to) = (size(start), size(end));
         let before = self.spans.partition_point(|span| span.range.start() < from);
         let past = self.spans.partition_point(|span| span.range.start() < to);

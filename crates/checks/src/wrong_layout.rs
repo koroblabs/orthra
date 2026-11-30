@@ -63,7 +63,10 @@ fn layouts() -> &'static [Layout] {
 pub fn retyped(word: &str, packs: &Packs) -> Option<String> {
     let script = Script::of(word);
     for from in layouts().iter().filter(|layout| layout.script == script) {
-        for to in layouts().iter().filter(|layout| layout.script != script) {
+        // A layout whose script no pack speaks types no word a pack accepts.
+        for to in layouts().iter().filter(|layout| {
+            layout.script != script && packs.for_script(layout.script).next().is_some()
+        }) {
             let Some(typed) = retype(word, from, to) else {
                 continue;
             };
@@ -183,6 +186,15 @@ impl Check for WrongLayout {
 impl WrongLayout {
     /// The findings for the run of candidates `run`: every word of it typed again, or none.
     fn run_of(&self, facts: &DocFacts<'_>, run: std::ops::Range<usize>, out: &mut Vec<Finding>) {
+        // No pack speaks the script of a layout other than the run's: nothing it types again is a
+        // word, and nothing is asked. With English alone, the runs of a 1.3 MB changelog's unknown
+        // words cost 4.2 ms a keystroke, each typed again in every other layout (2026-11-30).
+        let script = facts.words[run.start].script;
+        if !layouts().iter().any(|layout| {
+            layout.script != script && facts.packs.for_script(layout.script).next().is_some()
+        }) {
+            return;
+        }
         let letters: usize = run
             .clone()
             .map(|i| {
