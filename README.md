@@ -13,14 +13,15 @@ A spell checker that cries wolf gets switched off, and then it catches nothing. 
 around that: every change is measured against a corpus of well-kept projects that should produce no
 findings at all.
 
-| measured 2026-11-05/06                          |            orthra | codebook 0.3.42 |
+| measured 2026-11-05 to 2026-11-30               |            orthra | codebook 0.3.42 |
 | ----------------------------------------------- | ----------------: | --------------: |
 | findings on well-kept projects, same files      | 16–23 times fewer |               — |
 | right correction first, real typos from GitHub  |        **71.4 %** |         59–63 % |
 | right correction first, with the optional model |        **72.2 %** |               — |
 | right correction first, Ukrainian (UA-GEC)      |        **49.1 %** |          42.2 % |
-| re-check after a keystroke, p95                 |        0.1–1.1 ms |               — |
-| memory for a whole project                      |          25–37 MB |               — |
+| first check of 2 000 lines                      |          1.5–6 ms |               — |
+| re-check after a keystroke, p95                 |       0.06–0.6 ms |               — |
+| memory for a whole project                      |          16–18 MB |               — |
 
 ## What it finds
 
