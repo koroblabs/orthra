@@ -372,6 +372,13 @@ impl<'r, 't> Scanner<'r, 't> {
         }
     }
 
+    /// Whether the lexer has rules for `language`, which [`Scanner::region`] reads by.
+    fn knows(&self, language: &str) -> bool {
+        self.languages
+            .and_then(|languages| languages.index(language))
+            .is_some()
+    }
+
     /// The text from `start` to `end`, read by `language`'s rules, if the lexer knows it; from
     /// inside its code, when `inside`.
     fn region(&mut self, start: usize, end: usize, language: &str, inside: bool) {

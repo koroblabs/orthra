@@ -280,7 +280,16 @@ through all three (`tests/dimensions.rs`), and each language is held to its samp
   same spans as tree-sitter to the byte. A PHP file's page is read as HTML, which tree-sitter's PHP
   host leaves unread, and PHP's short open tag `<?` opens PHP where `<?xml` does not. A page's
   `<script>` and `<style>` are JavaScript's and CSS's, read once their rules are written, and a
-  script of another type, `application/json`, is not.
+  script of another type, `application/json`, is not. A heredoc whose name is a language's, PHP's
+  `<<<HTML` or `<<<'YAML'`, in any case, is read by that language's rules, as an editor that injects
+  the language highlights it (`[heredoc.languages]`, 2026-11-30), and what interpolates in it,
+  `{$user->name}`, is cut out of its text; a body named `PHP` is code from its first line, with or
+  without its `<?php`. Every language the rules name for a region is one the lexer has rules for
+  (`lexical_host/tests.rs`): SQL and XML wait for theirs. On Symfony, Laravel, Twig and phpMyAdmin,
+  whose tests hold 166 such YAML bodies, 81 JSON, 72 HTML, 41 PHP and 18 Lua, Laravel's queue
+  scripts' Redis commands, `lpop` and `zcard`, are a Lua script's code and no longer 20 findings,
+  Symfony's YAML has one real typo more, `metdata`, and phpMyAdmin's HTML two words of a page's
+  text.
 - **Script languages** (built 2026-11-29): a `/` where a value begins opens a regular expression,
   read past, and divides after a value; a template's substitutions, `${...}`, are read as code until
   their bracket closes, and its text resumes; JSX's text between tags is prose and its `{...}` code

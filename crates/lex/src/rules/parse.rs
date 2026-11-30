@@ -163,6 +163,19 @@ impl Rules {
                 skip: flag(heredoc.get("skip"), "heredoc.skip")?,
                 tight: flag(heredoc.get("tight"), "heredoc.tight")?,
                 capitalized: flag(heredoc.get("capitalized"), "heredoc.capitalized")?,
+                languages: match heredoc.get("languages") {
+                    None => Vec::new(),
+                    Some(Value::Table(languages)) => languages
+                        .iter()
+                        .map(|(name, language)| {
+                            let language = language
+                                .as_str()
+                                .ok_or("`heredoc.languages` maps a name to a language id")?;
+                            Ok((name.as_str().into(), language.into()))
+                        })
+                        .collect::<Result<_, String>>()?,
+                    Some(_) => return Err("`heredoc.languages` is not a table".to_owned()),
+                },
             });
         }
         for char_rule in tables(table.get("char"), "char")? {

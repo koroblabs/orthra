@@ -11,6 +11,25 @@ fn spans(host: &dyn Host, text: &str) -> Vec<Span> {
     out
 }
 
+/// Every language a language's rules hand a region to, an embed's or a named heredoc's, is one the
+/// lexer has rules for: a name mistyped would leave the region read as no language, or a string.
+#[test]
+fn every_region_is_a_language_the_lexer_reads() {
+    let languages = crate::lexical_languages();
+    let mut unknown = Vec::new();
+    for (index, host) in crate::lexical_hosts().iter().enumerate() {
+        let Ok(rules) = languages.rules(index) else {
+            continue;
+        };
+        for region in rules.regions() {
+            if languages.index(region).is_none() {
+                unknown.push(format!("{}: {region}", Host::id(&host)));
+            }
+        }
+    }
+    assert!(unknown.is_empty(), "regions of no language: {unknown:?}");
+}
+
 /// Every language with rules for the lexer reads its sample, `lex_sample.*` beside its
 /// `lex.toml`, as its tree-sitter host does. A language is added by writing the two files and
 /// naming them in its grammar's `lex`; this test is its test.

@@ -2,9 +2,11 @@
 //! terminator alone on a line. The rest of that line is code, `expect_offense(<<~RUBY)`, and may
 //! open another, whose body follows the first one's terminator: `diff(<<~A, <<~B)`.
 
+use orthra_text::TextRange;
+
 use super::{Scanner, is_word};
 use crate::{
-    Kind,
+    Kind, Token,
     rules::{HeredocRule, StringRule},
 };
 
@@ -18,6 +20,8 @@ pub(super) struct Pending {
     body_end: usize,
     /// Past the terminator.
     end: usize,
+    /// The language its name makes its body: an index of the rule's `languages`.
+    language: Option<usize>,
 }
 
 impl Scanner<'_, '_> {
@@ -69,12 +73,17 @@ impl Scanner<'_, '_> {
         };
         let body = line_end + newline + 1;
         let (body_end, end) = self.terminator(body, name);
+        let language = rule
+            .languages
+            .iter()
+            .position(|(label, _)| label.eq_ignore_ascii_case(name));
         self.heredocs.push(Pending {
             rule: index,
             raw: quote.is_some() && quote == rule.raw,
             body,
             body_end,
             end,
+            language,
         });
         self.declarer.value(self.depth, self.out);
         self.value_ended = true;
@@ -122,6 +131,17 @@ impl Scanner<'_, '_> {
         let (body, body_end) = (heredoc.body, heredoc.body_end);
         if rule.skip {
             // Another program's input, and no text: `cat <<EOF`, a Ruby test's source.
+        } else if let Some((_, language)) = heredoc.language.map(|i| &rule.languages[i])
+            && self.knows(language)
+        {
+            // `<<<HTML`: another language's, its interpolations none of its text. PHP's is code
+            // from its first line, `<<<'PHP'` with or without its `<?php`.
+            let from = self.out.len();
+            self.region(body, body_end, language, true);
+            if !heredoc.raw {
+                let cut = self.interpolations(rule, body, body_end);
+                self.cut_out(from, &cut);
+            }
         } else if heredoc.raw {
             self.lines(body, body_end);
         } else {
@@ -163,6 +183,64 @@ impl Scanner<'_, '_> {
 
     /// The text of a heredoc from `from` to `to`, a line at a time, cut around escapes and
     /// interpolations.
+    /// Where values interpolate in a body from `from` to `to`, past its escapes.
+    fn interpolations(&self, rule: &HeredocRule, from: usize, to: usize) -> Vec<TextRange> {
+        let mut found = Vec::new();
+        let mut at = from;
+        while at < to {
+            let c = self.char_at(at);
+            if Some(c) == rule.escape && self.is_escape(at, &rule.escapes) {
+                at = self.escape_end(at);
+            } else if let Some(end) = self.interpolation(at, &rule.interpolate) {
+                found.push(self.range(at, end.min(to)));
+                at = end;
+            } else {
+                at += c.len_utf8();
+            }
+        }
+        found
+    }
+
+    /// The tokens found from `from` on, with `cut` cut out of their text: a declaration that
+    /// takes in some of it is none, and what reads past keeps it.
+    fn cut_out(&mut self, from: usize, cut: &[TextRange]) {
+        if cut.is_empty() {
+            return;
+        }
+        let found: Vec<Token> = self.out.drain(from..).collect();
+        for token in found {
+            let overlaps = |range: &&TextRange| {
+                range.start() < token.range.end() && token.range.start() < range.end()
+            };
+            if !cut.iter().any(|range| overlaps(&range)) {
+                self.out.push(token);
+                continue;
+            }
+            match token.kind {
+                Kind::Skip | Kind::Test => self.out.push(token),
+                Kind::Declaration => {}
+                Kind::Prose | Kind::Comment | Kind::Doc | Kind::String | Kind::Value => {
+                    let mut start = token.range.start();
+                    for range in cut.iter().filter(overlaps) {
+                        if range.start() > start {
+                            self.out.push(Token {
+                                range: TextRange::new(start, range.start()),
+                                ..token
+                            });
+                        }
+                        start = start.max(range.end());
+                    }
+                    if token.range.end() > start {
+                        self.out.push(Token {
+                            range: TextRange::new(start, token.range.end()),
+                            ..token
+                        });
+                    }
+                }
+            }
+        }
+    }
+
     fn content_until(&mut self, rule: &StringRule, from: usize, to: usize) {
         let mut piece = from;
         let mut at = from;

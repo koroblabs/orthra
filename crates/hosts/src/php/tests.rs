@@ -253,3 +253,50 @@ fn a_string_is_not_split_at_an_escaped_apostrophe() {
         "#]],
     );
 }
+
+/// A heredoc named for a language is read by its rules: a page's text and an attribute's value,
+/// what interpolates cut out, and a script's comments, its code no prose; one named nothing else
+/// is a string.
+#[test]
+fn a_heredoc_named_for_a_language_is_read_as_it() {
+    check(
+        "/src/View.php",
+        r#"<?php
+$html = <<<HTML
+    <p title="A {$kind} tilte">Hello, $name, welcome</p>
+    HTML;
+$script = <<<'LUA'
+    -- Pops a job off the qeue.
+    local job = redis.call('lpop', KEYS[1])
+    LUA;
+$text = <<<EOT
+    Plain text
+    EOT;
+"#,
+        expect![[r#"
+            php
+            > <?php
+            > $html = <<<HTML
+               ^^^^ declaration
+            >     <p title="A {$kind} tilte">Hello, $name, welcome</p>
+                            ^ string
+                                      ^^^^^ string
+                                             ^^^^^^ prose
+                                                         ^^^^^^^^^ prose
+            >     HTML;
+            > $script = <<<'LUA'
+               ^^^^^^ declaration
+            >     -- Pops a job off the qeue.
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment
+            >     local job = redis.call('lpop', KEYS[1])
+                        ^^^ declaration
+                                          ^^^^ value
+            >     LUA;
+            > $text = <<<EOT
+               ^^^^ declaration
+            >     Plain text
+                  ^^^^^^^^^^ string
+            >     EOT;
+        "#]],
+    );
+}

@@ -484,6 +484,60 @@ fn php_through_every_dimension() {
 }
 
 #[test]
+fn php_heredocs_through_every_dimension() {
+    check_engines(
+        r#"
+        //- /src/View.php
+        <?php
+        // Seperates teh views.
+        $html = <<<HTML
+            <p title="A {$kind} recieve">Hello, $name, occured</p>
+            HTML;
+        $script = <<<'LUA'
+            -- Pops a job off the qeue.
+            local recieve = redis.call('lpop', KEYS[1])
+            LUA;
+        "#,
+        &[("teh", "the"), ("{$kind}", "{$kinds}")],
+        expect![[r#"
+            > <?php
+            > // Seperates teh views.
+                 ^^^^^^^^^ known-typo -> Separates
+                           ^^^ known-typo -> the
+            > $html = <<<HTML
+            >     <p title="A {$kind} recieve">Hello, $name, occured</p>
+                                      ^^^^^^^ known-typo -> receive
+                                                             ^^^^^^^ known-typo -> occurred
+            >     HTML;
+            > $script = <<<'LUA'
+            >     -- Pops a job off the qeue.
+                                        ^^^^ known-typo -> queue
+            >     local recieve = redis.call('lpop', KEYS[1])
+                        ^^^^^^^ known-typo -> receive
+            >     LUA;
+        "#]],
+        // Tree-sitter reads a heredoc as a string, whatever its name.
+        Some(expect![[r#"
+            > <?php
+            > // Seperates teh views.
+                 ^^^^^^^^^ known-typo -> Separates
+                           ^^^ known-typo -> the
+            > $html = <<<HTML
+            >     <p title="A {$kind} recieve">Hello, $name, occured</p>
+                                      ^^^^^^^ known-typo -> receive
+            >     HTML;
+            > $script = <<<'LUA'
+            >     -- Pops a job off the qeue.
+                                        ^^^^ known-typo -> queue
+            >     local recieve = redis.call('lpop', KEYS[1])
+                        ^^^^^^^ known-typo -> receive
+                                              ^^^^ unknown-word
+            >     LUA;
+        "#]]),
+    );
+}
+
+#[test]
 fn toml_through_every_dimension() {
     check(
         r#"

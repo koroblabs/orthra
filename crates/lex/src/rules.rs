@@ -166,6 +166,9 @@
 //! skip = true                            # its body is read past, and nothing in it checked
 //! tight = true                           # its name right after `open`: `<<~EOS`, not `a << b`
 //! capitalized = true                     # its name capitalized or quoted: `<<END`, not `<<item`
+//! languages = { HTML = "html" }          # a body whose name, in any case, is one of these is
+//!                                        # that language's, read by its rules, what interpolates
+//!                                        # in it cut out: `<<<HTML`, `<<<'YAML'`
 //!
 //! [[char]]
 //! quote = "'"                            # `'a'` is a character, `'a` a lifetime, and neither a string
@@ -702,6 +705,8 @@ pub(crate) struct HeredocRule {
     pub(crate) tight: bool,
     /// Its name begins with a capital letter, or a quote: `<<END`, not `items <<item`.
     pub(crate) capitalized: bool,
+    /// The names that make its body another language's, each with that language: see `languages`.
+    pub(crate) languages: Vec<(Box<str>, Box<str>)>,
 }
 
 #[derive(Debug)]
@@ -897,6 +902,19 @@ pub(crate) struct SkipRule {
 }
 
 impl Rules {
+    /// Every language the rules hand a region to: the text outside the code, an embed's, a named
+    /// heredoc's body. A host's test holds each to one the lexer has rules for.
+    pub fn regions(&self) -> Vec<&str> {
+        let outside = self
+            .outside
+            .iter()
+            .filter_map(|outside| outside.language.as_deref());
+        let embeds = self.embeds.iter().map(|embed| &*embed.language);
+        let heredocs = (self.heredocs.iter())
+            .flat_map(|heredoc| heredoc.languages.iter().map(|(_, language)| &**language));
+        outside.chain(embeds).chain(heredocs).collect()
+    }
+
     /// Whether an ASCII `byte` is one a name holds.
     pub(crate) fn names(&self, byte: u8) -> bool {
         byte < 128 && self.name_bytes >> byte & 1 == 1

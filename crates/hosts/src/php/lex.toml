@@ -47,13 +47,38 @@ interpolate = ["$", "{$", "${"]
 [[string]]
 open = "`"
 skip = true
-# A heredoc's lines are its pieces, cut only where `\$` keeps a `$` from interpolating.
+# A heredoc's lines are its pieces, cut only where `\$` keeps a `$` from interpolating. One whose
+# name is a language's, `<<<HTML`, `<<<'YAML'`, is read by that language's rules, as an editor that
+# injects it highlights it, what interpolates cut out.
 [[heredoc]]
 open = "<<<"
 raw = "'"
 escape = '\'
 escapes = "$"
 interpolate = ["$", "{$", "${"]
+[heredoc.languages]
+HTML = "html"
+HTM = "html"
+TWIG = "twig"
+BLADE = "blade"
+JS = "javascript"
+JAVASCRIPT = "javascript"
+TS = "typescript"
+TYPESCRIPT = "typescript"
+CSS = "css"
+SCSS = "scss"
+LESS = "less"
+JSON = "json"
+YAML = "yaml"
+YML = "yaml"
+TOML = "toml"
+PHP = "php"
+LUA = "lua"
+SH = "shell"
+BASH = "shell"
+SHELL = "shell"
+GRAPHQL = "graphql"
+GQL = "graphql"
 
 # Declared names: where an identifier is the author's to fix.
 [declare]

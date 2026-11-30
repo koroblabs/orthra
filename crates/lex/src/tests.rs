@@ -336,6 +336,7 @@ mod components;
 mod css;
 mod fsharp;
 mod haskell;
+mod heredocs;
 mod kept;
 mod names;
 mod ruby;
