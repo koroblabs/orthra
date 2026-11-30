@@ -388,6 +388,13 @@ to 18.9.
 25.3 MB. On the zero corpus, cold is 1.5 to 6.1 ms per 2 000 lines, a keystroke's p95 0.06 to 0.56
 ms, the languages' load 7 to 16 ms, and RSS after the run 15.6 to 17.5 MB.
 
+**0.3.0 on the Mac** (2026-11-30, `just perf`), every budget met: cold 0.86 to 3.1 ms per 2 000
+lines (helix 0.86, ripgrep 1.74, phrost 1.80, composer 1.89, starter workflows 3.09), where 0.2.1's
+was 3.2 to 9.4; a keystroke's p95 0.03 to 0.13 ms, where it was 0.15 to 1.38, and the slowest 1.09
+(phrost's `actions/mod.rs`); the slowest language's load 0.06 to 0.31 ms, where Ruby's grammar took
+27; suggestions p95 1.8 to 2.2 ms; the footprint after the run 6.0 to 8.0 MB (8.0 phrost, 7.3 helix,
+7.0 composer, 6.5 ripgrep, 6.0 starter workflows), where it was 6.0 to 8.8.
+
 **A language's rules are read on its first use** (2026-11-30): the first document paid 7 to 16 ms
 for all 55 languages' rules, and pays 0.2 to 1.6 for its own now; RSS after `just perf` went from
 15.6–17.5 to 14.8–16.3 MB.

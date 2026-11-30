@@ -19,9 +19,9 @@ findings at all.
 | right correction first, real typos from GitHub  |        **71.4 %** |         59–63 % |
 | right correction first, with the optional model |        **72.2 %** |               — |
 | right correction first, Ukrainian (UA-GEC)      |        **49.1 %** |          42.2 % |
-| first check of 2 000 lines                      |          1.5–6 ms |               — |
-| re-check after a keystroke, p95                 |       0.06–0.6 ms |               — |
-| memory for a whole project                      |          15–17 MB |               — |
+| first check of 2 000 lines, on a Mac            |        0.9–3.1 ms |               — |
+| re-check after a keystroke, p95, on a Mac       |      0.03–0.13 ms |               — |
+| memory for a whole project, macOS / Linux       |    6–8 / 15–17 MB |               — |
 
 ## What it finds
 
