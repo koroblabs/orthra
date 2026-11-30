@@ -141,10 +141,13 @@ impl Sweep {
 
     /// Whether a string is one token: no space in it, written or escaped. `"Hello\nworld"` is two.
     fn one_token(string: &str) -> bool {
+        // A byte at a time: a substring search builds its searcher every call, and three of them
+        // a string were most of a keystroke's sweep in helix's `languages.toml` (2026-11-30).
+        let bytes = string.as_bytes();
         !string.contains(char::is_whitespace)
-            && !["\\n", "\\t", "\\r"]
-                .iter()
-                .any(|escape| string.contains(escape))
+            && !bytes
+                .windows(2)
+                .any(|pair| pair[0] == b'\\' && matches!(pair[1], b'n' | b't' | b'r'))
     }
 
     /// A declared name's range from its first letter or digit, or `None` if it has none: CSS's

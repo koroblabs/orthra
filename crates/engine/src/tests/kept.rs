@@ -52,12 +52,50 @@ fn main() {
 }
 "#;
 
+/// Keys the document declares, and words elsewhere in it that only its declaring makes words:
+/// an edit to a key changes what the document declares, and the verdicts that asked about it.
+const SETTINGS: &str = r#"# Settings that name qzxvframe, and the qzxvpane it holds.
+[qzxvframe]
+qzxvpane = "the qzxvframe it is in"
+title = "a qzxvpane of words"
+
+[other]
+name = "nothing declared here"
+"#;
+
+/// What moves a key: a letter typed into one, a new one, and a value naming one.
+const KEYS: &[&str] = &[
+    "q",
+    "z",
+    "x",
+    "\n",
+    "qzxvpane",
+    "qzxvframe",
+    " = ",
+    "[",
+    "]",
+    "\"",
+    "#",
+];
+
 /// Seeded edits to `text` read as `language`, checked after every `every` of them both ways.
 fn sweep(engine: &mut Engine, language: &str, text: &str, seed: u64, every: usize) {
+    sweep_with(engine, language, text, PALETTE, seed, every);
+}
+
+/// [`sweep`], with edits made of `palette`.
+fn sweep_with(
+    engine: &mut Engine,
+    language: &str,
+    text: &str,
+    palette: &[&str],
+    seed: u64,
+    every: usize,
+) {
     let mut text = text.to_owned();
     let mut parsed = Parsed::default();
     engine.check_reusing(language, &text, &mut parsed);
-    let mut edits = Edits::new(seed, PALETTE).span(3);
+    let mut edits = Edits::new(seed, palette).span(3);
     let mut made = Vec::new();
     for round in 0..200 {
         let edit = edits.next(&text);
@@ -91,5 +129,14 @@ fn a_kept_check_of_code_is_a_fresh_one_after_every_edit() {
     for seed in 1..=12 {
         sweep(&mut engine, "rust", SOURCE, seed, 1);
         sweep(&mut engine, "rust", SOURCE, seed + 100, 3);
+    }
+}
+
+#[test]
+fn a_kept_check_whose_declarations_change_is_a_fresh_one_after_every_edit() {
+    let mut engine = Engine::new(&["en-US"]).unwrap();
+    for seed in 1..=12 {
+        sweep_with(&mut engine, "toml", SETTINGS, KEYS, seed, 1);
+        sweep_with(&mut engine, "toml", SETTINGS, KEYS, seed + 100, 3);
     }
 }

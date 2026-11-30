@@ -48,7 +48,8 @@ pub(crate) struct Judge<'a> {
     pub(crate) directives: &'a Directives,
     pub(crate) host_words: Option<&'a FxHashSet<Box<str>>>,
     /// This document's declarations, read now and never kept: see `Engine::declared`.
-    pub(crate) local: &'a FxHashSet<Box<str>>,
+    /// What the document declares, by [`local_hash`].
+    pub(crate) local: &'a FxHashSet<u64>,
     pub(crate) declared: &'a FxHashSet<Box<str>>,
 }
 
@@ -111,7 +112,7 @@ impl Judge<'_> {
         // only an unknown word is: a known typo the project declares, in a test's `fn
         // fix_recieve`, would otherwise be accepted in every file of it (`CLAUDE.md` §5).
         if verdict == Verdict::Unknown && place != SpanKind::Declaration {
-            if self.local.contains(&*lower) {
+            if self.local.contains(&local_hash(&lower)) {
                 return (Verdict::Correct, Why::DeclaredHere);
             }
             if self.declared.contains(&*lower) {
@@ -131,17 +132,45 @@ impl Judge<'_> {
 }
 
 /// The names `words` declares in `text`, lower-cased.
+/// `word` as what a document declares is looked up: unescaped and lower-cased, as
+/// [`Judge::verdict`] reads it.
+pub(crate) fn lowered<'t>(text: &'t str, word: &Word) -> Cow<'t, str> {
+    let written = unescaped(&text[word.range]);
+    if written.chars().any(char::is_uppercase) {
+        written.to_lowercase().into()
+    } else {
+        written
+    }
+}
+
+/// What the document declares, each name lower-cased and hashed: a set of the names themselves
+/// cost a keystroke in helix's `languages.toml`, thousands of keys, 0.25 ms of allocating them
+/// (2026-11-30). Two names of one hash, one in some 10^12 for a file of thousands, would let a
+/// word stand for the other, as the project lexicon's hashed words would (`CLAUDE.md` §3).
 pub(crate) fn local_declarations(
     text: &str,
     words: &[Word],
     places: &[SpanKind],
-) -> FxHashSet<Box<str>> {
+) -> FxHashSet<u64> {
     words
         .iter()
         .zip(places)
         .filter(|(_, place)| **place == SpanKind::Declaration)
-        .map(|(word, _)| text[word.range].to_lowercase().into_boxed_str())
+        .map(|(word, _)| {
+            let written = &text[word.range];
+            if written.chars().any(char::is_uppercase) {
+                local_hash(&written.to_lowercase())
+            } else {
+                local_hash(written)
+            }
+        })
         .collect()
+}
+
+/// A lower-cased name's hash, as [`local_declarations`] keeps it.
+pub(crate) fn local_hash(lower: &str) -> u64 {
+    use std::hash::BuildHasher;
+    rustc_hash::FxBuildHasher.hash_one(lower)
 }
 
 /// What a file says to ignore: `orthra: ignore qzxv frobnicate`, in a comment anywhere in it. The

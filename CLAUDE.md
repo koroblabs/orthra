@@ -370,18 +370,24 @@ people carried over where no edit reached a line, 1.2 to 0.03. A keystroke in `0
 1.5 ms (`orthra perf`'s slowest on phrost, 2.05 with the machine loaded), and what is left is read
 whole: the checks, 1.0, most of it `inconsistent-spelling`'s walk over 35 000 words, and the
 verdicts, 0.2. phrost's keystroke p95 went from 0.31 to 0.17 ms, helix's from 0.28 to 0.17,
-ripgrep's from 0.54 to 0.35. The slowest keystrokes are now in the largest data files: helix's
-`languages.toml`, 2.8 ms, and rubocop's `default.yml`, 2.5. A keystroke in helix's 600 KB
-`euc_kr_in_ref.txt`, a page of plain text, went from 11 ms to 0.04. On 1 099 shell scripts of
-oh-my-zsh, nvm and Gentoo (132 768 lines), cold went from 20.1 to 3.1 ms per 2 000 lines, over its
-budget to within it, a keystroke's p95 from 0.89 to 0.13 ms and its slowest from 19 to 2.4 ms.
-Ruby's query load, 61 to 69 ms against 50, was the one budget over; read by the lexer (2026-11-30),
-Ruby loads in 4 to 8 ms, and on rubocop and sinatra cold went from 12.4 and 18.0 ms per 2 000 lines,
-both over, to 2.1 and 3.5, a keystroke's p95 from 0.83 and 1.16 ms to 0.15 and 0.16, and RSS after
-the run from 20.5 and 18.9 MB to 17.9 and 15.9. A component reads its script too, which
-tree-sitter's hosts did not, and still: on element-plus and shadcn-svelte cold went from 11.9 and
-20.6 ms, both over, to 3.5 and 4.3, a keystroke's p95 from 0.53 and 0.94 ms to 0.20 and 0.18, RSS
-from 24.8 and 21.9 MB to 19.5 and 19.5. Every budget is met on every project measured.
+ripgrep's from 0.54 to 0.35. The slowest keystrokes were then in the largest data files: helix's
+`languages.toml`, 2.8 ms, and rubocop's `default.yml`, 2.5. A keystroke in a key changed what the
+document declares, and every verdict was judged again, 1.2 ms: now only a word whose form was
+declared then and not now, or now and not then, is (`verdicts.rs`), 0.13. The sweep found one-token
+strings by three substring searches each, 0.5 to 0.24 ms; and what a document declares is a set of
+hashes, 0.29 to 0.19. helix's slowest keystroke went to 1.4 ms, its p95 to 0.14, ripgrep's to 0.24.
+What a keystroke still reads whole in a large file is the sweep of the lexer's tokens, about 0.5 ms
+for 10 000, and the checks. A keystroke in helix's 600 KB `euc_kr_in_ref.txt`, a page of plain text,
+went from 11 ms to 0.04. On 1 099 shell scripts of oh-my-zsh, nvm and Gentoo (132 768 lines), cold
+went from 20.1 to 3.1 ms per 2 000 lines, over its budget to within it, a keystroke's p95 from 0.89
+to 0.13 ms and its slowest from 19 to 2.4 ms. Ruby's query load, 61 to 69 ms against 50, was the one
+budget over; read by the lexer (2026-11-30), Ruby loads in 4 to 8 ms, and on rubocop and sinatra
+cold went from 12.4 and 18.0 ms per 2 000 lines, both over, to 2.1 and 3.5, a keystroke's p95 from
+0.83 and 1.16 ms to 0.15 and 0.16, and RSS after the run from 20.5 and 18.9 MB to 17.9 and 15.9. A
+component reads its script too, which tree-sitter's hosts did not, and still: on element-plus and
+shadcn-svelte cold went from 11.9 and 20.6 ms, both over, to 3.5 and 4.3, a keystroke's p95 from
+0.53 and 0.94 ms to 0.20 and 0.18, RSS from 24.8 and 21.9 MB to 19.5 and 19.5. Every budget is met
+on every project measured.
 
 **The hosts added on 2026-11-09,** on the same VM with agents building beside it, so their ratios to
 Rust's run of the moment stand and their absolutes do not. Most cost about what Rust does, or up to
