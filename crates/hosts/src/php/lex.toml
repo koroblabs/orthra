@@ -48,7 +48,7 @@ interpolate = ["$", "{$", "${"]
 open = "`"
 skip = true
 # A heredoc's lines are its pieces, cut only where `\$` keeps a `$` from interpolating. One whose
-# name is a language's, `<<<HTML`, `<<<'YAML'`, is read by that language's rules, as an editor that
+# name is a language's, `<<<HTML`, `<<<'SQL'`, is read by that language's rules, as an editor that
 # injects it highlights it, what interpolates cut out.
 [[heredoc]]
 open = "<<<"
@@ -79,6 +79,7 @@ BASH = "shell"
 SHELL = "shell"
 GRAPHQL = "graphql"
 GQL = "graphql"
+SQL = "sql"
 
 # Declared names: where an identifier is the author's to fix.
 [declare]

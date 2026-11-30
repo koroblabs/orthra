@@ -255,8 +255,8 @@ fn a_string_is_not_split_at_an_escaped_apostrophe() {
 }
 
 /// A heredoc named for a language is read by its rules: a page's text and an attribute's value,
-/// what interpolates cut out, and a script's comments, its code no prose; one named nothing else
-/// is a string.
+/// what interpolates cut out, and a script's or a query's comments, its code no prose; one named
+/// nothing else is a string.
 #[test]
 fn a_heredoc_named_for_a_language_is_read_as_it() {
     check(
@@ -269,6 +269,10 @@ $script = <<<'LUA'
     -- Pops a job off the qeue.
     local job = redis.call('lpop', KEYS[1])
     LUA;
+$query = <<<'SQL'
+    -- Lists the users by name.
+    SELECT user_name FROM app_users
+    SQL;
 $text = <<<EOT
     Plain text
     EOT;
@@ -292,6 +296,12 @@ $text = <<<EOT
                         ^^^ declaration
                                           ^^^^ value
             >     LUA;
+            > $query = <<<'SQL'
+               ^^^^^ declaration
+            >     -- Lists the users by name.
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment
+            >     SELECT user_name FROM app_users
+            >     SQL;
             > $text = <<<EOT
                ^^^^ declaration
             >     Plain text
