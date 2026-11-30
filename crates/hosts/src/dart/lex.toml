@@ -1,7 +1,7 @@
-# Where prose is in Dart, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Comments, documentation, the text of strings, and the names a file declares. A name
-# written after a type, `String name` or `List<int> numbers`, has no keyword before it, and is only
-# found here after `var` or a built-in type with nothing between.
+# Where prose is in Dart, for the lexer (`orthra-lex`). Comments, documentation, the text of
+# strings, and the names a file declares. A name written after a type, `String name` or `List<int>
+# numbers`, has no keyword before it, and is only found here after `var` or a built-in type with
+# nothing between.
 
 # A name may hold a `$`, `get$name`, which generated code uses.
 identifier = "$"

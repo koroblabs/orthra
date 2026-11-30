@@ -3,13 +3,13 @@
 use crate::{
     Conventions,
     c::{DOC_TAGS, TEST_FILES},
-    tree_sitter_host::{Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{Grammar, Lex},
 };
 
 #[cfg(test)]
 mod tests;
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "cpp",
     language_ids: &["cpp"],
     file_names: &[],
@@ -24,16 +24,14 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         line_comment: Some("//"),
         block_comment: Some(("/*", "*/")),
     },
-    language: LanguageSource::Constant(tree_sitter_cpp::LANGUAGE),
-    query: include_str!("spell.scm"),
     vocabulary: include_str!("vocabulary.txt"),
     test_files: TEST_FILES,
     generated_files: &["lex.yy.cc", "*.tab.cc", "*.tab.hh", "*.pb.cc", "*.pb.h"],
     doc_tags: DOC_TAGS,
     one_token_strings_are_values: true,
-    lex: Some(Lex {
+    lex: Lex {
         rules: include_str!("lex.toml"),
         sample: include_str!("lex_sample.cpp"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

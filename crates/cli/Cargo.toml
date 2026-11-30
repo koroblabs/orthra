@@ -24,8 +24,8 @@ orthra-project.workspace = true
 orthra-text.workspace = true
 toml.workspace = true
 
-# On macOS, mimalloc as the process's `malloc`, under `Heap` and under tree-sitter's C, so that what
-# a parser frees leaves the process when `release_freed` asks: macOS's allocator never gives it
+# On macOS, mimalloc as the process's `malloc`, under `Heap`, so that what
+# a parse frees leaves the process when `release_freed` asks: macOS's allocator never gives it
 # back. The footprint after `orthra perf` on the helix checkout went from 28 MB to 14 (lspkit
 # 0.1.1). Not on Linux, where glibc gives it back when asked and mimalloc's defaults held more: RSS
 # after `orthra perf` on helix 27.3 MB to 31.9, and 27.9 with its purging made eager (2026-11-09).

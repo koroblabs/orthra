@@ -1,5 +1,5 @@
-# Where prose is in a makefile, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, the messages a makefile prints, and the names it declares.
+# Where prose is in a makefile, for the lexer (`orthra-lex`). Comments, the messages a makefile
+# prints, and the names it declares.
 identifier = "-./"
 
 [[comment]]

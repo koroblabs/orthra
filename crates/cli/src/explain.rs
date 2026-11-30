@@ -17,23 +17,16 @@ use orthra_text::{
 pub(crate) fn run(args: &[String]) -> ExitCode {
     let mut languages = Vec::new();
     let mut target = None;
-    // `--engine lex` or `--engine tree-sitter`, as `orthra check` takes it: what each engine
-    // makes of the same position.
-    let reader = crate::check::engine_named(args);
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         if arg == "--lang" {
             languages.extend(args.next().cloned());
-        } else if arg == "--engine" {
-            args.next();
         } else {
             target = Some(arg.clone());
         }
     }
     let Some((file, line, column)) = target.as_deref().and_then(parse) else {
-        eprintln!(
-            "usage: orthra explain [--lang <tag>]... [--engine lex|tree-sitter] <file>:<line>:<column>"
-        );
+        eprintln!("usage: orthra explain [--lang <tag>]... <file>:<line>:<column>");
         return ExitCode::from(2);
     };
     // The project the file belongs to, set up as `orthra check` sets it up: its settings, and what
@@ -51,7 +44,6 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    crate::check::read_by(&mut engine, reader);
     for tag in engine.missing_packs() {
         eprintln!(
             "orthra: {tag} is not installed, so nothing in it is checked: `orthra pack install {tag}`"

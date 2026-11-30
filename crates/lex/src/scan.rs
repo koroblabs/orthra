@@ -456,7 +456,7 @@ impl<'r, 't> Scanner<'r, 't> {
             return false;
         };
         let end = start + close;
-        // Its closing quotes in the name's range, as tree-sitter-fsharp gives it: `parses``.
+        // Its closing quotes in the name's range: `parses``.
         self.declarer.word(
             self.range(start, end + quote.len()),
             &self.text[start..end],

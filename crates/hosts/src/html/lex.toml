@@ -1,6 +1,6 @@
-# Where prose is in HTML, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. What is not read is not checked: `class`, `id`, `href`, `src`, `style`, `data-*` and
-# `type` are values, and a tag or an attribute's name is no word.
+# Where prose is in HTML, for the lexer (`orthra-lex`). What is not read is not checked: `class`,
+# `id`, `href`, `src`, `style`, `data-*` and `type` are values, and a tag or an attribute's name is
+# no word.
 
 [markup]
 # The text of the page is prose, not a string: a sentence, not a value. An entity (`&amp;`,

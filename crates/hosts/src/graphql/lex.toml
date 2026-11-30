@@ -8,7 +8,7 @@ reserved = ["extend", "implements", "on", "repeatable"]
 open = "#"
 
 # A description is `"..."` or `"""..."""`; a block string's body has no escapes but `\"""`. One
-# span each, its quotes in it, as tree-sitter's `string_value` is.
+# span each, its quotes in it.
 [[string]]
 open = '"""'
 escape = '\'

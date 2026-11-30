@@ -2,13 +2,13 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
 mod tests;
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "xml",
     language_ids: &["xml", "xsl"],
     file_names: &[],
@@ -32,8 +32,6 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         line_comment: None,
         block_comment: Some(("<!--", "-->")),
     },
-    language: LanguageSource::Constant(tree_sitter_xml::LANGUAGE_XML),
-    query: include_str!("spell.scm"),
     vocabulary: include_str!("vocabulary.txt"),
     test_files: &[],
     generated_files: &[],
@@ -41,9 +39,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `title="Name"`, `android:text="OK"`: an attribute of one token is more often a key or a
     // name than a sentence.
     one_token_strings_are_values: true,
-    lex: Some(Lex {
+    lex: Lex {
         rules: include_str!("lex.toml"),
         sample: include_str!("lex_sample.xml"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

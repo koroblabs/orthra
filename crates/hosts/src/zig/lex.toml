@@ -1,5 +1,5 @@
-# Where prose is in Zig, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Comments, doc comments, the text of strings, and the names a file declares.
+# Where prose is in Zig, for the lexer (`orthra-lex`). Comments, doc comments, the text of strings,
+# and the names a file declares.
 
 reserved = [
   "addrspace", "align", "allowzero", "and", "anyframe", "anytype", "asm", "async", "await",
@@ -27,8 +27,7 @@ open = '"'
 escape = '\'
 
 # A multiline string, `\\` at the start of each line, holds source code, a format or data as often
-# as text: tree-sitter holds it to known typos only (`@value`), all its lines as one span; here each
-# line is one.
+# as text: each line is one span.
 [[string]]
 open = "\\\\"
 close = "\n"

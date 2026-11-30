@@ -1,4 +1,4 @@
-# YAML, read by the lexer (`orthra-lex`): what `spell.scm` captures, as rules.
+# YAML, read by the lexer (`orthra-lex`).
 [[comment]]
 open = "#"
 

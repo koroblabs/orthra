@@ -1,5 +1,5 @@
-# Where prose is in Go, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Comments, the text of strings, and the names a file declares.
+# Where prose is in Go, for the lexer (`orthra-lex`). Comments, the text of strings, and the names a
+# file declares.
 
 # Keywords. A predeclared type is a name a file may declare, `error := f()`, and a parameter list
 # of types alone, `(string, int)`, names no one all the same.

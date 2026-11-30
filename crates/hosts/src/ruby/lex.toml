@@ -1,6 +1,6 @@
-# Where prose is in Ruby, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Not yet declared as tree-sitter declares them: a lambda's parameters, `->(x)`, a
-# destructured block parameter, `|(key, value)|`, and a method's without brackets, `def run a, b`.
+# Where prose is in Ruby, for the lexer (`orthra-lex`). Not yet declared: a lambda's
+# parameters, `->(x)`, a destructured block parameter, `|(key, value)|`, and a method's without
+# brackets, `def run a, b`.
 
 # A name may end in `?` or `!`, `def empty?`, `merge!`, and a `!` that begins one is a mark:
 # `!/x/.match?(s)`. It is never one that holds a `@` or `$`: those marks are outside a name, and
@@ -291,7 +291,7 @@ open = "`"
 escape = '\'
 skip = true
 
-# A heredoc's body is skipped, as tree-sitter's captures leave it: most are a test's source,
+# A heredoc's body is skipped: most are a test's source,
 # `expect_offense(<<~RUBY)`, whose rest of the line is code. Its name is written tight, and a bare
 # `<<`'s is capitalized: `<<~EOS`, `<<-'SQL'`, `<<END`, not `class << self` nor `items <<item`.
 [[heredoc]]

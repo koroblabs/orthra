@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
@@ -11,7 +11,7 @@ mod tests;
 /// Jest, Vitest and Mocha name their tests so; TSX shares them.
 pub(crate) const TEST_FILES: &[&str] = &["*.test.*", "*.spec.*", "__tests__/"];
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "typescript",
     language_ids: &["typescript"],
     file_names: &[],
@@ -23,16 +23,14 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         line_comment: Some("//"),
         block_comment: None,
     },
-    language: LanguageSource::Constant(tree_sitter_typescript::LANGUAGE_TYPESCRIPT),
-    query: include_str!("spell.scm"),
     vocabulary: include_str!("vocabulary.txt"),
     test_files: TEST_FILES,
     generated_files: &[],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: true,
-    lex: Some(Lex {
+    lex: Lex {
         rules: include_str!("lex.toml"),
         sample: include_str!("lex_sample.ts"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

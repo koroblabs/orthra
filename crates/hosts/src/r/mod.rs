@@ -2,27 +2,25 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
 mod tests;
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "r",
     language_ids: &["r"],
     file_names: &[".Rprofile", "Rprofile.site"],
     // Extensions are lower-cased before they are compared: this is `.R` as well.
     extensions: &["r"],
-    // tree-sitter-r cuts an escape out of the string's content, as Rust's grammar does.
+    // A string's escape is cut out of its content, as Rust's is.
     conventions: Conventions {
         backslash_escapes: true,
         doubled_escapes: false,
         line_comment: Some("#"),
         block_comment: None,
     },
-    language: LanguageSource::Constant(tree_sitter_r::LANGUAGE),
-    query: include_str!("spell.scm"),
     vocabulary: include_str!("vocabulary.txt"),
     test_files: &["tests/", "test_*.R", "test-*.R", "test_*.r", "test-*.r"],
     generated_files: &[],
@@ -69,9 +67,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     },
     // `"mpg"`, `"%Y-%m-%d"`, `"data.frame"`: a string of one token is a column, a format or a class.
     one_token_strings_are_values: true,
-    lex: Some(Lex {
+    lex: Lex {
         rules: include_str!("lex.toml"),
         sample: include_str!("lex_sample.R"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

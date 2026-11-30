@@ -1,7 +1,7 @@
-# CSS, read by the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter, as rules. A
-# stylesheet's mode (`[css]`) reads a selector's classes, ids and keyframes as declared, a custom
-# property's name too, `--brand-color`, a property's as the language's, held to known typos,
-# `widht`, and a `content:` string as text; any other value is read past.
+# CSS, read by the lexer (`orthra-lex`). A stylesheet's mode (`[css]`) reads a selector's classes,
+# ids and keyframes as declared, a custom property's name too, `--brand-color`, a property's as the
+# language's, held to known typos, `widht`, and a `content:` string as text; any other value is read
+# past.
 [[comment]]
 open = "/*"
 close = "*/"

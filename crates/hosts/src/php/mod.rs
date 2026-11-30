@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
@@ -67,7 +67,7 @@ pub(crate) const DOC_TAGS: DocTags = DocTags {
     ..DocTags::NONE
 };
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "php",
     language_ids: &["php"],
     file_names: &[],
@@ -81,17 +81,15 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         block_comment: None,
     },
     // The grammar that reads a whole file: the HTML around `<?php` as well as the PHP in it.
-    language: LanguageSource::Constant(tree_sitter_php::LANGUAGE_PHP),
-    query: include_str!("spell.scm"),
     vocabulary: include_str!("vocabulary.txt"),
     // PHPUnit's convention; Pest and Codeception keep theirs under `tests/`.
     test_files: &["*Test.php"],
     generated_files: &[],
     doc_tags: DOC_TAGS,
     one_token_strings_are_values: true,
-    lex: Some(Lex {
+    lex: Lex {
         rules: include_str!("lex.toml"),
         sample: include_str!("lex_sample.php"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

@@ -25,6 +25,7 @@ mod erlang;
 mod fsharp;
 pub mod git_commit;
 mod go;
+mod grammar;
 mod graphql;
 mod groovy;
 mod haskell;
@@ -65,7 +66,6 @@ mod sweep;
 mod swift;
 pub mod test_files;
 mod toml;
-mod tree_sitter_host;
 mod tsx;
 mod twig;
 mod typescript;
@@ -166,62 +166,18 @@ pub struct Hosts {
     hosts: Vec<Box<dyn Host>>,
 }
 
-/// Which engine reads a language that both can.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Reader {
-    /// The lexer where its findings replace tree-sitter's, tree-sitter elsewhere.
-    Measured,
-    /// The lexer wherever a language has its rules: to measure one before it replaces.
-    Lexer,
-    /// Tree-sitter wherever it has a grammar: to measure the lexer against.
-    TreeSitter,
-}
-
 impl Hosts {
-    /// The built-in hosts: each language the lexer reads as well as tree-sitter, measured on real
-    /// files, read by the lexer, and the rest by tree-sitter.
+    /// The built-in hosts: plain text, Markdown and a commit message, every language the lexer
+    /// reads, and Java properties.
     pub fn builtin() -> Hosts {
-        Hosts::read_by(Reader::Measured)
-    }
-
-    /// The built-in hosts, with each language that has a `lex.toml` read by the lexer: what a
-    /// language's rules find before they replace tree-sitter, `--engine lex`.
-    pub fn lexical() -> Hosts {
-        Hosts::read_by(Reader::Lexer)
-    }
-
-    /// The built-in hosts, with each language that has a grammar read by tree-sitter: the first
-    /// engine, which the lexer is measured against, `--engine tree-sitter`.
-    pub fn tree_sitter() -> Hosts {
-        Hosts::read_by(Reader::TreeSitter)
-    }
-
-    fn read_by(reader: Reader) -> Hosts {
         let mut hosts: Vec<Box<dyn Host>> = vec![
             Box::new(plain_text::PlainText),
             Box::new(markdown::Markdown),
             Box::new(git_commit::GitCommit),
         ];
-        let lexical = lexical_hosts();
-        hosts.extend(TREE_SITTER.iter().map(|host| {
-            let read_by_lexer = match (reader, host.lex()) {
-                (Reader::TreeSitter, _) | (_, None) => false,
-                (Reader::Lexer, Some(_)) => true,
-                (Reader::Measured, Some(lex)) => lex.replaces,
-            };
-            match lexical
-                .iter()
-                .find(|lexical| read_by_lexer && lexical.id() == host.id())
-            {
-                Some(lexical) => Box::new(lexical) as Box<dyn Host>,
-                None => Box::new(*host) as Box<dyn Host>,
-            }
-        }));
-        // The languages only the lexer reads, which no tree-sitter host can stand in for.
         hosts.extend(
             lexical_hosts()
                 .iter()
-                .filter(|host| host.like().is_none())
                 .map(|host| Box::new(host) as Box<dyn Host>),
         );
         hosts.push(Box::new(properties::Properties));
@@ -260,8 +216,8 @@ impl Hosts {
     }
 }
 
-/// The hosts tree-sitter reads, in the order a file is offered to them.
-const TREE_SITTER: &[&tree_sitter_host::TreeSitterHost] = &[
+/// Every language the lexer reads, in the order a file is offered to them.
+const GRAMMARS: &[&grammar::Grammar] = &[
     &rust::HOST,
     &python::HOST,
     &go::HOST,
@@ -313,27 +269,19 @@ const TREE_SITTER: &[&tree_sitter_host::TreeSitterHost] = &[
     &nix::HOST,
     &hcl::HOST,
     &ini::HOST,
+    &twig::HOST,
+    &twig::CODE,
+    &blade::HOST,
+    &latex::HOST,
 ];
 
-/// The languages only the lexer reads, with no grammar: templates written inside a page.
-const LEXICAL: &[&lexical_host::LexicalGrammar] =
-    &[&twig::HOST, &twig::CODE, &blade::HOST, &latex::HOST];
-
-/// A lexical host for each tree-sitter host whose grammar has rules for the lexer (`lex`), and
-/// for each language only the lexer reads, made once per process: a language is read by the
-/// lexer once its `lex.toml` is written, with no list to add it to.
+/// A lexical host for each language, made once per process.
 fn lexical_hosts() -> &'static [lexical_host::LexicalHost] {
     static HOSTS: std::sync::OnceLock<Vec<lexical_host::LexicalHost>> = std::sync::OnceLock::new();
     HOSTS.get_or_init(|| {
-        TREE_SITTER
+        GRAMMARS
             .iter()
-            .filter(|host| host.lex().is_some())
-            .map(|host| lexical_host::LexicalHost::new(host))
-            .chain(
-                LEXICAL
-                    .iter()
-                    .map(|grammar| lexical_host::LexicalHost::own(grammar)),
-            )
+            .map(|grammar| lexical_host::LexicalHost::new(grammar))
             .collect()
     })
 }

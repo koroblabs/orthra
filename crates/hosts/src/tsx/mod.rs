@@ -2,13 +2,13 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
 mod tests;
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "tsx",
     language_ids: &["typescriptreact", "tsx"],
     file_names: &[],
@@ -20,21 +20,15 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         line_comment: Some("//"),
         block_comment: None,
     },
-    language: LanguageSource::Constant(tree_sitter_typescript::LANGUAGE_TSX),
-    // TypeScript's query, then what JSX adds to it.
-    query: concat!(
-        include_str!("../typescript/spell.scm"),
-        include_str!("spell.scm")
-    ),
     vocabulary: include_str!("../typescript/vocabulary.txt"),
     test_files: crate::typescript::TEST_FILES,
     generated_files: &[],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: true,
     // TypeScript's rules, with JSX.
-    lex: Some(Lex {
+    lex: Lex {
         rules: concat!("jsx = true\n", include_str!("../typescript/lex.toml")),
         sample: include_str!("lex_sample.tsx"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

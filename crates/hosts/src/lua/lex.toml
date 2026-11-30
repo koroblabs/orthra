@@ -1,5 +1,4 @@
-# Where prose is in Lua, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules.
+# Where prose is in Lua, for the lexer (`orthra-lex`).
 
 reserved = [
   "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in",
@@ -18,7 +17,7 @@ level = "="
 [[comment]]
 open = "--"
 
-# The text of a string, without its quotes, its escapes in it: tree-sitter-lua keeps them in a
+# The text of a string, without its quotes, its escapes in it: they stay in a
 # string's content, and segmentation knows them (`mod.rs`). A long string `[[ ]]` has none.
 [[string]]
 open = '"'

@@ -2,7 +2,7 @@
 //! parsed and segmented again only where it changed.
 //!
 //! Two things are kept, and each is told of every edit before the next check:
-//! - the host's parse ([`orthra_hosts::parsed::Parsed`]), which tree-sitter reuses wherever the
+//! - the host's parse ([`orthra_hosts::parsed::Parsed`]), which is reused wherever the
 //!   edits did not reach;
 //! - the words of every span of the last check. Segmentation reads a span's text and the rules
 //!   and nothing else, so a span that comes back at the same range, of the same kind, untouched by

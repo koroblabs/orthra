@@ -1,5 +1,4 @@
-# TypeScript, read by the lexer (`orthra-lex`): what `spell.scm` captures, as rules. TSX reads
-# these too, with its JSX (`tsx/mod.rs`).
+# TypeScript, read by the lexer (`orthra-lex`). TSX reads these too, with its JSX (`tsx/mod.rs`).
 
 reserved = [
   "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default",

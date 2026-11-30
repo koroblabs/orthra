@@ -1,6 +1,5 @@
-# Where prose is in OCaml, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules, for `.ml` and `.mli` alike. Comments, ocamldoc, the text of strings, and the names a
-# file declares.
+# Where prose is in OCaml, for the lexer (`orthra-lex`), for `.ml` and `.mli` alike. Comments,
+# ocamldoc, the text of strings, and the names a file declares.
 
 # `let rec` and `val mutable` read past to the name; the rest are never names.
 reserved = [

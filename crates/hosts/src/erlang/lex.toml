@@ -1,5 +1,5 @@
-# Where prose is in Erlang, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, the text of strings, and the names a file declares.
+# Where prose is in Erlang, for the lexer (`orthra-lex`). Comments, the text of strings, and the
+# names a file declares.
 
 reserved = [
   "after", "and", "andalso", "band", "begin", "bnot", "bor", "bsl", "bsr", "bxor", "case", "catch",

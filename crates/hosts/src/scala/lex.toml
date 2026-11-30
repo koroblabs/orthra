@@ -1,5 +1,5 @@
-# Where prose is in Scala, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, Scaladoc, the text of strings, and the names a file declares.
+# Where prose is in Scala, for the lexer (`orthra-lex`). Comments, Scaladoc, the text of strings,
+# and the names a file declares.
 
 reserved = [
   "abstract", "case", "catch", "class", "def", "do", "else", "enum", "export", "extends", "false",
@@ -23,7 +23,7 @@ nested = true
 [[comment]]
 open = "//"
 
-# The text of a string, whole in tree-sitter (its grammar gives the text between escapes no node).
+# The text of a string, whole.
 # `s"..."`, `f"..."` and `raw"..."` interpolate `$name` and `${expr}`; a triple-quoted one has no
 # escapes.
 [[string]]

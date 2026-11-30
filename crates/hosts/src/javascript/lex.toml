@@ -1,4 +1,4 @@
-# JavaScript and JSX, read by the lexer (`orthra-lex`): what `spell.scm` captures, as rules.
+# JavaScript and JSX, read by the lexer (`orthra-lex`).
 
 reserved = [
   "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default",

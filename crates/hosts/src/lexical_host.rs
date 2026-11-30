@@ -1,8 +1,7 @@
-//! A host read by the lexer (`orthra-lex`) from its language's `lex.toml`, in place of tree-sitter
-//! and its `spell.scm`. Everything else about the language, its ids, extensions, conventions,
-//! vocabulary and doc tags, is its tree-sitter host's while both engines exist, so the two read a
-//! file differently only where they find its prose differently. Its captures go through the same
-//! sweep as a query's (`sweep.rs`).
+//! A host read by the lexer (`orthra-lex`) from its language's `lex.toml`: every language's but
+//! plain text's, Markdown's, a commit message's and Java properties'. Everything else about the
+//! language, its ids, extensions, conventions, vocabulary and doc tags, is its [`Grammar`]'s. Its
+//! tokens go through the sweep (`sweep.rs`).
 //!
 //! The lexer reads a document whole on a cold check, one pass over the bytes, and on a keystroke
 //! again only around the edit, from the state it kept at a line before it (`orthra_lex::Lexed`).
@@ -13,93 +12,38 @@ use orthra_lex::{Kind, Token};
 
 use crate::{
     Conventions, Host, Span, SpanKind,
+    grammar::Grammar,
     parsed::Parsed,
-    sweep::{Captured, DocTags, Found, Sweep},
-    tree_sitter_host::{Lex, TreeSitterHost},
+    sweep::{Captured, Found, Sweep},
 };
 
 #[cfg(test)]
 mod tests;
 
 pub(crate) struct LexicalHost {
-    source: Source,
-}
-
-#[derive(Clone, Copy)]
-enum Source {
-    /// A language tree-sitter reads too: its host is this one's in everything but where its prose
-    /// is, and the two are held to the same spans.
-    Like(&'static TreeSitterHost),
-    /// A language only the lexer reads: a template language, Twig's, with no grammar.
-    Own(&'static LexicalGrammar),
-}
-
-/// Everything a language only the lexer reads is, as data: a tree-sitter host's grammar, with its
-/// rules for the lexer in place of a grammar and a query.
-pub(crate) struct LexicalGrammar {
-    pub(crate) id: &'static str,
-    pub(crate) language_ids: &'static [&'static str],
-    pub(crate) file_names: &'static [&'static str],
-    pub(crate) extensions: &'static [&'static str],
-    pub(crate) conventions: Conventions,
-    /// Its rules and its sample, which its own test reads.
-    pub(crate) lex: Lex,
-    pub(crate) vocabulary: &'static str,
-    pub(crate) test_files: &'static [&'static str],
-    pub(crate) generated_files: &'static [&'static str],
-    pub(crate) doc_tags: DocTags,
-    pub(crate) one_token_strings_are_values: bool,
+    grammar: &'static Grammar,
 }
 
 impl LexicalHost {
-    /// The language `like` reads, read by the lexer from the rules its grammar has.
-    pub(crate) const fn new(like: &'static TreeSitterHost) -> LexicalHost {
-        LexicalHost {
-            source: Source::Like(like),
-        }
-    }
-
-    /// A language only the lexer reads.
-    pub(crate) const fn own(grammar: &'static LexicalGrammar) -> LexicalHost {
-        LexicalHost {
-            source: Source::Own(grammar),
-        }
-    }
-
-    /// The tree-sitter host of the same language, if tree-sitter reads it: everything about it
-    /// but where its prose is.
-    pub(crate) fn like(&self) -> Option<&'static TreeSitterHost> {
-        match self.source {
-            Source::Like(like) => Some(like),
-            Source::Own(_) => None,
-        }
-    }
-
-    fn lex(&self) -> Option<Lex> {
-        match self.source {
-            Source::Like(like) => like.lex(),
-            Source::Own(grammar) => Some(grammar.lex),
-        }
+    pub(crate) const fn new(grammar: &'static Grammar) -> LexicalHost {
+        LexicalHost { grammar }
     }
 
     /// Its `lex.toml`.
     pub(crate) fn rules(&self) -> &'static str {
-        self.lex().map_or("", |lex| lex.rules)
+        self.grammar.lex.rules
     }
 
     /// Its `lex_sample.*`.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn sample(&self) -> &'static str {
-        self.lex().map_or("", |lex| lex.sample)
+        self.grammar.lex.sample
     }
 
     fn sweeper(&self) -> Sweep {
-        match self.source {
-            Source::Like(like) => like.sweeper(),
-            Source::Own(grammar) => Sweep {
-                doc_tags: grammar.doc_tags,
-                one_token_strings_are_values: grammar.one_token_strings_are_values,
-            },
+        Sweep {
+            doc_tags: self.grammar.doc_tags,
+            one_token_strings_are_values: self.grammar.one_token_strings_are_values,
         }
     }
 
@@ -134,8 +78,58 @@ impl LexicalHost {
             .collect();
         let from = out.len();
         self.sweeper().sweep(text, found, out);
-        if let Source::Like(like) = self.source {
-            like.cut_out(text, from, out);
+        self.cut_out(text, from, out);
+    }
+
+    /// Cuts the regions between [`Grammar::cut`]'s delimiters out of the prose, string and comment
+    /// spans from `from` on, keeping each piece around them that is not only whitespace. A
+    /// template language lives inside the text of the markup it is written in: `{% endblock %}`
+    /// read as a word was most of what Django's and Flask's templates reported (2026-11-08).
+    fn cut_out(&self, text: &str, from: usize, out: &mut Vec<Span>) {
+        let cut = self.grammar.cut;
+        if cut.is_empty() {
+            return;
+        }
+        let swept = out.split_off(from);
+        for span in swept {
+            if !matches!(
+                span.kind,
+                SpanKind::Prose | SpanKind::String | SpanKind::Comment
+            ) {
+                out.push(span);
+                continue;
+            }
+            let (start, end) = (
+                usize::from(span.range.start()),
+                usize::from(span.range.end()),
+            );
+            let mut at = start;
+            let mut piece = start;
+            while at < end {
+                let rest = &text[at..end];
+                let Some((offset, (open_len, close))) = cut
+                    .iter()
+                    .filter_map(|(open, close)| rest.find(open).map(|i| (i, (open.len(), *close))))
+                    .min_by_key(|(i, _)| *i)
+                else {
+                    break;
+                };
+                let open_at = at + offset;
+                let resume = text[open_at + open_len..end]
+                    .find(close)
+                    .map_or(end, |i| open_at + open_len + i + close.len());
+                Self::keep(text, piece..open_at, span.kind, out);
+                piece = resume;
+                at = resume;
+            }
+            Self::keep(text, piece..end, span.kind, out);
+        }
+    }
+
+    /// `range` as a span of `kind`, without the whitespace at its ends, unless nothing is left.
+    fn keep(text: &str, range: std::ops::Range<usize>, kind: SpanKind, out: &mut Vec<Span>) {
+        if let Some(range) = Sweep::trimmed(text, range) {
+            out.push(Span { range, kind });
         }
     }
 }
@@ -161,43 +155,33 @@ impl LexicalHost {
     }
 }
 
-/// What a host's grammar says, from tree-sitter's host or the lexer's own.
-macro_rules! said {
-    ($host:expr, $field:ident) => {
-        match $host.source {
-            Source::Like(like) => like.$field(),
-            Source::Own(grammar) => grammar.$field,
-        }
-    };
-}
-
 impl fmt::Debug for LexicalHost {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LexicalHost")
-            .field("id", &said!(self, id))
+            .field("id", &self.grammar.id)
             .finish_non_exhaustive()
     }
 }
 
 impl Host for &'static LexicalHost {
     fn id(&self) -> &'static str {
-        said!(self, id)
+        self.grammar.id
     }
 
     fn language_ids(&self) -> &'static [&'static str] {
-        said!(self, language_ids)
+        self.grammar.language_ids
     }
 
     fn file_names(&self) -> &'static [&'static str] {
-        said!(self, file_names)
+        self.grammar.file_names
     }
 
     fn extensions(&self) -> &'static [&'static str] {
-        said!(self, extensions)
+        self.grammar.extensions
     }
 
     fn conventions(&self) -> Conventions {
-        said!(self, conventions)
+        self.grammar.conventions
     }
 
     fn spans(&self, text: &str, out: &mut Vec<Span>) {
@@ -224,7 +208,6 @@ impl Host for &'static LexicalHost {
             .filter(|(host, _)| *host == id)
             .map(|(_, lexed)| lexed)
             .unwrap_or_default();
-        parsed.kept = None;
         let mut tokens: Vec<Token> = Vec::new();
         languages.scan_kept(text, index, &mut lexed, &mut tokens);
         parsed.lexed = Some((id, lexed));
@@ -242,14 +225,14 @@ impl Host for &'static LexicalHost {
     }
 
     fn vocabulary(&self) -> &'static str {
-        said!(self, vocabulary)
+        self.grammar.vocabulary
     }
 
     fn test_files(&self) -> &'static [&'static str] {
-        said!(self, test_files)
+        self.grammar.test_files
     }
 
     fn generated_files(&self) -> &'static [&'static str] {
-        said!(self, generated_files)
+        self.grammar.generated_files
     }
 }

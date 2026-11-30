@@ -22,7 +22,7 @@ work, the hard NEVERs, the crate map and the gotchas.
    turned off, and then it catches nothing. The zero-diagnostics corpus is a test, not a mood.
 
 2. **A boundary is the dependency graph, not the documentation.** Exactly one crate may name
-   tree-sitter, exactly one may name spellbook, and exactly one may name a model runtime. A test
+   pulldown-cmark, exactly one may name spellbook, and exactly one may name a model runtime. A test
    enforces all of it.
 
 3. **Findings are a function of the inputs.** Same text + language id + config + packs = same
@@ -30,7 +30,7 @@ work, the hard NEVERs, the crate map and the gotchas.
    is labeled as one.
 
 4. **Adding a language is data.** For a natural language, that means a directory with a `pack.toml`
-   and a dictionary. For a host language, it means a directory with a tree-sitter query. Neither
+   and a dictionary. For a host language, it means a directory with a `lex.toml` of rules. Neither
    should need a diff to generic code.
 
 5. **An invariant beats a test.** These four are dimensions that every fixture runs through:

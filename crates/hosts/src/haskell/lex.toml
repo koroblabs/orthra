@@ -1,5 +1,5 @@
-# Where prose is in Haskell, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, Haddock, the text of strings, and the names a file declares.
+# Where prose is in Haskell, for the lexer (`orthra-lex`). Comments, Haddock, the text of strings,
+# and the names a file declares.
 
 # A name may end in primes, `foldr'`, `xs''`: part of it, and no character's quote; and in a
 # hash, GHC's `I#` and `x#`.
@@ -48,7 +48,7 @@ open = "-- ^"
 doc = true
 continues = true
 # `-->` and `--|` are operators: a `--` is a comment only when no symbol follows it. Comment lines
-# one right below the other are one comment, as they are one node to tree-sitter's grammar.
+# one right below the other are one comment.
 [[comment]]
 open = "--"
 joined = true
@@ -92,8 +92,8 @@ open = "#undef"
 close = "\n"
 skip = true
 
-# The C preprocessor's other branch, `#else` or `#elif` to `#endif`, is one node to tree-sitter's
-# grammar, and nothing in it is read: the code of one branch, not both.
+# The C preprocessor's other branch, `#else` or `#elif` to `#endif`, is not read: the code of one
+# branch, not both.
 [[string]]
 open = "#else"
 close = "#endif"

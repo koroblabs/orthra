@@ -1,5 +1,4 @@
-# Where prose is in a shell script, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules.
+# Where prose is in a shell script, for the lexer (`orthra-lex`).
 
 # A case pattern's `)` closes no bracket: `start) run=1 ;;`.
 strays = true

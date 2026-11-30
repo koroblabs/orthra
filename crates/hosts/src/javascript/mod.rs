@@ -3,13 +3,13 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
 mod tests;
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "javascript",
     language_ids: &["javascript", "javascriptreact"],
     file_names: &[],
@@ -21,17 +21,15 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         line_comment: Some("//"),
         block_comment: None,
     },
-    language: LanguageSource::Constant(tree_sitter_javascript::LANGUAGE),
-    query: include_str!("spell.scm"),
     vocabulary: include_str!("vocabulary.txt"),
     // Jest, Vitest and Mocha name their tests as TypeScript's do.
     test_files: crate::typescript::TEST_FILES,
     generated_files: &["*.min.js", "*.min.mjs", "*.min.cjs"],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: true,
-    lex: Some(Lex {
+    lex: Lex {
         rules: include_str!("lex.toml"),
         sample: include_str!("lex_sample.js"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

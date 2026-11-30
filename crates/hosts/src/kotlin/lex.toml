@@ -1,5 +1,5 @@
-# Where prose is in Kotlin, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, KDoc, the text of strings, and the names a file declares.
+# Where prose is in Kotlin, for the lexer (`orthra-lex`). Comments, KDoc, the text of strings, and
+# the names a file declares.
 
 # Words never declared: the hard keywords. A soft keyword is a name where one stands: `val data`,
 # `fun open()`, `val value`.

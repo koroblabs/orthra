@@ -1,6 +1,6 @@
-# Where prose is in Nix, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Comments and the text of strings. The names a binding or a function declares are in no
-# rule: Nix has no keyword before them (`name = ...;`, `{ pkgs, lib }:`, `name: body`).
+# Where prose is in Nix, for the lexer (`orthra-lex`). Comments and the text of strings. The names a
+# binding or a function declares are in no rule: Nix has no keyword before them (`name = ...;`, `{
+# pkgs, lib }:`, `name: body`).
 
 # A name holds `-` and `'`: `yubikey-agent`, `pkgs'`. Subtraction is spaced.
 identifier = "-'"

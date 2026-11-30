@@ -3,7 +3,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
@@ -15,35 +15,28 @@ mod tests;
 // does not know a ``literal``, whose double backticks pair up as empty code and leave `flaskr` in
 // ``flaskr`` a word (Flask's docs, 2026-11-09: 27 findings became 56), nor a |substitution|
 // reference, so those are cut out by their delimiters.
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::cutting(
-    Grammar {
-        id: "restructuredtext",
-        language_ids: &["restructuredtext"],
-        file_names: &[],
-        extensions: &["rst"],
-        // A backslash in prose is LaTeX (`\tableofcontents`) or a Windows path far more often than
-        // an escape that hides a letter, so none is read as one: `\t` would eat the `t` (Sphinx's
-        // `latex.rst` reported `ableofcontents`, `lpha`, `athbb`). reST's own `\*` is punctuation.
-        conventions: Conventions {
-            backslash_escapes: false,
-            doubled_escapes: false,
-            line_comment: Some(".."),
-            block_comment: None,
-        },
-        language: LanguageSource::Constant(tree_sitter_rst::LANGUAGE),
-        query: include_str!("spell.scm"),
-        vocabulary: include_str!("vocabulary.txt"),
-        test_files: &[],
-        generated_files: &[],
-        doc_tags: DocTags::NONE,
-        one_token_strings_are_values: false,
-        lex: Some(Lex {
-            rules: include_str!("lex.toml"),
-            sample: include_str!("lex_sample.rst"),
-            replaces: true,
-        }),
+pub(crate) static HOST: Grammar = Grammar {
+    id: "restructuredtext",
+    language_ids: &["restructuredtext"],
+    file_names: &[],
+    extensions: &["rst"],
+    // A backslash in prose is LaTeX (`\tableofcontents`) or a Windows path far more often than
+    // an escape that hides a letter, so none is read as one: `\t` would eat the `t` (Sphinx's
+    // `latex.rst` reported `ableofcontents`, `lpha`, `athbb`). reST's own `\*` is punctuation.
+    conventions: Conventions {
+        backslash_escapes: false,
+        doubled_escapes: false,
+        line_comment: Some(".."),
+        block_comment: None,
     },
-    &[("``", "``"), ("|", "|")],
-)
-// tree-sitter-rst parses an edited tree differently from the text alone.
-.parsed_whole();
+    vocabulary: include_str!("vocabulary.txt"),
+    test_files: &[],
+    generated_files: &[],
+    doc_tags: DocTags::NONE,
+    one_token_strings_are_values: false,
+    lex: Lex {
+        rules: include_str!("lex.toml"),
+        sample: include_str!("lex_sample.rst"),
+    },
+    cut: &[("``", "``"), ("|", "|")],
+};

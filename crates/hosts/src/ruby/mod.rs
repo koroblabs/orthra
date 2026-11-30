@@ -2,13 +2,13 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
 mod tests;
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "ruby",
     language_ids: &["ruby"],
     file_names: &[
@@ -31,8 +31,6 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         line_comment: Some("#"),
         block_comment: None,
     },
-    language: LanguageSource::Constant(tree_sitter_ruby::LANGUAGE),
-    query: include_str!("spell.scm"),
     vocabulary: include_str!("vocabulary.txt"),
     test_files: &["*_test.rb", "*_spec.rb", "spec/"],
     generated_files: &["*_pb.rb", "*_services_pb.rb"],
@@ -55,9 +53,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `"Content-Type"`, `"HTTP_HOST"`, `"rack.input"`: a string of one token in Ruby is a key, a
     // header or a name. A message has spaces.
     one_token_strings_are_values: true,
-    lex: Some(Lex {
+    lex: Lex {
         rules: include_str!("lex.toml"),
         sample: include_str!("lex_sample.rb"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

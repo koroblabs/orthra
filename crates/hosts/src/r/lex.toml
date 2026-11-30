@@ -1,5 +1,4 @@
-# Where prose is in R, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules.
+# Where prose is in R, for the lexer (`orthra-lex`).
 
 # A name may hold a `.`, `my.data`.
 identifier = "."

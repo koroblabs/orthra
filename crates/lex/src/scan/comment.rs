@@ -79,9 +79,9 @@ impl Scanner<'_, '_> {
         {
             // A line comment right below one it goes on with, nothing but its line break and
             // indentation between, is part of it: Haddock's `-- |` and the lines after it, and a
-            // run of `--` lines, each one node to tree-sitter's grammar.
-            // Only at a line's first column, both of them: indented, each line is a node of its
-            // own to tree-sitter-haskell, which is what `joined` and `continues` follow.
+            // run of `--` lines.
+            // Only at a line's first column, both of them: an indented line is a comment of its
+            // own, which is what `joined` and `continues` follow.
             let first_column = start == 0 || self.bytes[start - 1] == b'\n';
             // A doc's line joins a run too, of the kind the run began as: a `-- |` below a line
             // of dashes is the comment's.

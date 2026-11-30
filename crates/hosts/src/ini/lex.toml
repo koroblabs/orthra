@@ -3,7 +3,7 @@
 # read as a string, and held to known typos only where a tool runs it.
 
 # A section's name or a key holds more than letters: `[tox:tox]`, `[tar.gzip]`, `[mypy-a.*]`, and
-# is one span, as tree-sitter reads it.
+# is one span.
 identifier = ".:*+/@"
 
 [[comment]]
@@ -11,7 +11,7 @@ open = ";"
 [[comment]]
 open = "#"
 
-# A value that opens with a quote is read as one span with its quotes, as tree-sitter reads it;
+# A value that opens with a quote is read as one span with its quotes;
 # one that opens with a letter is read by `[keys]`.
 [[string]]
 open = '"'

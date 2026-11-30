@@ -1,6 +1,6 @@
-# Where prose is in a Dockerfile, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, not the parser directives, and the names `ARG`, `ENV` and the
-# stage `AS` declare. `RUN`, `CMD`, `ENTRYPOINT` and `HEALTHCHECK` are shell, and not read.
+# Where prose is in a Dockerfile, for the lexer (`orthra-lex`). Comments, not the parser directives,
+# and the names `ARG`, `ENV` and the stage `AS` declare. `RUN`, `CMD`, `ENTRYPOINT` and
+# `HEALTHCHECK` are shell, and not read.
 
 # A parser directive is a setting, `# syntax=docker/dockerfile:1`, and no comment.
 [[comment]]

@@ -52,8 +52,8 @@ fn every_language_reads_its_sample() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
-/// The page around PHP is HTML, read by HTML's rules, which tree-sitter's PHP host leaves
-/// unread; PHP's short open tag opens PHP, and `<?xml` does not.
+/// The page around PHP is HTML, read by HTML's rules;
+/// PHP's short open tag opens PHP, and `<?xml` does not.
 #[test]
 fn the_html_around_php_is_read_as_html() {
     let text = r#"<p title="A tooltip">Fish &amp; chips.</p>

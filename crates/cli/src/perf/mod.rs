@@ -22,21 +22,6 @@ use self::budget::BUDGETS;
 use crate::out::say;
 
 pub(crate) fn run(args: &[String]) -> ExitCode {
-    // `--engine lex` or `--engine tree-sitter`: one engine for every language both read.
-    let reader = crate::check::engine_named(args);
-    let args: Vec<String> = {
-        let mut kept = Vec::new();
-        let mut rest = args.iter();
-        while let Some(arg) = rest.next() {
-            if arg == "--engine" {
-                rest.next();
-            } else {
-                kept.push(arg.clone());
-            }
-        }
-        kept
-    };
-    let args = args.as_slice();
     if args.is_empty() {
         eprintln!("usage: orthra perf <path>...");
         return ExitCode::from(2);
@@ -51,7 +36,6 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    crate::check::read_by(&mut engine, reader);
     // A check reads a pack's dictionaries on the first word of its script; here they are read at
     // once, so the row is what a first check pays for them.
     engine.load_packs();
@@ -67,8 +51,8 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         .iter()
         .map(|(file, language)| (file.to_string_lossy().into_owned(), *language))
         .collect();
-    // Each language's grammar loads on its first document, once per process, like the packs; it
-    // is timed apart so that a small project's cold check does not carry it.
+    // The languages' rules load on the first document, once per process, like the packs; they are
+    // timed apart so that a small project's cold check does not carry them.
     let mut languages: Vec<&str> = documents.iter().map(|(_, language)| *language).collect();
     languages.sort_unstable();
     languages.dedup();
@@ -81,15 +65,15 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         })
         .collect();
     loads.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
-    let grammar = loads.first().map_or(0.0, |slowest| slowest.0);
+    let language_load = loads.first().map_or(0.0, |slowest| slowest.0);
     let slowest = loads
         .iter()
         .take(3)
         .map(|(taken, language)| format!("{language} {taken:.1} ms"))
         .collect::<Vec<_>>()
         .join(", ");
-    let rss_grammars = rss::current().map(rss::megabytes);
-    let heap_grammars = heap_megabytes();
+    let rss_languages = rss::current().map(rss::megabytes);
+    let heap_languages = heap_megabytes();
     let read = |name: &str| fs::read_to_string(name).unwrap_or_default();
     let mut lines = 0;
     let mut cold = 0.0;
@@ -143,7 +127,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     let per = |total: f64| total / lines as f64 * 2000.0;
     let measured = [
         Some(load),
-        Some(grammar),
+        Some(language_load),
         Some(per(cold)),
         in_ms(keystrokes.percentile(95)),
         in_ms(suggest.percentile(95)),
@@ -155,12 +139,12 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
             rss::current().map(rss::megabytes)
         },
     ];
-    // Where the memory went: the packs, then every language's grammar and query, then the checks.
+    // Where the memory went: the packs, then every language's rules, then the checks.
     say!(
-        "orthra perf: {} languages, the slowest to load {slowest}; RSS (live heap) {:.1} ({heap_packs:.1}) MB after the packs, {:.1} ({heap_grammars:.1}) after the grammars, {:.1} ({:.1}) after the run",
+        "orthra perf: {} languages, the slowest to load {slowest}; RSS (live heap) {:.1} ({heap_packs:.1}) MB after the packs, {:.1} ({heap_languages:.1}) after the languages, {:.1} ({:.1}) after the run",
         languages.len(),
         rss_packs.unwrap_or(f64::NAN),
-        rss_grammars.unwrap_or(f64::NAN),
+        rss_languages.unwrap_or(f64::NAN),
         rss::current().map(rss::megabytes).unwrap_or(f64::NAN),
         heap_megabytes(),
     );
@@ -218,7 +202,7 @@ fn middle_letter(text: &str) -> Option<usize> {
 }
 
 /// What the process holds through the global allocator, in MB: RSS without the binary's pages, the
-/// grammars' tables among them, and without what the allocator freed and has not given back.
+/// embedded dictionaries among them, and without what the allocator freed and has not given back.
 fn heap_megabytes() -> f64 {
     let stats = lspkit_heap::stats();
     (stats.small + stats.large) as f64 / (1024.0 * 1024.0)

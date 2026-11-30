@@ -1,5 +1,5 @@
-# JSON, read by the lexer (`orthra-lex`): what `spell.scm` captures, as rules. JSON with comments
-# (`tsconfig.json`, VS Code's settings) writes them as JavaScript does.
+# JSON, read by the lexer (`orthra-lex`). JSON with comments (`tsconfig.json`, VS Code's settings)
+# writes them as JavaScript does.
 [[comment]]
 open = "//"
 [[comment]]

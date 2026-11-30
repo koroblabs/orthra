@@ -3,13 +3,13 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
 mod tests;
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "erlang",
     language_ids: &["erlang"],
     // Erlang terms, as Zed's Erlang extension reads them: rebar's settings, an application's
@@ -23,16 +23,14 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         line_comment: Some("%"),
         block_comment: None,
     },
-    language: LanguageSource::Constant(tree_sitter_erlang::LANGUAGE),
-    query: include_str!("spell.scm"),
     vocabulary: include_str!("vocabulary.txt"),
     test_files: &["*_SUITE.erl", "*_tests.erl", "test/"],
     generated_files: &[],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: true,
-    lex: Some(Lex {
+    lex: Lex {
         rules: include_str!("lex.toml"),
         sample: include_str!("lex_sample.erl"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

@@ -1,5 +1,5 @@
-# Where prose is in a PHP file, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Text outside `<?php ... ?>` is HTML, read by HTML's rules.
+# Where prose is in a PHP file, for the lexer (`orthra-lex`). Text outside `<?php ... ?>` is HTML,
+# read by HTML's rules.
 
 reserved = [
   "abstract", "and", "array", "as", "bool", "break", "callable", "case", "catch", "class", "clone",

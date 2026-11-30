@@ -22,10 +22,11 @@ machine. orthra checks words in 58 hosts: prose (plain text, Markdown, reStructu
 commit messages), thirty programming languages, the web's (HTML, Twig, Blade, Vue, Svelte, CSS,
 SCSS, LESS), data and configuration (TOML, YAML, JSON, XML, Protocol Buffers, GraphQL, Nix, HCL,
 INI, properties) and builds (Make, CMake, Dockerfile), listed in the README, in the editor and from
-the command line (`orthra check`, `explain`, `perf`). Every number in §3 and in `docs/02-testing.md`
-level 9 is measured, with its date. On the zero corpus orthra is 16 to 23 times quieter than
-codebook on the same files, and `just zero` ratchets its counts so they only go down. What is still
-a target says so.
+the command line (`orthra check`, `explain`, `perf`). Every language is read by orthra's own lexer
+(`orthra-lex`), its rules data in each host's `lex.toml`; tree-sitter, which read them at first, was
+removed on 2026-11-30. Every number in §3 and in `docs/02-testing.md` level 9 is measured, with its
+date. On the zero corpus orthra is 16 to 23 times quieter than codebook on the same files, and
+`just zero` ratchets its counts so they only go down. What is still a target says so.
 
 orthra exists because the incumbent for Zed, codebook, is reported by the people who use it as not
 good enough. "Not good enough" is a feeling. Phase 0 turns it into a list of failing fixtures, and
@@ -76,25 +77,24 @@ phrost uses the same rule for the same reason: a rule with no CI check does not 
 commit, `crates/tools/arch/src/dependency_rules.rs` holds an explicit allowed-edges matrix for the
 workspace. It also polices **which crate may name a foreign engine**:
 
-| foreign engine                                   | the only crate that may name it                                                                                                   |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `tree-sitter`, `tree-sitter-*`, `pulldown-cmark` | `orthra-hosts`                                                                                                                    |
-| `spellbook`, `fst`                               | `orthra-dict`                                                                                                                     |
-| `tower-lsp-server`, `ls-types`                   | no orthra crate: `orthra-lsp` names them through `lspkit_runtime::protocol`, and `lspkit-arch` holds every crate to it            |
-| a model runtime (`candle-*` or `ort`)            | `orthra-ml-local`, feature-gated                                                                                                  |
-| an HTTP client                                   | `orthra-ml-http`, feature-gated; and `orthra-install`, which fetches a pack's pinned archive by its tag and never sees a document |
+| foreign engine                        | the only crate that may name it                                                                                                   |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `pulldown-cmark`                      | `orthra-hosts`                                                                                                                    |
+| `spellbook`, `fst`                    | `orthra-dict`                                                                                                                     |
+| `tower-lsp-server`, `ls-types`        | no orthra crate: `orthra-lsp` names them through `lspkit_runtime::protocol`, and `lspkit-arch` holds every crate to it            |
+| a model runtime (`candle-*` or `ort`) | `orthra-ml-local`, feature-gated                                                                                                  |
+| an HTTP client                        | `orthra-ml-http`, feature-gated; and `orthra-install`, which fetches a pack's pinned archive by its tag and never sees a document |
 
-Each of these will be swapped or upgraded. Tree-sitter grammars break ABI between core versions,
-spellbook calls itself alpha, and the model runtime is an open question. The boundary is what keeps
-each swap a one-crate job. Adding an edge is a deliberate allow-list edit with a reason in the
-commit, never an incidental `use` during a refactor.
+Each of these will be swapped or upgraded. Spellbook calls itself alpha, and the model runtime is an
+open question. The boundary is what keeps each swap a one-crate job. Adding an edge is a deliberate
+allow-list edit with a reason in the commit, never an incidental `use` during a refactor.
 
 ### 1.2 Findings are a function of their inputs
 
 A document's findings depend on its text, its language id, the config and the installed packs.
 Nothing else feeds in. That rules out:
 
-- trying a regex because tree-sitter failed;
+- reading a file a second way because the first read it badly;
 - accepting every word because a dictionary is missing;
 - depending on edit history, the cursor, timing, or the order in which files were opened.
 
@@ -183,7 +183,7 @@ directory or a check directory.
   - adding words to a technical vocabulary;
   - mechanical moves and renames, and `UPDATE_EXPECT` acceptance passes.
 - **sonnet** for bounded work:
-  - a new host language (grammar dependency + `spell.scm` + fixtures);
+  - a new host language (a `lex.toml`, its sample, its vocabulary and fixtures);
   - a new language pack;
   - a new check over projections that already exist;
   - LSP handler plumbing, tests, single-module refactors.
@@ -228,10 +228,10 @@ re-checks the span it touched rather than the file. It is over by 15 %, and is r
 rather than loosened. Segmentation is most of the cost: 102 → 38 ms across the run, after the
 plain-word fast paths and buffers shared per document.
 
-**With the tree-sitter hosts**, one project per run as an editor serves one workspace (`just perf`;
-2026-11-06). Pack load is 16 ms and suggestions p95 at most 0.52 ms everywhere. A grammar loads on
-its language's first document and is timed apart from the check: TypeScript's is the slowest at 14
-ms, against a budget of 50.
+**With tree-sitter's hosts** (2026-11-06; tree-sitter read the languages until 2026-11-30), one
+project per run as an editor serves one workspace (`just perf`). Pack load is 16 ms and suggestions
+p95 at most 0.52 ms everywhere. A grammar loaded on its language's first document: TypeScript's was
+the slowest at 14 ms.
 
 | project                        |   lines | cold / 2 000 | keystroke p95 (limit 2) | slowest keystroke |   RSS |
 | ------------------------------ | ------: | -----------: | ----------------------: | ----------------: | ----: |
@@ -269,11 +269,11 @@ name, and en-GB names en-US's known typos and vocabulary. Before they shared the
   after `perf` 25, 27 and 21 MB on ripgrep, helix and composer where it was 34, 37 and 30. Its
   frequencies too: parsed on the first correction asked for, they took 20 ms of its 24 and held 2
   MB; compiled, the first takes 4 ms, and RSS after `perf` is 3 MB lower again (helix 24.3). Linux
-  also gives back what tree-sitter frees only when glibc is asked (`release_freed` after a pass and
-  a close); macOS 26's allocator gives back nothing, which is why the compiled dictionaries mattered
+  also gives back what a check frees only when glibc is asked (`release_freed` after a pass and a
+  close); macOS 26's allocator gives back nothing, which is why the compiled dictionaries mattered
   there. On macOS, mimalloc is the process's `malloc` (`lspkit-heap`'s `override`, lspkit 0.1.1),
-  and `release_freed` gives back what tree-sitter frees. `just perf` on the Mac (2026-11-09) puts
-  the footprint after the run at 6 to 9 MB on every project of the zero corpus: 8.6 on helix, 8.4 on
+  and `release_freed` gives back what a check frees. `just perf` on the Mac (2026-11-09) puts the
+  footprint after the run at 6 to 9 MB on every project of the zero corpus: 8.6 on helix, 8.4 on
   ripgrep, 8.7 on phrost, 7.2 on composer and 6.1 on starter workflows, with the frequencies
   compiled; the slowest correction is 2.4 to 3.1 ms, where it was 16 to 18 before they were. Every
   budget was met; on one run of an earlier build, Ruby's query loaded in 53 ms against 50, where
@@ -287,19 +287,12 @@ name, and en-GB names en-US's known typos and vocabulary. Before they shared the
   a hash map of owned strings, en-US's 96 000 entries were 9 MB of heap in 288 000 allocations, and
   `initialize` sat at 22.8 MB.
 
-- **A keystroke is parsed, queried and segmented again only where it changed.** The server keeps,
-  for the one document being typed in, its tree, what the query captured in each part of it, and
-  every span's words, all told of every edit: about 3 MB of live heap for the tree of a 4 000-line
-  file, and 0.34 MB for its words. A keystroke went from a whole check, 2.6 to 7.7 ms per 2 000
-  lines, to the column above. The query is cut at nodes of a sixteenth of the text
-  (`tree_sitter_host.rs`, `capture_reusing`): a node larger is asked only for the patterns that
-  start at it or its children, which keeps `#[cfg(test)]` and the `mod tests` after it together, and
-  a smaller node is not asked again when it has the kind and the range of one asked last time, no
-  edit touched that range, and tree-sitter's `changed_ranges` says its structure did not change. It
-  was known by its id until 2026-11-29, which missed most of them: tree-sitter makes new nodes of
-  text an edit did not reach, and a keystroke in phrost's `skeleton.rs` queried 760 of its 1 135
-  nodes again. Known by range and kind, the keystroke went from 10.6 to 5.2 ms on the VM, and
-  helix's keystroke p95 from 1.56–1.61 to 1.18–1.25 ms.
+- **A keystroke is read again only where it changed.** The server keeps, for the one document being
+  typed in, the lexer's scan, every span's words and their verdicts, all told of every edit: the
+  scan resumes before the edit and meets the old one past it (`scan/kept.rs`), and the words and
+  verdicts are kept the same way (`kept.rs`, `verdicts.rs`). With tree-sitter, until 2026-11-30, the
+  tree and what its query captured in each node were kept: a keystroke in phrost's 3 960-line
+  `skeleton.rs` cost 5.2 ms that way, and costs 0.17 ms p95 now (below).
 - **A keystroke is one keystroke per file, and the budget is its p95,** since the target is per
   keystroke. The budget used to be the keystrokes' total per 2 000 lines, which multiplied a small
   file's fixed cost: starter workflows' 55 µs keystrokes in 34-line files read as 3.3 ms, over.
@@ -333,17 +326,11 @@ after `orthra perf` went from 22 to 28.5 MB: en-GB's dictionary is about 4 MB of
 first word en-US refuses, and the pages of the rare-word lists a lookup reads about 1. Cold and
 keystroke did not move. A CSS keystroke costs 3.4 ms per 2 000 lines, Rust's 5.4 on the same machine
 (`bootstrap.css`, 12 056 lines, against phrost's `skeleton.rs`); a 467-line stylesheet's, 1.1 ms.
-The grammar loads in 1.3 ms.
 
-**The hosts added on 2026-11-08,** on the same VM, beside Rust's 16 to 21 ms cold per 2 000 lines
-and 0.6 to 0.8 ms keystroke p95: JavaScript, shell, HTML, Lua, Java, Kotlin, C and LESS cost about
-what Rust does. Dense SQL costs four to five times Rust per line (13 ms for a keystroke in
-pgvector's 918-line `vector.sql`). SCSS's old grammar recovers from errors on every `!default`:
-twice Rust cold, six times on a keystroke, 35 ms at worst in bootstrap's `_variables.scss`.
-tree-sitter-cpp is slow on template-heavy headers, about 90 ms a keystroke in fmt's `format.h`
-whatever the query. Ruby's query loads in 63 ms and Swift's in about 45, against a 50 ms budget,
-after merging patterns that tree-sitter's query analysis made expensive (a pattern rooted at Swift's
-`function_declaration` alone cost 200 ms).
+**The hosts added on 2026-11-08** cost, with tree-sitter, about what Rust did, but dense SQL four to
+five times it per line, SCSS's old grammar six times on a keystroke (35 ms at worst), C++ templates
+about 90 ms a keystroke in fmt's `format.h`, and Ruby's and Swift's queries 45 to 63 ms to load.
+Each is within budget read by the lexer (below).
 
 **The lexer reads every measured language by default** (2026-11-29, on the VM idle, `just perf`;
 `docs/01-architecture.md` §3): Rust, PHP, HTML, JavaScript, TypeScript, C, C++, JSON, TOML, YAML,
@@ -351,80 +338,75 @@ Python, Go, Lua, Protocol Buffers, Make, Dockerfile, Java, C#, Swift, CSS, SCSS,
 Vue, Svelte, Haskell, F#, CMake and XML, and since 2026-11-30 every language (below), and LaTeX has
 only the lexer. A keystroke segments again only the lines it touched, and judges again only the
 words it touched (`kept.rs`, `verdicts.rs`); the lexer's scan resumes before the edit and meets the
-old scan past it (`scan/kept.rs`). Against `--engine tree-sitter` in the same minute, which has the
-same engine, a check per 2 000 lines went from 11.2 to 3.2 ms on phrost, 13.9 to 3.2 on ripgrep,
-16.9 to 3.6 on composer, 5.9 to 1.6 on helix and 13.5 to 6.6 on starter workflows, every one within
-its budget; a keystroke's p95 from 0.96 to 0.31 ms, 1.34 to 0.54, 0.84 to 0.63, 1.00 to 0.28 and
-0.31 to 0.09, its p50 to 0.03 to 0.10 ms; RSS after the run 1.3 to 1.6 MB less; a language's load
-from 23 to 3 ms for Rust. Since the morning's tree-sitter engine, phrost's keystroke p95 went from
-1.12 to 0.31 ms. The slowest keystrokes are in the largest Markdown: phrost's in `08-types.md`, 43
-000 words, and rubocop's in its 680 KB `CHANGELOG.md`. Timed by stage (2026-11-30), `08-types.md`'s
-6.5 ms were pulldown-cmark's whole parse 2.5, the lines naming people (`named_lines.rs`) 1.9, the
-checks 1.0, the directives 0.6, the kept segmentation 0.6 and the verdicts 0.2. The parse is kept
-now, read again in a window around the edits (`markdown.rs`), 2.5 to 0.03 ms, and 5.7 to 0.1 on
-rubocop's; the directives are found by `memchr`, 0.6 to 0.04; the lines naming people read a gap's
-line once, 1.9 to 1.2. The slowest keystroke went from 7.75 to 4.3 ms on phrost and from 10.8 to 3.9
-on rubocop, phrost's p95 from 0.31 to 0.24. Then the kept words were made one vector in the text's
-own offsets, an edit moving the ones after it in one pass and a check copying a run of untouched
-spans whole, 1.2 to 0.28 ms; and the lines naming people carried over where no edit reached a line,
-1.2 to 0.03. A keystroke in `08-types.md` costs 1.5 ms (`orthra perf`'s slowest on phrost, 2.05 with
-the machine loaded), and what is left is read whole: the checks, 1.0, most of it
-`inconsistent-spelling`'s walk over 35 000 words, and the verdicts, 0.2. phrost's keystroke p95 went
-from 0.31 to 0.17 ms, helix's from 0.28 to 0.17, ripgrep's from 0.54 to 0.35. The slowest keystrokes
-were then in the largest data files: helix's `languages.toml`, 2.8 ms, and rubocop's `default.yml`,
-2.5. A keystroke in a key changed what the document declares, and every verdict was judged again,
-1.2 ms: now only a word whose form was declared then and not now, or now and not then, is
-(`verdicts.rs`), 0.13. The sweep found one-token strings by three substring searches each, 0.5 to
-0.24 ms; and what a document declares is a set of hashes, 0.29 to 0.19. helix's slowest keystroke
-went to 1.4 ms, its p95 to 0.14, ripgrep's to 0.24. What a keystroke still reads whole in a large
-file is the sweep of the lexer's tokens, about 0.5 ms for 10 000, and the checks. A keystroke in
-helix's 600 KB `euc_kr_in_ref.txt`, a page of plain text, went from 11 ms to 0.04. On 1 099 shell
-scripts of oh-my-zsh, nvm and Gentoo (132 768 lines), cold went from 20.1 to 3.1 ms per 2 000 lines,
-over its budget to within it, a keystroke's p95 from 0.89 to 0.13 ms and its slowest from 19 to 2.4
-ms. Ruby's query load, 61 to 69 ms against 50, was the one budget over; read by the lexer
-(2026-11-30), Ruby loads in 4 to 8 ms, and on rubocop and sinatra cold went from 12.4 and 18.0 ms
-per 2 000 lines, both over, to 2.1 and 3.5, a keystroke's p95 from 0.83 and 1.16 ms to 0.15 and
-0.16, and RSS after the run from 20.5 and 18.9 MB to 17.9 and 15.9. A component reads its script
-too, which tree-sitter's hosts did not, and still: on element-plus and shadcn-svelte cold went from
-11.9 and 20.6 ms, both over, to 3.5 and 4.3, a keystroke's p95 from 0.53 and 0.94 ms to 0.20 and
-0.18, RSS from 24.8 and 21.9 MB to 19.5 and 19.5. Every budget is met on every project measured.
+old scan past it (`scan/kept.rs`). Against tree-sitter in the same minute, which had the same
+engine, a check per 2 000 lines went from 11.2 to 3.2 ms on phrost, 13.9 to 3.2 on ripgrep, 16.9 to
+3.6 on composer, 5.9 to 1.6 on helix and 13.5 to 6.6 on starter workflows, every one within its
+budget; a keystroke's p95 from 0.96 to 0.31 ms, 1.34 to 0.54, 0.84 to 0.63, 1.00 to 0.28 and 0.31 to
+0.09, its p50 to 0.03 to 0.10 ms; RSS after the run 1.3 to 1.6 MB less; a language's load from 23 to
+3 ms for Rust. Since the morning's tree-sitter engine, phrost's keystroke p95 went from 1.12 to 0.31
+ms. The slowest keystrokes are in the largest Markdown: phrost's in `08-types.md`, 43 000 words, and
+rubocop's in its 680 KB `CHANGELOG.md`. Timed by stage (2026-11-30), `08-types.md`'s 6.5 ms were
+pulldown-cmark's whole parse 2.5, the lines naming people (`named_lines.rs`) 1.9, the checks 1.0,
+the directives 0.6, the kept segmentation 0.6 and the verdicts 0.2. The parse is kept now, read
+again in a window around the edits (`markdown.rs`), 2.5 to 0.03 ms, and 5.7 to 0.1 on rubocop's; the
+directives are found by `memchr`, 0.6 to 0.04; the lines naming people read a gap's line once, 1.9
+to 1.2. The slowest keystroke went from 7.75 to 4.3 ms on phrost and from 10.8 to 3.9 on rubocop,
+phrost's p95 from 0.31 to 0.24. Then the kept words were made one vector in the text's own offsets,
+an edit moving the ones after it in one pass and a check copying a run of untouched spans whole, 1.2
+to 0.28 ms; and the lines naming people carried over where no edit reached a line, 1.2 to 0.03. A
+keystroke in `08-types.md` costs 1.5 ms (`orthra perf`'s slowest on phrost, 2.05 with the machine
+loaded), and what is left is read whole: the checks, 1.0, most of it `inconsistent-spelling`'s walk
+over 35 000 words, and the verdicts, 0.2. phrost's keystroke p95 went from 0.31 to 0.17 ms, helix's
+from 0.28 to 0.17, ripgrep's from 0.54 to 0.35. The slowest keystrokes were then in the largest data
+files: helix's `languages.toml`, 2.8 ms, and rubocop's `default.yml`, 2.5. A keystroke in a key
+changed what the document declares, and every verdict was judged again, 1.2 ms: now only a word
+whose form was declared then and not now, or now and not then, is (`verdicts.rs`), 0.13. The sweep
+found one-token strings by three substring searches each, 0.5 to 0.24 ms; and what a document
+declares is a set of hashes, 0.29 to 0.19. helix's slowest keystroke went to 1.4 ms, its p95 to
+0.14, ripgrep's to 0.24. What a keystroke still reads whole in a large file is the sweep of the
+lexer's tokens, about 0.5 ms for 10 000, and the checks. A keystroke in helix's 600 KB
+`euc_kr_in_ref.txt`, a page of plain text, went from 11 ms to 0.04. On 1 099 shell scripts of
+oh-my-zsh, nvm and Gentoo (132 768 lines), cold went from 20.1 to 3.1 ms per 2 000 lines, over its
+budget to within it, a keystroke's p95 from 0.89 to 0.13 ms and its slowest from 19 to 2.4 ms.
+Ruby's query load, 61 to 69 ms against 50, was the one budget over; read by the lexer (2026-11-30),
+Ruby loads in 4 to 8 ms, and on rubocop and sinatra cold went from 12.4 and 18.0 ms per 2 000 lines,
+both over, to 2.1 and 3.5, a keystroke's p95 from 0.83 and 1.16 ms to 0.15 and 0.16, and RSS after
+the run from 20.5 and 18.9 MB to 17.9 and 15.9. A component reads its script too, which
+tree-sitter's hosts did not, and still: on element-plus and shadcn-svelte cold went from 11.9 and
+20.6 ms, both over, to 3.5 and 4.3, a keystroke's p95 from 0.53 and 0.94 ms to 0.20 and 0.18, RSS
+from 24.8 and 21.9 MB to 19.5 and 19.5. Every budget is met on every project measured.
 
-**Every language read by the lexer** (2026-11-30, the VM, `orthra perf --engine` on a corpus of
-each, sequentially): the nineteen tree-sitter still read went to the lexer. Cold went from 10 to 82
-ms per 2 000 lines, PowerShell's the most, to 2.6 to 7.3; a keystroke's p95 from as much as 7.1 ms
-(Julia, Dart) to at most 0.41 (Erlang), GraphQL's one 20 000-line schema aside, 2.5 ms against
+**Every language read by the lexer** (2026-11-30, the VM, `orthra perf` with each engine on a corpus
+of each, sequentially): the nineteen tree-sitter still read went to the lexer. Cold went from 10 to
+82 ms per 2 000 lines, PowerShell's the most, to 2.6 to 7.3; a keystroke's p95 from as much as 7.1
+ms (Julia, Dart) to at most 0.41 (Erlang), GraphQL's one 20 000-line schema aside, 2.5 ms against
 tree-sitter's 3.2; the slowest keystroke from 110 ms (Julia) and 59 (Dart) to at most 1.8; a
 language's load from as much as 87 ms (Julia) to 6 to 9; RSS after the run from 15 to 26 MB to 15.6
 to 18.9.
 
-**The hosts added on 2026-11-09,** on the same VM with agents building beside it, so their ratios to
-Rust's run of the moment stand and their absolutes do not. Most cost about what Rust does, or up to
-three times it cold: C#, Scala, Groovy, Dart, Zig, Objective-C, OCaml, Elm, Elixir, Erlang, R, Nix,
-HCL, INI, XML, Protocol Buffers, GraphQL, Make. Over a budget, and measured again in the perf stage:
+**Tree-sitter removed** (2026-11-30, the VM, `just perf`): the release binary went from 103.6 to
+25.3 MB. On the zero corpus, cold is 1.5 to 6.1 ms per 2 000 lines, a keystroke's p95 0.06 to 0.56
+ms, the languages' load 7 to 16 ms, and RSS after the run 15.6 to 17.5 MB.
 
-- **A keystroke:** tree-sitter-fsharp and tree-sitter-haskell parse slowly, 19 to 27 ms a keystroke
-  p95 against 2, 60 ms at worst in containers' 5 000-line `Data/Sequence/Internal.hs`. Haskell is
-  read by the lexer now (2026-11-30): containers' keystroke p95 went from 12.0 to 0.85 ms, its
-  slowest from 47.6 to 8.3 (a reStructuredText page's, which tree-sitter still parses whole), cold
-  from 29.6 to 4.7 ms per 2 000 lines and RSS from 24.8 to 17.2 MB; pandoc's p95 from 2.25 to 0.16.
-  F# too: on FsToolkit.ErrorHandling and Giraffe a keystroke's p95 went from 5.4 and 5.6 ms to 0.15
+**The hosts added on 2026-11-09** cost, with tree-sitter, about what Rust did or up to three times
+it cold, and some went over a budget: tree-sitter-fsharp and tree-sitter-haskell parsed at 19 to 27
+ms a keystroke p95, 60 at worst; CMake's `#[=[ ]=]` docs were one node each, 17 ms p95; Julia's,
+Elixir's and Dart's queries and grammars took 78 to 105 ms to load; reStructuredText parsed whole on
+every keystroke, about 10 ms for an 836-line page. Read by the lexer (2026-11-30):
+
+- **Haskell:** containers' keystroke p95 went from 12.0 to 0.85 ms, its slowest from 47.6 to 8.3,
+  cold from 29.6 to 4.7 ms per 2 000 lines and RSS from 24.8 to 17.2 MB; pandoc's p95 from 2.25 to
+  0.16.
+- **F#:** on FsToolkit.ErrorHandling and Giraffe a keystroke's p95 went from 5.4 and 5.6 ms to 0.15
   and 0.26, the slowest from 21.2 and 12.9 to 0.54 and 1.07, cold from 43.5 and 39.8 ms per 2 000
-  lines to 3.4 and 5.5, RSS from 29.9 and 28.1 MB to 17.2 and 16.8. CMake's `#[=[ ]=]` docs were one
-  node each; read by the lexer (2026-11-30), on CMake's own tree and on a system's installed modules
-  cold went from 31.4 and 29.4 ms per 2 000 lines, both over, to 2.6 and 2.9, a keystroke's p95 from
-  0.83 and 0.72 ms to 0.05, its slowest from 15.9 and 3.8 to 0.47 and 0.50, the language's load from
-  19.6 to 4 to 6 ms, RSS from 18.3 and 17.7 MB to 17.5 and 17.3. XML too: on 1 382 files of Android
-  resources, Erlang's documentation, XLIFF, JATS and .NET projects cold went from 29.3 ms per 2 000
-  lines to 2.3, a keystroke's p95 from 2.09 ms, over, to 0.24, its slowest from 248 (phpMyAdmin's
-  psalm baseline) to 5.6, RSS from 20.8 to 18.6 MB. PowerShell's parse puts it at 5 ms.
-- **A query's load:** Julia's at 92 to 105 ms after it was cut from 404, Elixir's at 78 (a pattern
-  under its `arguments` node costs about 30 ms of tree-sitter's analysis; split into its five
-  alternatives it cost more), and Dart's grammar at 25 to 97, against 50. On 2026-11-09 a
-  declaration's child written `(_)` and kept when it is a plain name, rather than `(identifier)`,
-  took Objective-C from 104 to 52 ms, Scala from 70 to 44, C# from 57 to 34 and Julia from 98 to 83:
-  the analysis of a named node type the grammar reaches from many states is what costs.
-- **reStructuredText parses whole on every keystroke** (`TreeSitterHost::parsed_whole`, §8.1): about
-  10 ms for an 836-line page.
+  lines to 3.4 and 5.5, RSS from 29.9 and 28.1 MB to 17.2 and 16.8.
+- **CMake:** on CMake's own tree and on a system's installed modules cold went from 31.4 and 29.4 ms
+  per 2 000 lines, both over, to 2.6 and 2.9, a keystroke's p95 from 0.83 and 0.72 ms to 0.05, its
+  slowest from 15.9 and 3.8 to 0.47 and 0.50, RSS from 18.3 and 17.7 MB to 17.5 and 17.3.
+- **XML:** on 1 382 files of Android resources, Erlang's documentation, XLIFF, JATS and .NET
+  projects cold went from 29.3 ms per 2 000 lines to 2.3, a keystroke's p95 from 2.09 ms, over, to
+  0.24, its slowest from 248 (phpMyAdmin's psalm baseline) to 5.6, RSS from 20.8 to 18.6 MB.
+- **The rest** are in "Every language read by the lexer" above.
 
 **Memory rule:** RSS is dominated by _the dictionaries in use plus the open documents_. If RSS
 scales with workspace size, that is the bug. The project lexicon stores hashed words, not text, for
@@ -455,7 +437,7 @@ regression.
 
 ## 5. Hard NEVERs
 
-- Never let a tree-sitter, spellbook, fst, LSP or model-runtime type escape its crate (§1.1).
+- Never let a pulldown-cmark, spellbook, fst, LSP or model-runtime type escape its crate (§1.1).
 - Never compute suggestions while producing diagnostics. Suggestions are computed for one word, when
   asked: a code action, or `codeAction/resolve`.
 - Never wait for the context tier on any response the lexical tier can answer. Context results
@@ -464,8 +446,8 @@ regression.
   user writes `allow_remote = true`.
 - Never vendor a dictionary, word list or model whose license has not been recorded. Dictionaries
   are data under their own licenses, and `cargo deny` cannot see them.
-- Never add a fallback: no regex after a failed tree-sitter parse, no accept-all after a missing
-  dictionary, no "try the other pack".
+- Never add a fallback: no second reading after a first one reads badly, no accept-all after a
+  missing dictionary, no "try the other pack".
 - Never check an identifier at a use site. Check it where it is declared. A use of somebody else's
   API is not yours to fix, and a typo that is declared once is reported once.
 - Never accept a word because the project uses it often. The project lexicon _ranks_ suggestions. It
@@ -503,7 +485,10 @@ orthra-ml-http    a client for an OpenAI-compatible localhost endpoint (feature 
 orthra-lexicon    word interning, the verdict cache, the project lexicon
 orthra-dict       the Dictionary trait; the only crate that knows spellbook and fst exist
 orthra-segment    spans -> words: Unicode word bounds, identifier splitting, skip patterns
-orthra-hosts      where prose lives in a file; the only crate that knows tree-sitter exists
+orthra-hosts      where prose lives in a file: a grammar per language, read by the lexer; the only
+                  crate that knows pulldown-cmark exists
+orthra-lex        the lexer: a language's `lex.toml` as data, a file's comments, strings, prose and
+                  declarations in one pass, kept between keystrokes; a leaf
 orthra-packs      natural-language packs: loading pack.toml, routing words by script
 orthra-text       TextRange, LineIndex (UTF-8/16/32), Script, LangTag, ids — and nothing else
 orthra-testkit  orthra-harness
@@ -576,28 +561,19 @@ by a fixture before it is believed. Each becomes a fixture in Phase 1 or 2.
 - **Homoglyphs.** A Cyrillic `с о а е р х і` inside a Latin word, or the other way round, passes
   neither dictionary — or, worse, looks right on screen. That is a `mixed-script` finding, not an
   `unknown-word` one.
-- **Tree-sitter ABI.** A grammar crate is built for one tree-sitter ABI range. A mismatch fails when
-  the language is _set_, at runtime, not at compile time. Pin the core and every grammar together,
-  commit `Cargo.lock`, and give each host a test that loads its grammar.
-- **Pin a grammar in the manifest, not only in the lockfile.** Observed in the incumbent on
-  2026-11-05. codebook 0.3.42 declares `tree-sitter-dart = "<1"` and locks 0.2.0. A plain
-  `cargo install codebook-lsp` ignores the lockfile, resolves 0.3.0 (which renamed a node type), and
-  the Dart query no longer compiles. codebook compiles every host's query at startup and panics, so
-  one grammar takes down Rust, Markdown and every other host along with it. Two rules follow, both
-  for orthra:
-  - every grammar is `=x.y.z` in `Cargo.toml`, because whoever installs from crates.io gets the
-    manifest and not the lockfile;
-  - a host's grammar and query load on the first document of that language. A failure is that host's
-    error, reported once, and never a panic that stops the other hosts.
-- **A grammar's external scanner can keep state in a `static`.** Observed 2026-11-09:
-  tree-sitter-properties 0.3.0 keeps `reached_eof` process-wide, so two threads' parses corrupt each
-  other. Every file was fine alone; `orthra check` over 238 of them hung five times in six, and one
-  run reached 46 GB. A host's test of one file cannot see it: run `orthra check` over a directory of
-  the language, several times, before trusting a grammar. Java properties is read by hand for this.
-- **A grammar's incremental parse can differ from its fresh parse.** Observed 2026-11-09:
-  tree-sitter-rst parsed 9 to 18 % of single edits differently from the edited text parsed alone,
-  which `incremental == from-scratch` caught on half its runs. Such a host parses every version
-  whole (`TreeSitterHost::parsed_whole`); never mark the dimension `#[ignore]` to ship one.
+- **One language's rules fail alone.** Observed in the incumbent on 2026-11-05: codebook 0.3.42
+  declares `tree-sitter-dart = "<1"`, a plain `cargo install` resolved a version that renamed a node
+  type, the Dart query no longer compiled, and codebook, which compiles every host's query at
+  startup and panics, lost Rust, Markdown and every other host with it. orthra's rules are data in
+  the binary: a `lex.toml` that does not parse is that host's error, reported once through
+  `Host::health`, and every language's sample must read into spans (`lexical_host/tests.rs`).
+- **A parser's state belongs to one document.** Until 2026-11-30 tree-sitter read most languages,
+  and its grammars paid for being C: tree-sitter-properties 0.3.0 kept `reached_eof` in a `static`,
+  so two threads' parses corrupted each other (`orthra check` over 238 files hung five times in six,
+  one run at 46 GB), and tree-sitter-rst parsed 9 to 18 % of single edits differently from the
+  edited text parsed alone, which `incremental == from-scratch` caught. The lexer's state is a value
+  its scanner owns, and what it keeps between keystrokes is fuzzed against a fresh scan for every
+  language that keeps state (`crates/lex/src/tests/kept.rs`); never mark that dimension `#[ignore]`.
 - **Markdown.** Only prose is checked: not code spans, fenced blocks, link destinations, autolinks,
   raw HTML or front matter.
 - **Things that are never words:** URLs, emails, paths, UUIDs, commit hashes (`a3f9c2e`), hex
@@ -611,7 +587,7 @@ to, `UPDATE_EXPECT` under nextest and inside a worktree, one cargo command at a 
 lspkit's `docs/working.md`, imported in §2. orthra's own:
 
 - **Pin foreign engines with `=` and commit `Cargo.lock`.** orthra is a binary, so the lockfile
-  belongs in git. Tree-sitter and its grammars have to move together (§8.1).
+  belongs in git.
 
 ### 8.3 Fixtures and snapshots
 

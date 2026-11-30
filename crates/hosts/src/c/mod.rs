@@ -2,7 +2,7 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
@@ -41,7 +41,7 @@ pub(crate) const TEST_FILES: &[&str] = &[
     "tests/",
 ];
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "c",
     language_ids: &["c"],
     file_names: &[],
@@ -55,16 +55,14 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         line_comment: Some("//"),
         block_comment: Some(("/*", "*/")),
     },
-    language: LanguageSource::Constant(tree_sitter_c::LANGUAGE),
-    query: include_str!("spell.scm"),
     vocabulary: include_str!("vocabulary.txt"),
     test_files: TEST_FILES,
     generated_files: &["lex.yy.c", "*.tab.c", "*.tab.h"],
     doc_tags: DOC_TAGS,
     one_token_strings_are_values: true,
-    lex: Some(Lex {
+    lex: Lex {
         rules: include_str!("lex.toml"),
         sample: include_str!("lex_sample.c"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

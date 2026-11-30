@@ -1,7 +1,7 @@
-# Where prose is in Java, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Comments, Javadoc, the text of strings and text blocks, and the names a file declares.
-# A name written after a type, `String name` or `List<User> users`, has no keyword before it, and
-# is only found here after a primitive type with nothing between.
+# Where prose is in Java, for the lexer (`orthra-lex`). Comments, Javadoc, the text of strings and
+# text blocks, and the names a file declares. A name written after a type, `String name` or
+# `List<User> users`, has no keyword before it, and is only found here after a primitive type with
+# nothing between.
 
 # A name may hold a `$`: `$Inner`, a generator's `$L`.
 identifier = "$"

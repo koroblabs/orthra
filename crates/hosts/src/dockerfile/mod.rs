@@ -5,13 +5,13 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
 mod tests;
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "dockerfile",
     language_ids: &["dockerfile"],
     file_names: &[
@@ -30,16 +30,14 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         block_comment: None,
     },
     // This grammar publishes a `language()` function and no `LANGUAGE` constant.
-    language: LanguageSource::Function(tree_sitter_dockerfile_updated::language),
-    query: include_str!("spell.scm"),
     vocabulary: include_str!("vocabulary.txt"),
     test_files: &[],
     generated_files: &[],
     doc_tags: DocTags::NONE,
     one_token_strings_are_values: false,
-    lex: Some(Lex {
+    lex: Lex {
         rules: include_str!("lex.toml"),
         sample: include_str!("lex_sample.dockerfile"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

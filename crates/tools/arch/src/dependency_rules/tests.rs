@@ -26,12 +26,12 @@ fn the_rules_refuse_what_the_architecture_forbids() {
             [dependencies]
             orthra-engine.workspace = true
         "#,
-        // Tree-sitter anywhere but the hosts.
+        // Markdown's parser anywhere but the hosts.
         r#"
             [package]
             name = "orthra-checks"
             [dependencies]
-            tree-sitter-rust = "0.24"
+            pulldown-cmark = "0.13"
         "#,
         // A dictionary engine anywhere but the dictionary crate.
         r#"
@@ -58,7 +58,7 @@ fn the_rules_refuse_what_the_architecture_forbids() {
     .map(Manifest::parse);
     expect![[r#"
         orthra-text -> orthra-engine (Normal) is not an allowed edge. If it is genuinely right, add it to the rules with the reason in the commit; otherwise route the fact through a layer that is already allowed
-        orthra-checks names tree-sitter-rust, which only orthra-hosts may: grammars are built for one tree-sitter ABI range, and a mismatch fails at runtime; one crate to re-pin
+        orthra-checks names pulldown-cmark, which only orthra-hosts may: where prose lives in Markdown is the host's question
         orthra-segment names spellbook, which only orthra-dict may: spellbook calls itself alpha, and the default dictionary is decided by measurement; one crate to swap
         orthra-dict -> orthra-harness (Dev) is not an allowed edge. If it is genuinely right, add it to the rules with the reason in the commit; otherwise route the fact through a layer that is already allowed
         orthra-engine -> lspkit-runtime (Normal) is not an allowed edge. If it is genuinely right, add it to the rules with the reason in the commit; otherwise route the fact through a layer that is already allowed

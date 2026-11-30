@@ -1,6 +1,6 @@
 # What a Vue component adds to HTML's rules (`html/lex.toml`, read first): a template's `{{ ... }}`
-# is the component's code, and no language reads it, as tree-sitter's host cuts it out. Its script
-# and style are read by their own languages' rules, which tree-sitter's host left unread: a typo in
+# is the component's code, and no language reads it. Its script
+# and style are read by their own languages' rules: a typo in
 # a component's script is as much one as in a `.js` file.
 [[embed]]
 open = "{{"

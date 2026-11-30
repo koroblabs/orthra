@@ -124,9 +124,9 @@ const RULES: &[Rule] = &[
     Rule::new("orthra-install", &["orthra-packs", "orthra-context"]),
     Rule::new("orthra-dict", &["orthra-text"]),
     Rule::new("orthra-segment", &["orthra-text"]),
-    // The lexer is the second engine hosts are read with, beside tree-sitter: rules as data, and no
-    // grammar to load or pin. The Markdown host keeps its parse between keystrokes, held to a whole
-    // parse under lspkit-fuzz's seeded edits.
+    // Every language is read by the lexer: rules as data, and no grammar to load or pin. The
+    // Markdown host keeps its parse between keystrokes, held to a whole parse under lspkit-fuzz's
+    // seeded edits.
     Rule::new("orthra-hosts", &["orthra-lex", "orthra-text"]).dev(&["lspkit-fuzz"]),
     // A leaf: text and each language's rules in, captures out. It knows no host and no grammar.
     // Its scan of a document is kept between keystrokes, and held to a fresh scan under lspkit-fuzz's
@@ -146,8 +146,6 @@ const RULES: &[Rule] = &[
     Rule::new("orthra-arch", &[]).dev(&["lspkit-arch"]),
 ];
 
-const TREE_SITTER: &str = "grammars are built for one tree-sitter ABI range, and a mismatch fails at \
-    runtime; one crate to re-pin";
 const DICTIONARY: &str = "spellbook calls itself alpha, and the default dictionary is decided by \
     measurement; one crate to swap";
 const RUNTIME: &str = "the model runtime is an open question, and lives in a leaf behind a feature";
@@ -166,16 +164,6 @@ const FOREIGN: &[Foreign] = &[
         pattern: Pattern::Exact("sha2"),
         owners: &["orthra-install"],
         why: INSTALL,
-    },
-    Foreign {
-        pattern: Pattern::Exact("tree-sitter"),
-        owners: &["orthra-hosts"],
-        why: TREE_SITTER,
-    },
-    Foreign {
-        pattern: Pattern::Prefix("tree-sitter-"),
-        owners: &["orthra-hosts"],
-        why: TREE_SITTER,
     },
     Foreign {
         pattern: Pattern::Exact("pulldown-cmark"),

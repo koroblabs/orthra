@@ -1,6 +1,5 @@
-# Where prose is in Elixir, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, docs, the text of strings and `~s` sigils, and the names a file
-# declares.
+# Where prose is in Elixir, for the lexer (`orthra-lex`). Comments, docs, the text of strings and
+# `~s` sigils, and the names a file declares.
 
 # A function name may end in `?` or `!`: `valid?`, `fetch!`. A `.` joins the parts of a module's
 # name, `Plug.Conn`, which the grammar reads as one name and so does the lexer: a path the
@@ -58,7 +57,7 @@ open = "'"
 escape = '\'
 skip = true
 
-# A quoted atom, `:"get_#{name}"`, is a name, and tree-sitter reads none of it.
+# A quoted atom, `:"get_#{name}"`, is a name, and none of it is read.
 [[string]]
 open = ':"'
 close = '"'

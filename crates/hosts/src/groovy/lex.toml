@@ -1,5 +1,5 @@
-# Where prose is in Groovy, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, Groovydoc, the text of strings, and the names a file declares.
+# Where prose is in Groovy, for the lexer (`orthra-lex`). Comments, Groovydoc, the text of strings,
+# and the names a file declares.
 
 reserved = [
   "abstract", "as", "assert", "break", "case", "catch", "class", "const", "continue", "def",
@@ -23,7 +23,7 @@ close = "*/"
 open = "//"
 
 # A triple-quoted string and a double-quoted one, in pieces between escapes and `${expr}`. A
-# single-quoted string is one token whole in tree-sitter, quotes and all.
+# single-quoted string is one token whole, quotes and all.
 [[string]]
 open = "'''"
 escape = '\'

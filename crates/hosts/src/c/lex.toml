@@ -1,5 +1,5 @@
-# Where prose is in C, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Comments, Doxygen, the text of strings, and the names a file declares.
+# Where prose is in C, for the lexer (`orthra-lex`). Comments, Doxygen, the text of strings, and the
+# names a file declares.
 
 # Words never declared as the name after a keyword.
 reserved = [

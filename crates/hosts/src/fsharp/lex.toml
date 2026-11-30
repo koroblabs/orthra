@@ -1,5 +1,5 @@
-# Where prose is in F#, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Comments, XML doc, strings, and the names a file declares.
+# Where prose is in F#, for the lexer (`orthra-lex`). Comments, XML doc, strings, and the names a
+# file declares.
 
 # A name may end in primes, `xs'`, and one is written whole between double backticks, its spaces
 # in it: a test's ``parses a flag`` ().
@@ -88,8 +88,8 @@ skip = true
 open = "#if"
 close = "\n"
 skip = true
-# The preprocessor's other branch, `#else` to `#endif`, is one node to tree-sitter-fsharp, and
-# nothing in it is read: the code of one branch, not both.
+# The preprocessor's other branch, `#else` to `#endif`, is not read: the code of one
+# branch, not both.
 [[string]]
 open = "#else"
 close = "#endif"
@@ -128,8 +128,8 @@ until = "\n"
 # a member's after its object, `member this.Area`, and the first name after `let`, `val` and `and`.
 [declare]
 after = ["type", "let", "and", "member", "override", "default"]
-# Read past to the name; an access modifier is not, `let private run x`, whose name
-# tree-sitter-fsharp's query does not reach.
+# Read past to the name; an access modifier is not, `let private run x`, whose name is
+# not read.
 skip = ["rec", "mutable", "inline", "static"]
 qualified = ["."]
 # A member's name is declared after its object only, `member this.Area`, and not a static one's.

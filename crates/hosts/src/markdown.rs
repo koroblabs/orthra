@@ -2,8 +2,8 @@
 //! is code, held to known typos as it is between backticks in a comment. Fenced and indented code,
 //! HTML, front matter and link destinations are not read.
 //!
-//! The parser is pulldown-cmark, not tree-sitter-md: they extract the same prose, and tree-sitter-md
-//! costs forty times as much (`docs/01-architecture.md` §3).
+//! The parser is pulldown-cmark, not a tree-sitter grammar: they extracted the same prose, and the
+//! grammar cost forty times as much (`docs/01-architecture.md` §3).
 //!
 //! **An open document is parsed again only around its edits** ([`Kept`]). A paragraph or a heading
 //! at the top level, at a line's first column after a blank line, begins with no state of what
@@ -58,7 +58,6 @@ impl Host for Markdown {
     }
 
     fn spans_reusing(&self, text: &str, parsed: &mut Parsed, out: &mut Vec<Span>) {
-        parsed.kept = None;
         parsed.lexed = None;
         let kept = parsed
             .markdown

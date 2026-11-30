@@ -1,7 +1,7 @@
-# Where prose is in Objective-C, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules: C's, and what Objective-C adds. A name written after a type, `NSString *name`
-# or `int count`, has no keyword before it, and is only found here after a C type keyword with
-# nothing between. A selector's parts and a method's parameters are not read.
+# Where prose is in Objective-C, for the lexer (`orthra-lex`): C's, and what Objective-C adds. A
+# name written after a type, `NSString *name` or `int count`, has no keyword before it, and is only
+# found here after a C type keyword with nothing between. A selector's parts and a method's
+# parameters are not read.
 
 reserved = [
   "break", "case", "continue", "default", "do", "else", "for", "goto", "if", "return", "sizeof",

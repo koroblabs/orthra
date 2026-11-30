@@ -1763,10 +1763,10 @@ fn xml_through_every_dimension() {
     );
 }
 
-/// tree-sitter-rst parses 9 to 18 % of single edits differently from a fresh parse of the result
-/// (2026-11-09, fuzzing a tree and its edit against the same text parsed alone, on this fixture and
-/// on Flask's quickstart; tree-sitter-rst-next 0.3.1 as well). The host parses every version
-/// whole (`TreeSitterHost::parsed_whole`), and `incremental == from-scratch` holds.
+/// The former engine's reStructuredText grammar parsed 9 to 18 % of single edits differently from
+/// a fresh parse of the result (2026-11-09, on this fixture and on Flask's quickstart), so the host
+/// parsed every version whole. The lexer has no tree to differ, and `incremental == from-scratch`
+/// holds.
 #[test]
 fn restructuredtext_through_every_dimension() {
     check(

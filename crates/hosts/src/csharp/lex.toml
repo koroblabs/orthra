@@ -1,7 +1,6 @@
-# Where prose is in C#, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules. Comments, XML docs, the text of strings, and the names a file declares. A name written
-# after a type, `User user` or `List<int> numbers`, has no keyword before it, and is only found
-# here after a built-in type with nothing between.
+# Where prose is in C#, for the lexer (`orthra-lex`). Comments, XML docs, the text of strings, and
+# the names a file declares. A name written after a type, `User user` or `List<int> numbers`, has no
+# keyword before it, and is only found here after a built-in type with nothing between.
 #
 # What it cannot read, and the grammar does: the second type parameter of a class, `Map<TKey,
 # TValue>`; a name an interface's member is implemented under, `void IList.Insert(...)`, whose

@@ -156,7 +156,7 @@ impl<'r> Scanner<'r, '_> {
                         })
                 });
                 if read && let Some((mut from, mut to)) = attribute.value {
-                    // `android:text="OK"`, its quotes in it, as tree-sitter-xml's value.
+                    // `android:text="OK"`, its quotes in it.
                     if markup.quoted
                         && from > 0
                         && matches!(self.bytes[from - 1], b'"' | b'\'')

@@ -41,10 +41,6 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
     // Built-in settings only, for an instrument whose numbers must not depend on whose machine or
     // which checkout it runs in: no user's settings, no project's.
     let mut isolated = false;
-    // One engine for every language both read, `--engine lex` or `--engine tree-sitter`, in place
-    // of the lexer where it is measured and tree-sitter elsewhere: while both engines exist, to
-    // measure one against the other on the same files.
-    let mut reader: Option<bool> = None;
     // The files a check reads, one a line, and nothing checked: what `just compare` hands every
     // other spell checker, so each is asked about exactly the files orthra is.
     let mut list_files = false;
@@ -58,12 +54,6 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
             }
         } else if arg == "--isolated" {
             isolated = true;
-        } else if arg == "--engine" {
-            match args.next().map(String::as_str) {
-                Some("lex") => reader = Some(true),
-                Some("tree-sitter") => reader = Some(false),
-                _ => return usage("--engine is lex or tree-sitter"),
-            }
         } else if arg == "--context" {
             with_context = true;
         } else if arg == "--files" {
@@ -106,7 +96,6 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
             return ExitCode::from(2);
         }
     };
-    read_by(&mut engine, reader);
     // A language the settings name and nothing checks would pass a CI run that checked nothing:
     // it is installed first, as the server installs it, or the run stops.
     if !engine.missing_packs().is_empty() {
@@ -129,7 +118,6 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
                 return ExitCode::from(2);
             }
         };
-        read_by(&mut engine, reader);
     }
 
     // The project first: what its manifests name and what its files declare is its vocabulary, so
@@ -329,26 +317,4 @@ fn usage(why: &str) -> ExitCode {
         "orthra check: {why}\nusage: orthra check [--lang <tag>]... [--suggest <n> [--context]] [--ratchet] [--baseline <file>] [--update-baseline] [--files] <path>..."
     );
     ExitCode::from(2)
-}
-
-/// The engine `--engine` names, if any: the lexer for every language with rules, or tree-sitter
-/// for every language with a grammar.
-pub(crate) fn read_by(engine: &mut orthra_engine::Engine, lexer: Option<bool>) {
-    match lexer {
-        Some(true) => engine.read_by_lexer(),
-        Some(false) => engine.read_by_tree_sitter(),
-        None => {}
-    }
-}
-
-/// What `--engine` names among `args`: `lex`, `tree-sitter`, or neither.
-pub(crate) fn engine_named(args: &[String]) -> Option<bool> {
-    args.windows(2)
-        .rev()
-        .find(|pair| pair[0] == "--engine")
-        .and_then(|pair| match pair[1].as_str() {
-            "lex" => Some(true),
-            "tree-sitter" => Some(false),
-            _ => None,
-        })
 }

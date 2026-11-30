@@ -1,6 +1,6 @@
-# Where prose is in Julia, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. A string with a prefix (`r"..."`, `raw"..."`, `md"..."`) and a command in
-# backticks are patterns, paths and programs, and are read past.
+# Where prose is in Julia, for the lexer (`orthra-lex`). A string with a prefix (`r"..."`,
+# `raw"..."`, `md"..."`) and a command in backticks are patterns, paths and programs, and are read
+# past.
 
 reserved = [
   "abstract", "baremodule", "begin", "break", "catch", "const", "continue", "do", "else", "elseif",

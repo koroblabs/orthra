@@ -1,7 +1,6 @@
 //! From what a host captured to its spans: the outer capture where captures nest, the earliest
 //! pattern's where two capture one range, no string of test code, a doc comment's prose without its
-//! tags and examples, and a string of one token as a value. Whichever engine captured them, a
-//! tree-sitter query or the lexer, the same captures make the same spans.
+//! tags and examples, and a string of one token as a value. The same captures make the same spans.
 
 use std::cmp::Reverse;
 
@@ -101,9 +100,8 @@ impl Sweep {
                 }
                 Some(kind) => {
                     in_fence = false;
-                    // A string the grammar split only at an apostrophe, escaped or not, is one
-                    // span, so that `didn\'t` is one word: `It didn` and `t work` are not.
-                    // tree-sitter-dart ends a piece of a double-quoted string at a bare `'`.
+                    // A string the lexer cut only at an escaped apostrophe is one span, so that
+                    // `didn\'t` is one word: `It didn` and `t work` are not.
                     if let Some(last) = out.last_mut()
                         && kind == SpanKind::String
                         && last.kind == SpanKind::String

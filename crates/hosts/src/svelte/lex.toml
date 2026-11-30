@@ -1,7 +1,7 @@
 # What a Svelte component adds to HTML's rules (`html/lex.toml`, read first): `{expr}`, `{#if}`,
 # `{:else}` and `{/if}` are the component's code, to the `}` that balances them, and no language
-# reads them, as tree-sitter's host cuts them out. Its script and style are read by their own
-# languages' rules, which tree-sitter's host left unread.
+# reads them. Its script and style are read by their own
+# languages' rules.
 [[embed]]
 open = "{"
 close = "}"

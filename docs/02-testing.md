@@ -134,14 +134,13 @@ dimension built for that defect catches it.
 
 ### `incremental == from-scratch`
 
-A fixture can carry a sequence of edits. The harness applies them to a live document (an incremental
-reparse, cache reuse) and compares the findings against a fresh check of the final text. The two
-must be **byte-identical**. Findings are asked for after every edit, so a cache has every chance to
-go stale. `check_all` also runs 24 seeded random edits per fixture (`dimensions::fuzzed`,
-lspkit-fuzz's sweep). They cut words in half, join words, and insert typos, newlines, quotes,
-comment markers, Cyrillic and emoji; some are same-length, which leave every later range where it
-was and so find a stale cache. A failure names the seed and the edit, and is shrunk to the edits
-that still fail.
+A fixture can carry a sequence of edits. The harness applies them to a live document (a kept scan,
+cache reuse) and compares the findings against a fresh check of the final text. The two must be
+**byte-identical**. Findings are asked for after every edit, so a cache has every chance to go
+stale. `check_all` also runs 24 seeded random edits per fixture (`dimensions::fuzzed`, lspkit-fuzz's
+sweep). They cut words in half, join words, and insert typos, newlines, quotes, comment markers,
+Cyrillic and emoji; some are same-length, which leave every later range where it was and so find a
+stale cache. A failure names the seed and the edit, and is shrunk to the edits that still fail.
 
 ### `cold == warm`
 
@@ -157,9 +156,9 @@ line down, at the same column **in every position encoding** (UTF-8, UTF-16, UTF
 nothing per fixture, and it is the UTF-16 test for the whole suite.
 
 The subject supplies the line, because what is inert depends on the host: `//` is a comment in Rust
-and a syntax error in Python. JSON has no comments, but its grammar reads JSONC's `//`, so it runs
-this dimension too. The harness refuses a line that lacks a multi-byte character and an astral one,
-since such a line shifts nothing an encoding bug could see.
+and a syntax error in Python. JSON has no comments, but its rules read JSONC's `//`, so it runs this
+dimension too. The harness refuses a line that lacks a multi-byte character and an astral one, since
+such a line shifts nothing an encoding bug could see.
 
 ### `context-off ⊆ context-on`
 
@@ -183,15 +182,18 @@ On the zero corpus that added four findings, all deliberate typos quoted in phro
 
 ## Level 5. Hosts and segmentation
 
-- **Inline tests beside the rule.** A `spell.scm` and its fixtures share a directory.
+- **Inline tests beside the rule.** A language's `lex.toml`, its sample and its fixtures share a
+  directory. Every sample must read into some spans (`every_language_reads_its_sample`,
+  `lexical_host/tests.rs`); a change to a `lex.toml` is also measured on real files of its language,
+  by findings and by `orthra spans`.
 - **A host corpus.** Real files per host. Every span lies within the document. Spans are ordered and
   do not overlap. A span never starts or ends inside a UTF-8 sequence.
 - **Splitter parity.** The identifier splitter runs against typos' splitter over a list of real
   identifiers, and every disagreement is reviewed once and then pinned.
-- **Grammar loading.** Each host has a test that loads its grammar and compiles its query, because
-  an ABI mismatch or a renamed node type fails at runtime (`CLAUDE.md` §8.1). A second test checks
-  that every grammar in `Cargo.toml` is pinned with `=`: the incumbent was broken for anybody who
-  ran `cargo install` without `--locked`, because its manifest allowed `tree-sitter-dart` `<1`.
+- **Rules loading.** Each host has a test that compiles its `lex.toml`, and one checks that every
+  language a region names for another language (`[[embed]]`, `[heredoc.languages]`) has rules. Every
+  engine in `Cargo.toml` is pinned with `=`: the incumbent was broken for anybody who ran
+  `cargo install` without `--locked`, because its manifest allowed `tree-sitter-dart` `<1`.
 - **A pack's smoke words** (`CLAUDE.md` §8.1): ten words it must accept and ten it must not. A
   built-in pack's are a test of `orthra-packs`. An installed pack's dictionary is not in the
   repository, so its words are in `corpora/packs/<tag>.txt`, and `just pack-smoke <tag>` installs

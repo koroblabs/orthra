@@ -1,6 +1,6 @@
-# Where prose is in reStructuredText, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Paragraphs, titles, lists and comments are text; a literal block, a
-# doctest, a table, a hyperlink target and a substitution's definition are not.
+# Where prose is in reStructuredText, for the lexer (`orthra-lex`). Paragraphs, titles, lists and
+# comments are text; a literal block, a doctest, a table, a hyperlink target and a substitution's
+# definition are not.
 
 [rst]
 # The directives whose content is text: the admonitions, `seealso`, `versionadded` and the like,

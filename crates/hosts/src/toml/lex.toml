@@ -1,4 +1,4 @@
-# TOML, read by the lexer (`orthra-lex`): what `spell.scm` captures, as rules.
+# TOML, read by the lexer (`orthra-lex`).
 [[comment]]
 open = "#"
 

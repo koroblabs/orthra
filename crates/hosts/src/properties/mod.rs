@@ -1,10 +1,10 @@
 //! Java properties: comments, keys, and the text of values.
 //!
-//! Read by hand, with no tree-sitter grammar. `tree-sitter-properties` 0.3.0's external scanner
-//! keeps its end-of-file state in a process-wide `static bool reached_eof`, so two parses on two
-//! threads corrupt each other's state: `orthra check` on 238 properties files hung in five runs
-//! out of six, at 1.4 GB after six seconds and 46 GB when left running (2026-11-09). The format is
-//! one line per entry, which is what this reads.
+//! Read by hand, with no grammar. The former engine's `tree-sitter-properties` 0.3.0 kept its
+//! end-of-file state in a process-wide `static bool reached_eof`, so two parses on two threads
+//! corrupted each other's state: `orthra check` on 238 properties files hung in five runs out of
+//! six, at 1.4 GB after six seconds and 46 GB when left running (2026-11-09). The format is one
+//! line per entry, which is what this reads.
 //!
 //! A line is blank, a comment (`#` or `!` first), or `key = value`, where `=`, `:` or white space
 //! ends the key, and a value goes on past a line break that a backslash escapes.

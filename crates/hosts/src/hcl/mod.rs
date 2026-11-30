@@ -2,13 +2,13 @@
 
 use crate::{
     Conventions,
-    tree_sitter_host::{DocTags, Grammar, LanguageSource, Lex, TreeSitterHost},
+    grammar::{DocTags, Grammar, Lex},
 };
 
 #[cfg(test)]
 mod tests;
 
-pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
+pub(crate) static HOST: Grammar = Grammar {
     id: "hcl",
     language_ids: &["hcl", "terraform", "terraform-vars"],
     file_names: &[],
@@ -20,8 +20,6 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
         line_comment: Some("#"),
         block_comment: Some(("/*", "*/")),
     },
-    language: LanguageSource::Constant(tree_sitter_hcl::LANGUAGE),
-    query: include_str!("spell.scm"),
     vocabulary: include_str!("vocabulary.txt"),
     test_files: &[],
     generated_files: &[".terraform.lock.hcl"],
@@ -29,9 +27,9 @@ pub(crate) static HOST: TreeSitterHost = TreeSitterHost::new(Grammar {
     // `"aws_s3_bucket"`, `"t3.micro"`, `"10.0.0.0/16"`: a string of one token is a name or a
     // value, and a description has spaces.
     one_token_strings_are_values: true,
-    lex: Some(Lex {
+    lex: Lex {
         rules: include_str!("lex.toml"),
         sample: include_str!("lex_sample.tf"),
-        replaces: true,
-    }),
-});
+    },
+    cut: &[],
+};

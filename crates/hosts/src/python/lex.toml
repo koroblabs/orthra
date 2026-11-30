@@ -1,5 +1,5 @@
-# Where prose is in Python, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, docstrings, the text of strings, and the names a file declares.
+# Where prose is in Python, for the lexer (`orthra-lex`). Comments, docstrings, the text of strings,
+# and the names a file declares.
 
 # Words never declared.
 reserved = [
@@ -12,7 +12,7 @@ reserved = [
 [[comment]]
 open = "#"
 
-# The text of a string, without its quotes, its escapes in it: tree-sitter-python keeps them in a
+# The text of a string, without its quotes, its escapes in it: they stay in a
 # string's content, and segmentation knows them (`mod.rs`). A prefix is a letter or two before the
 # quote, `b"..."`, `rb"..."`. An f-string's `{interpolations}` are code but for a format's spec,
 # `{count:>8}`; `{{` is its text, and so is the `\` of `rf"\{name}"`, which escapes nothing. A

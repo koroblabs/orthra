@@ -1,6 +1,6 @@
-# Where prose is in C++, for the lexer (`orthra-lex`): what `spell.scm` captures with tree-sitter,
-# as rules: C's, and what C++ adds. A name written after a type, `size_t length` or `Widget &widget`,
-# has no keyword before it, and is only found here after a type keyword with nothing between.
+# Where prose is in C++, for the lexer (`orthra-lex`): C's, and what C++ adds. A name written after
+# a type, `size_t length` or `Widget &widget`, has no keyword before it, and is only found here
+# after a type keyword with nothing between.
 
 # Words never declared as the name after a keyword.
 reserved = [

@@ -1,6 +1,5 @@
-# Where prose is in Swift, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, doc comments, the text of strings, and the names a file
-# declares.
+# Where prose is in Swift, for the lexer (`orthra-lex`). Comments, doc comments, the text of
+# strings, and the names a file declares.
 
 reserved = [
   "actor", "as", "associatedtype", "async", "await", "break", "case", "catch", "class", "continue",

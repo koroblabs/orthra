@@ -127,20 +127,26 @@ Nothing in this phase checks a word. It builds everything that will judge the wo
 
 **Done (2026-11-05).** Every exit below is met. **Where it stands:**
 
-- **Hosts:** Rust, TypeScript, TSX, Python, Go, PHP, TOML, YAML and JSON on tree-sitter. They are
-  pinned with `=`, their grammars load on first use, and a failure stays with its host. Each names
-  its own test files and doc tags as data.
+- **The lexer migration is done (2026-11-30).** Every language is read by orthra's own lexer, its
+  rules a `lex.toml` per host (`01-architecture.md` §3), and tree-sitter is gone: no grammar
+  dependency, no `spell.scm`, no `--engine` flag. Each language moved once its findings on real
+  files were tree-sitter's or fewer. The questions it closed: the grammar ABI that fails at runtime,
+  a query's load cost (Ruby's, Julia's and Swift's had run past 50 ms), a grammar's scanner state
+  shared between threads, and an incremental parse that differs from a fresh one. Markdown stays on
+  pulldown-cmark.
+
+- **Hosts:** Rust, TypeScript, TSX, Python, Go, PHP, TOML, YAML and JSON, first on tree-sitter and
+  since 2026-11-30 on the lexer (below). Each names its own test files and doc tags as data.
 - **Fourteen more (2026-11-08):** JavaScript, shell, HTML, CSS, SCSS, LESS, SQL, Lua, Java, Kotlin,
   Swift, C, C++ and Ruby, each one agent's directory, measured quiet on two to four well-kept
-  projects of its language. SCSS's and LESS's grammars predate the `LANGUAGE` constant and load
-  through `LanguageSource::Function`; HTML cuts a template's code out of its text.
+  projects of its language. HTML cuts a template's code out of its text.
 - **Thirty-one more (2026-11-09):** Vue, Svelte, Scala, Groovy, C#, F#, Dart, Zig, Objective-C,
   Haskell, OCaml, Elm, Elixir, Erlang, R, Julia, PowerShell, Make, CMake, Dockerfile, Protocol
   Buffers, GraphQL, XML, reStructuredText, Nix, HCL, INI and Java properties, in two waves of agents
-  with disjoint directories. Java properties is read by hand, since its grammar's scanner is not
-  thread-safe, and reStructuredText parses whole, since its grammar's incremental parse is not its
-  fresh one (`CLAUDE.md` §8.1). The doc reader learned doctests, Haddock's bird tracks, odoc's
-  references, Scaladoc's fences and indented blocks in docstrings, and the engine handles in
+  with disjoint directories. Java properties is read by hand, since tree-sitter-properties's scanner
+  was not thread-safe, and reStructuredText parsed whole, since tree-sitter-rst's incremental parse
+  was not its fresh one (`CLAUDE.md` §8.1). The doc reader learned doctests, Haddock's bird tracks,
+  odoc's references, Scaladoc's fences and indented blocks in docstrings, and the engine handles in
   `TODO(name)`, Android's, Apple's, .NET's and Java's translations by path, and qualified names.
 - **Every English incumbent case passes** (13 of 13). The two Ukrainian cases wait for Phase 4.
 - **The quiet exit:** on every `.rs` and `.md` file, before any words file, phrost is at **2.5**
@@ -158,7 +164,7 @@ Nothing in this phase checks a word. It builds everything that will judge the wo
 - **Markdown stays on pulldown-cmark,** reassessed against tree-sitter-md: the same prose to within
   0.1 %, at a fortieth of the cost (`01-architecture.md` §3).
 
-- The generic `TreeSitterHost`.
+- A generic host, first over tree-sitter grammars, and over the lexer's rules since 2026-11-30.
 - Hosts: Rust, Markdown (reassessed against tree-sitter-md), Git commit, TOML, JSON, YAML, Python,
   TypeScript/JavaScript, Go, and PHP (phrost's users).
   - Each is one directory and one agent. They are disjoint by construction, so they run in parallel.
@@ -443,6 +449,6 @@ The phases end here. The next task is the top of a list ranked by the instrument
 | Quieting the word under the cursor while typing    | It makes findings depend on edit history, which breaks §1.2. The 300 ms quiet before a change is published already covers it                                                                |
 | Word completion from dictionaries                  | In code it is noise in the completion menu, next to the language server's real items                                                                                                        |
 | Bundled models, or remote APIs by default          | Binary size, and privacy. Local and opt-in only (`04-context.md`)                                                                                                                           |
-| A regex fallback after a tree-sitter failure       | Tree-sitter is error-tolerant, so a fallback would only run on bugs, and it would hide them                                                                                                 |
-| Runtime-loaded grammars (WASM tree-sitter)         | One more ABI to pin before anyone has asked for a language we don't ship. Revisit with a user and a measurement                                                                             |
+| A regex fallback after a lexer failure             | A language's rules are decided once from its language id, and a fallback would only run on bugs and hide them                                                                               |
+| Runtime-loaded grammars                            | A language is a `lex.toml` of rules compiled in. Loading rules at runtime waits for a user who asks for a language we don't ship, and a measurement                                         |
 | CJK and Thai word segmentation                     | Needs dictionary-based segmentation. Not until someone brings a corpus and a need                                                                                                           |
