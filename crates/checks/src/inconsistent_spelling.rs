@@ -57,16 +57,27 @@ impl Check for InconsistentSpelling {
             };
             // Each word written either way, by its index, with the other way of writing it.
             let (mut our_way, mut their_way) = (Vec::new(), Vec::new());
-            for (i, word) in facts.words.iter().enumerate() {
+            // Every word is asked, in a file's prose most of them: what is cheapest to ask, and
+            // what tells most words from a spelling, comes first.
+            let facts_of = facts
+                .words
+                .iter()
+                .zip(facts.verdicts)
+                .zip(facts.listed.iter().zip(facts.places));
+            for (i, ((word, verdict), (listed, place))) in facts_of.enumerate() {
                 if word.shape != Shape::Lower
                     || word.script != Script::Latin
-                    || facts.verdicts[i] != Verdict::Correct
-                    || facts.listed[i]
-                    || facts.is_code(i)
-                    || facts.is_fixture(i)
+                    || *verdict != Verdict::Correct
+                    || *listed
+                    || DocFacts::code(word, *place)
+                    || DocFacts::fixture(facts.strings, *place)
                 {
                     continue;
                 }
+                let written = &facts.text[word.range];
+                let Some(spelling) = variants.spelling(written) else {
+                    continue;
+                };
                 // A word joined to another by a hyphen is a name's part more often than a choice:
                 // `rust-analyzer` was the one finding on the zero corpus that was not a writer's.
                 let hyphened = facts.text[..word.range.start().into()].ends_with('-')
@@ -74,18 +85,17 @@ impl Check for InconsistentSpelling {
                 if hyphened {
                     continue;
                 }
-                let written = &facts.text[word.range];
                 // Only what one pack's dictionary has and the other's has not, a word of either's
                 // vocabulary of software being neither's choice: en-GB's shares `behavior` with
                 // en-US's.
-                match variants.spelling(written) {
-                    Some(Spelling::Ours { theirs: other })
+                match spelling {
+                    Spelling::Ours { theirs: other }
                         if !theirs.dictionary_accepts(written)
                             && ours.dictionary_accepts(written) =>
                     {
                         our_way.push((i, other));
                     }
-                    Some(Spelling::Theirs { ours: other })
+                    Spelling::Theirs { ours: other }
                         if !ours.dictionary_accepts(written)
                             && theirs.dictionary_accepts(written) =>
                     {
