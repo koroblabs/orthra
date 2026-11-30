@@ -176,8 +176,8 @@ list, closure and assignment, skips, test items) and hands the same captures to 
 **The lexer reads a language by default once it is measured** (`Lex::replaces`, 2026-11-29): on real
 files its findings are tree-sitter's, or fewer where tree-sitter misreads. Rust, PHP, HTML,
 JavaScript, TypeScript, TSX, C, C++, JSON, TOML, YAML, Python, Go, Lua, Protocol Buffers, Make,
-Dockerfile, Java, C#, Swift, CSS, SCSS, LESS, shell, Ruby, Vue, Svelte, Haskell and F# are, and
-Twig, Blade and LaTeX have only the lexer: on gson and javapoet 306 of 309 Java files give
+Dockerfile, Java, C#, Swift, CSS, SCSS, LESS, shell, Ruby, Vue, Svelte, Haskell, F# and CMake are,
+and Twig, Blade and LaTeX have only the lexer: on gson and javapoet 306 of 309 Java files give
 tree-sitter's spans, the rest two constructors, on Newtonsoft.Json, AutoMapper, serilog and MediatR
 1 246 of 1 472 C# files, the rest names the lexer declares and tree-sitter does not, `out var x`,
 and an explicit interface member's, `void IList.Insert(`, which is somebody else's; the findings are
@@ -238,13 +238,22 @@ strings are read whole (`annotation`, `holds`), a name between double backticks 
 byte string, `"..."B`, read past (`suffixes`); and not a `use`, a tuple's names or a function an
 access modifier names, which tree-sitter-fsharp's query does not reach. On Giraffe,
 FsToolkit.ErrorHandling, Argu and Fantomas the findings are the same, 8, 34, 9 and 341; on Elmish
-the lexer's are 22 to 23, a `#r` line's package left unread. Kotlin, Groovy, Scala, GraphQL, INI,
-PowerShell, CMake, R and Julia have rules held to their samples and are measured on real files,
-short of the bar (below). `--engine lex` reads every language that has rules with the lexer, and
-`--engine tree-sitter` every language that has a grammar with tree-sitter, for `orthra check`,
-`orthra perf`, `orthra explain` and `orthra spans <file>`, which prints a file's spans to diff the
-engines. Every fixture of the engine's dimensions runs through all three (`tests/dimensions.rs`),
-and each language is held to its sample (`lexical_host/tests.rs`):
+the lexer's are 22 to 23, a `#r` line's package left unread. A CMake quoted argument is text only in
+the brackets of `message` and `option`, named in any case, on the lines below as well (a string of
+`inside`, which the scanner holds by the word before each open bracket), and after `CACHE STRING`
+and its kin, `COMMENT` and `DESCRIPTION`, a line break between them or not (`spaced`); elsewhere it
+is a value. A bracket comment opens with as many `=` as the writer likes and closes with as many
+(`level`, Lua's long comments too); a `\"` in an unquoted argument opens nothing; a function's name
+and every parameter are declared, and a variable `set` or `option` names, but not CMake's own,
+`CMAKE_CXX_STANDARD`, nor a private one (a scope's `unnamed`). On 2 700 files of CMake's modules,
+its own tree, zlib and a system's installed packages the findings are tree-sitter's, 504 and 639,
+line for line. Kotlin, Groovy, Scala, GraphQL, INI, PowerShell, R and Julia have rules held to their
+samples and are measured on real files, short of the bar (below). `--engine lex` reads every
+language that has rules with the lexer, and `--engine tree-sitter` every language that has a grammar
+with tree-sitter, for `orthra check`, `orthra perf`, `orthra explain` and `orthra spans <file>`,
+which prints a file's spans to diff the engines. Every fixture of the engine's dimensions runs
+through all three (`tests/dimensions.rs`), and each language is held to its sample
+(`lexical_host/tests.rs`):
 
 - **The same findings:** on every project of the zero corpus, and on every typo of the sample, the
   two engines report the same, line for line. 259 of orthra's 287 Rust files give the same spans to
@@ -370,9 +379,9 @@ and each language is held to its sample (`lexical_host/tests.rs`):
   receiver with generics first, `fun <S : Sink> S.write(`, and a lambda's parameters, `{ a, b -> }`.
   Scala (654 of 896): an arrow's parameter only where a value begins, not a function type's
   `Path => T` nor a case's, and a run of quotes closing a triple string. Groovy: a command without
-  brackets, `println message`, read as a declaration only when capitalized. PowerShell and CMake: a
-  string's kind by what it holds or where it is. R: `x <- ...` inside a call's arguments. Julia: a
-  string before a definition read as its doc, and `f(x) = ...`.
+  brackets, `println message`, read as a declaration only when capitalized. PowerShell: a string's
+  kind by what it holds or where it is. R: `x <- ...` inside a call's arguments. Julia: a string
+  before a definition read as its doc, and `f(x) = ...`.
 - **Rules written, waiting on the engine:** SQL (case-insensitive keywords), Dart (a closure's typed
   parameters), Zig (`[]const u8`), Elixir (atoms and keywords as values), OCaml and Elm (a
   function's space-separated parameters, which Haskell's and F#'s `curried` and layout now read,

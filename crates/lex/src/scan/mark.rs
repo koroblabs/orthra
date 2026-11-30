@@ -2,9 +2,47 @@
 //! `->`, `=>`, read as one.
 
 use super::{OPERATORS, Scanner};
-use crate::Kind;
+use crate::{Kind, rules::StringRule};
+
+/// A bracket with none of the rules' callers right before it.
+pub(super) const NO_CALLER: u16 = u16::MAX;
 
 impl Scanner<'_, '_> {
+    /// Which of the rules' callers is the word right before the bracket at `at`, past spaces:
+    /// `message(` and `MACRO (`.
+    fn caller(&self, at: usize) -> u16 {
+        let end = at
+            - self.bytes[..at]
+                .iter()
+                .rev()
+                .take_while(|byte| matches!(byte, b' ' | b'\t'))
+                .count();
+        let start = end
+            - self.bytes[..end]
+                .iter()
+                .rev()
+                .take_while(|byte| self.rules.names(**byte))
+                .count();
+        let word = &self.text[start..end];
+        self.rules
+            .callers
+            .iter()
+            .position(|caller| &**caller == word)
+            .and_then(|i| u16::try_from(i).ok())
+            .unwrap_or(NO_CALLER)
+    }
+
+    /// Whether `rule` may open here: one with no `inside` anywhere, one with it in the brackets
+    /// of one of its words.
+    pub(super) fn inside(&self, rule: &StringRule) -> bool {
+        rule.inside.is_empty()
+            || (self.depth as usize)
+                .checked_sub(1)
+                .and_then(|at| self.callers.get(at))
+                .and_then(|caller| self.rules.callers.get(usize::from(*caller)))
+                .is_some_and(|caller| rule.inside.contains(caller))
+    }
+
     pub(super) fn mark(&mut self, c: char) {
         let start = self.at;
         match c {
@@ -16,6 +54,11 @@ impl Scanner<'_, '_> {
                 }
                 if self.rules.strays {
                     self.brackets.push(c as u8);
+                }
+                if !self.rules.callers.is_empty() {
+                    let caller = self.caller(start);
+                    self.callers.resize(self.depth as usize, NO_CALLER);
+                    self.callers.push(caller);
                 }
                 // Right after a name, as a call's `(` is: `swap(*a, *b)`, not `int (*handler)`.
                 let tight = start > 0 && self.rules.names(self.bytes[start - 1]);
@@ -65,6 +108,7 @@ impl Scanner<'_, '_> {
                     }
                 }
                 self.depth = self.depth.saturating_sub(1);
+                self.callers.truncate(self.depth as usize);
                 self.flows.pop();
                 if self
                     .suspended

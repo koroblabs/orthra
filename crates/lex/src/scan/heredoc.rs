@@ -143,6 +143,8 @@ impl Scanner<'_, '_> {
                 suffixes: Vec::new(),
                 nests: None,
                 spec: None,
+                inside: Vec::new(),
+                spaced: false,
                 stops: Vec::new(),
             };
             self.content_until(&string, body, body_end);

@@ -331,6 +331,7 @@ escape = '\'
     .assert_eq(&shown.join("\n"));
 }
 
+mod cmake;
 mod components;
 mod css;
 mod fsharp;

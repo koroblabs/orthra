@@ -18,18 +18,48 @@ enum Interpolated {
 }
 
 impl Scanner<'_, '_> {
+    /// How long `opener` is where the scan is, if it is there; `spaced`, each space of it any run
+    /// of spaces and line breaks: `CACHE BOOL` and its doc on the line below.
+    fn opener_at(&self, opener: &str, spaced: bool) -> Option<usize> {
+        let rest = &self.bytes[self.at..];
+        if !spaced {
+            return rest.starts_with(opener.as_bytes()).then_some(opener.len());
+        }
+        let mut at = 0;
+        for byte in opener.bytes() {
+            if byte == b' ' {
+                let spaces = rest[at..]
+                    .iter()
+                    .take_while(|byte| byte.is_ascii_whitespace())
+                    .count();
+                if spaces == 0 {
+                    return None;
+                }
+                at += spaces;
+            } else if rest.get(at) == Some(&byte) {
+                at += 1;
+            } else {
+                return None;
+            }
+        }
+        Some(at)
+    }
+
     pub(super) fn string(&mut self) -> bool {
         let rules = self.rules;
         for (opener, index, _) in &rules.openers {
-            if !self.bytes[self.at..].starts_with(opener.as_bytes()) {
+            let rule = &rules.strings[*index];
+            let Some(opened) = self.opener_at(opener, rule.spaced) else {
                 continue;
-            }
+            };
             // A prefix or a raw string's `r` opens one only at the start of a word.
             if opener.starts_with(is_word) && self.after_word(self.at) {
                 continue;
             }
-            let rule = &rules.strings[*index];
-            let mut content = self.at + opener.len();
+            if !self.inside(rule) {
+                continue;
+            }
+            let mut content = self.at + opened;
             let raw_close;
             let close: &str = match rule.raw {
                 Some((repeat, quote)) => {

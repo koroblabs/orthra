@@ -300,6 +300,7 @@ impl Declarer<'_> {
                 }
                 let mut frame = Frame::new(scope.mark.clone(), depth, depth);
                 frame.angled = true;
+                frame.scope = Some(waiting.scope);
                 frame.angle = opens - closes;
                 entered.push(frame);
                 false

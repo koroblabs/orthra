@@ -85,6 +85,7 @@ impl Declarer<'_> {
             if bracket == scope.open && waiting.angle <= 0 {
                 let mut frame = Frame::new(scope.mark.clone(), depth + scope.depth, depth);
                 frame.strings = scope.strings;
+                frame.scope = Some(waiting.scope);
                 entered.push(frame);
                 // `func (r *T) Name(`: the name between, and the brackets after it.
                 names.extend(waiting.name.take());

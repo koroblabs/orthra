@@ -59,6 +59,9 @@ pub(crate) struct Scanner<'r, 't> {
     /// For a language of `strays`: the brackets open, innermost last, so that a closing bracket
     /// that closes none of them is known for a mark.
     brackets: Vec<u8>,
+    /// For a language whose strings are read `inside` some words' brackets: for each bracket open,
+    /// the word of [`Rules::callers`] right before it, or [`NO_CALLER`].
+    callers: Vec<u16>,
     /// The heredocs opened on the line being read, whose bodies come after it.
     heredocs: Vec<heredoc::Pending>,
     /// Where the last comment ended.
@@ -136,6 +139,7 @@ impl<'r, 't> Scanner<'r, 't> {
             line_at: 0,
             flows: Vec::new(),
             brackets: Vec::new(),
+            callers: Vec::new(),
             heredocs: Vec::new(),
             reach: std::cell::Cell::new(0),
             comment_end: 0,

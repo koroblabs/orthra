@@ -62,6 +62,10 @@ impl Rules {
             });
         }
         for comment in tables(table.get("comment"), "comment")? {
+            let level = char_of(comment.get("level"), "comment.level")?;
+            if level.is_some() && comment.get("close").is_none() {
+                return Err("a comment with a `level` has no `close`".to_owned());
+            }
             rules.comments.push(CommentRule {
                 open: text_of(comment.get("open"), "comment.open")?
                     .ok_or("a comment has no `open`")?,
@@ -74,6 +78,7 @@ impl Rules {
                 joined: flag(comment.get("joined"), "comment.joined")?,
                 not: strings(comment.get("not"), "comment.not")?,
                 ends: strings(comment.get("ends"), "comment.ends")?,
+                level,
             });
         }
         rules
@@ -139,6 +144,8 @@ impl Rules {
                 suffixes: strings(string.get("suffixes"), "string.suffixes")?,
                 nests,
                 spec: char_of(string.get("spec"), "string.spec")?,
+                inside: strings(string.get("inside"), "string.inside")?,
+                spaced: flag(string.get("spaced"), "string.spaced")?,
                 stops,
             });
         }
@@ -297,6 +304,7 @@ impl Rules {
                     again: flag(scope.get("again"), "declare.scope.again")?,
                     strings: flag(scope.get("strings"), "declare.scope.strings")?,
                     next: flag(scope.get("next"), "declare.scope.next")?,
+                    unnamed: strings(scope.get("unnamed"), "declare.scope.unnamed")?,
                 });
             }
             for list in tables(declare.get("list"), "declare.list")? {
@@ -467,6 +475,13 @@ impl Rules {
             }
         }
         openers.sort_by_key(|(opener, _, _)| std::cmp::Reverse(opener.len()));
+        let mut callers: Vec<Box<str>> = Vec::new();
+        for word in self.strings.iter().flat_map(|rule| &rule.inside) {
+            if !callers.contains(word) {
+                callers.push(word.clone());
+            }
+        }
+        self.callers = callers;
         for (opener, _, _) in &openers {
             mark(opener, Starts::STRING);
         }

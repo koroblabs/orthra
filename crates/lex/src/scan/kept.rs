@@ -122,6 +122,7 @@ struct State<'r> {
     line_back: usize,
     flows: Vec<u8>,
     brackets: Vec<u8>,
+    callers: Vec<u16>,
     run: Option<(usize, bool)>,
     declarer: Declarer<'r>,
 }
@@ -167,6 +168,7 @@ impl<'r> Scanner<'r, '_> {
             line_back: self.line_back(),
             flows: self.flows.clone(),
             brackets: self.brackets.clone(),
+            callers: self.callers.clone(),
             run: self.run,
             declarer: self.declarer.clone(),
         }
@@ -182,6 +184,7 @@ impl<'r> Scanner<'r, '_> {
             && self.line_back() == state.line_back
             && self.flows == state.flows
             && self.brackets == state.brackets
+            && self.callers == state.callers
             && self.run == state.run
             && self.declarer == state.declarer
     }
@@ -197,6 +200,7 @@ impl<'r> Scanner<'r, '_> {
         self.line_at = at - state.line_back;
         self.flows = state.flows;
         self.brackets = state.brackets;
+        self.callers = state.callers;
         self.run = state.run;
         self.declarer = state.declarer;
     }

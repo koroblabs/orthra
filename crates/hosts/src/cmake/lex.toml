@@ -1,104 +1,76 @@
 # Where prose is in a CMake file, for the lexer (`orthra-lex`): what `spell.scm` captures with
-# tree-sitter, as rules. Comments, line and bracket, and the name `function` and `macro` declare.
-# Strings are read past. See the report on what is not expressible.
+# tree-sitter, as rules. Comments, line and bracket; the text of a message and the documentation of
+# an option, a cache variable, a custom command and a project; and the names a project declares.
+# Every other quoted argument is a value, read past.
 
-# `#[[ ... ]]`, and `#[=[ ... ]=]` with as many `=` as the writer likes: written out for 0 to 4 and
-# for the 71 that CMake's own modules open their documentation with (`#[====...====[.rst:`). `#[`
-# alone is a line comment.
+# An escaped character opens nothing: `sh -c \"make || exit -1\"` in an unquoted argument.
+escape = '\'
+
+# `#[[ ... ]]`, and `#[=[ ... ]=]` with as many `=` as the writer likes: CMake's own modules open
+# their documentation with up to 71 (`#[====...====[.rst:`). `#[` alone is a line comment.
 [[comment]]
 open = "#[["
 close = "]]"
-[[comment]]
-open = "#[=["
-close = "]=]"
-[[comment]]
-open = "#[==["
-close = "]==]"
-[[comment]]
-open = "#[===["
-close = "]===]"
-[[comment]]
-open = "#[====["
-close = "]====]"
-[[comment]]
-open = "#[=======================================================================["
-close = "]=======================================================================]"
+level = "="
 [[comment]]
 open = "#"
 
-# The text of a message: `message(STATUS "Found it")`, the quoted argument after the mode. A
-# quoted argument is a value or a name anywhere else, and read past: the rules cannot say "in
-# `message(`" for a string on its own line, so those are read past too.
+# The text of a message, `message(STATUS "Found it")`, and the documentation of an option,
+# `option(NAME "doc" ON)`: a quoted argument in their brackets. Commands are named in any case.
+# A string is one span between its quotes, as tree-sitter's: `"${ns}::name"` is a name's, and
+# `$ENV{CC}` a variable's.
 [[string]]
-open = 'message(STATUS "'
-close = '"'
+open = '"'
+inside = ["message", "MESSAGE", "option", "OPTION"]
 escape = '\'
-interpolate = ["${"]
+cut = false
+
+# The documentation of a cache variable, `set(NAME value CACHE STRING "doc")`, on the line below
+# the type as well.
 [[string]]
-open = 'message(FATAL_ERROR "'
+open = 'CACHE STRING "'
 close = '"'
+spaced = true
 escape = '\'
-interpolate = ["${"]
+cut = false
 [[string]]
-open = 'message(WARNING "'
+open = 'CACHE BOOL "'
 close = '"'
+spaced = true
 escape = '\'
-interpolate = ["${"]
+cut = false
 [[string]]
-open = 'message(AUTHOR_WARNING "'
+open = 'CACHE PATH "'
 close = '"'
+spaced = true
 escape = '\'
-interpolate = ["${"]
+cut = false
 [[string]]
-open = 'message(SEND_ERROR "'
+open = 'CACHE FILEPATH "'
 close = '"'
+spaced = true
 escape = '\'
-interpolate = ["${"]
+cut = false
 [[string]]
-open = 'message(DEPRECATION "'
+open = 'CACHE INTERNAL "'
 close = '"'
+spaced = true
 escape = '\'
-interpolate = ["${"]
+cut = false
+
+# The text after `COMMENT` and `DESCRIPTION`: a custom command's, a project's.
 [[string]]
-open = 'message(NOTICE "'
+open = 'COMMENT "'
 close = '"'
+spaced = true
 escape = '\'
-interpolate = ["${"]
+cut = false
 [[string]]
-open = 'message(VERBOSE "'
+open = 'DESCRIPTION "'
 close = '"'
+spaced = true
 escape = '\'
-interpolate = ["${"]
-[[string]]
-open = 'message(DEBUG "'
-close = '"'
-escape = '\'
-interpolate = ["${"]
-[[string]]
-open = 'message(TRACE "'
-close = '"'
-escape = '\'
-interpolate = ["${"]
-[[string]]
-open = 'message(CHECK_START "'
-close = '"'
-escape = '\'
-interpolate = ["${"]
-[[string]]
-open = 'message(CHECK_PASS "'
-close = '"'
-escape = '\'
-interpolate = ["${"]
-[[string]]
-open = 'message(CHECK_FAIL "'
-close = '"'
-escape = '\'
-interpolate = ["${"]
-[[string]]
-open = 'message("'
-close = '"'
-escape = '\'
-interpolate = ["${"]
+cut = false
 
 # A quoted argument is text for `message` and a few keywords only, and a value elsewhere.
 [[string]]
@@ -116,24 +88,44 @@ open = "[=["
 close = "]=]"
 skip = true
 
-# `function(name args...)`: the name is the first item of the brackets after the keyword. Its
-# arguments are declared too by tree-sitter, and the scope cannot say "every word".
+# `function(name args...)`: the name and every argument in the brackets after the keyword.
 [[declare.scope]]
 after = "function"
 open = "("
-mark = "first"
+mark = "words"
 [[declare.scope]]
 after = "macro"
 open = "("
-mark = "first"
-# The variable `set(NAME ...)` and `option(NAME ...)` define: the first argument. tree-sitter leaves
-# out CMake's own, `CMAKE_CXX_STANDARD`, which is a use of somebody else's API: the vocabulary
-# holds their words.
+mark = "words"
+# Commands are named in any case, and older projects write them in capitals: `MACRO (NAME ARGS)`.
+[[declare.scope]]
+after = "FUNCTION"
+open = "("
+mark = "words"
+[[declare.scope]]
+after = "MACRO"
+open = "("
+mark = "words"
+# The variable `set(NAME ...)` and `option(NAME ...)` define: the first argument. CMake's own,
+# `CMAKE_CXX_STANDARD`, is a use of somebody else's API, and one that begins with `_` a private
+# one: neither is declared, as tree-sitter's query leaves them out.
 [[declare.scope]]
 after = "set"
 open = "("
 mark = "first"
+unnamed = ["CMAKE_", "_"]
 [[declare.scope]]
 after = "option"
 open = "("
 mark = "first"
+unnamed = ["CMAKE_", "_"]
+[[declare.scope]]
+after = "SET"
+open = "("
+mark = "first"
+unnamed = ["CMAKE_", "_"]
+[[declare.scope]]
+after = "OPTION"
+open = "("
+mark = "first"
+unnamed = ["CMAKE_", "_"]

@@ -4,6 +4,7 @@
 use lspkit_fuzz::Edits;
 
 use super::{
+    cmake::CMAKE,
     fsharp::FSHARP,
     haskell::HASKELL,
     ruby::RUBY,
@@ -354,6 +355,48 @@ let secnd = 2
 let alu = "GATTACA"B
 "##;
 
+/// What edits to CMake are made of: a command, its brackets, a quote and an escape, a bracket
+/// comment's levels, the keywords a doc follows.
+const CMAKE_PALETTE: &[&str] = &[
+    "\n",
+    " ",
+    "message",
+    "MESSAGE ",
+    "option",
+    "set",
+    "(",
+    ")",
+    "\"",
+    "\\",
+    "#",
+    "#[[",
+    "]]",
+    "=",
+    "[",
+    "]",
+    "CACHE STRING ",
+    "${",
+    "}",
+    "x",
+];
+
+const LISTS_CMAKE: &str = r##"cmake_minimum_required(VERSION 3.20)
+#[==[ The project's
+documentation ]==]
+project(Demo DESCRIPTION "A demo")
+option(USE_ZLIB "Use zlib" ON)
+set(USE_PTHREADS ON CACHE STRING
+    "Use the pthreads library.")
+function(add_thing name sources)
+  message(STATUS "Adding ${name}")
+  MESSAGE (SEND_ERROR
+    "${name}::target is wrong")
+endfunction()
+if(NAME STREQUAL "AppleClang")
+  set(CMAKE_CXX_STANDARD 17)
+endif()
+"##;
+
 /// Seeded edits to `text`, scanned after every `every` of them, both ways.
 fn sweep(rules: &str, text: &str, seed: u64, every: usize) {
     sweep_with(rules, text, seed, every, PALETTE);
@@ -496,5 +539,13 @@ fn a_kept_scan_of_fsharp_is_a_fresh_one_after_every_edit() {
     for seed in 1..=12 {
         sweep_with(FSHARP, MODULE_FS, seed, 1, FSHARP_PALETTE);
         sweep_with(FSHARP, MODULE_FS, seed + 100, 3, FSHARP_PALETTE);
+    }
+}
+
+#[test]
+fn a_kept_scan_of_cmake_is_a_fresh_one_after_every_edit() {
+    for seed in 1..=12 {
+        sweep_with(CMAKE, LISTS_CMAKE, seed, 1, CMAKE_PALETTE);
+        sweep_with(CMAKE, LISTS_CMAKE, seed + 100, 3, CMAKE_PALETTE);
     }
 }

@@ -166,6 +166,8 @@ struct Frame {
     angled: bool,
     /// Parentheses that may be a function's: the names they hold, until what follows says.
     tentative: Option<Tentative>,
+    /// The scope it is of, whose `unnamed` it holds a name to.
+    scope: Option<usize>,
 }
 
 impl Frame {
@@ -193,6 +195,7 @@ impl Frame {
             strings: false,
             angled: false,
             tentative: None,
+            scope: None,
         }
     }
 }
@@ -568,6 +571,16 @@ impl<'a> Declarer<'a> {
         let mut member = false;
         let mut key = false;
         let types_first = self.typed.is_some();
+        let scopes = &self.rules.scopes;
+        // `set(CMAKE_CXX_STANDARD 17)`: a name the frame's scope leaves to somebody else.
+        let unnamed = |frame: &Frame| {
+            frame.scope.is_some_and(|scope| {
+                scopes[scope]
+                    .unnamed
+                    .iter()
+                    .any(|prefix| word.starts_with(&**prefix))
+            })
+        };
         for frame in self
             .frames
             .iter_mut()
@@ -597,7 +610,7 @@ impl<'a> Declarer<'a> {
                         continue;
                     }
                     frame.first = false;
-                    if !variable && !reserved {
+                    if !variable && !reserved && !unnamed(frame) {
                         match &mut frame.tentative {
                             Some(tentative) => {
                                 tentative.names.push(range);

@@ -18,16 +18,20 @@ impl Scanner<'_, '_> {
                 self.bytes[self.at - 1],
                 b' ' | b'\t' | b'\n' | b'\r' | b';' | b'(' | b')' | b'|' | b'&' | b'`'
             );
-        let Some(rule) = self.rules.comments.iter().find(|rule| {
-            rest.starts_with(&*rule.open)
-                && !rule.not.iter().any(|not| rest.starts_with(&**not))
-                && (word_start || !rule.word_start)
+        let Some((rule, open, close)) = self.rules.comments.iter().find_map(|rule| {
+            if rule.not.iter().any(|not| rest.starts_with(&**not))
+                || !(word_start || !rule.word_start)
+            {
+                return None;
+            }
+            let (open, close) = rule.opens(rest)?;
+            Some((rule, open, close))
         }) else {
             return false;
         };
         let start = self.at;
-        let body = start + rule.open.len();
-        let end = match &rule.close {
+        let body = start + open;
+        let end = match &close {
             None => {
                 let line = memchr::memchr(b'\n', &self.bytes[body..])
                     .map_or(self.bytes.len(), |i| body + i);
@@ -141,16 +145,12 @@ impl Scanner<'_, '_> {
                 at += 1;
             }
             let rest = &self.text[at..];
-            let Some(rule) = self
-                .rules
-                .comments
-                .iter()
-                .find(|rule| rest.starts_with(&*rule.open))
+            let Some((open, close)) = self.rules.comments.iter().find_map(|rule| rule.opens(rest))
             else {
                 break;
             };
-            let body = at + rule.open.len();
-            at = match &rule.close {
+            let body = at + open;
+            at = match &close {
                 None => memchr::memchr(b'\n', &self.bytes[body..])
                     .map_or(self.bytes.len(), |i| body + i),
                 Some(close) => memmem::find(&self.bytes[body..], close.as_bytes())

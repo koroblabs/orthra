@@ -111,6 +111,12 @@
 //! open = "/*"
 //! close = "*/"                           # a block; without `close`, the comment ends its line
 //! nested = true
+//! [[comment]]
+//! open = "--[["
+//! close = "]]"
+//! level = "="                            # as many of these between the open's last two
+//!                                        # characters as the writer likes, and as many in the
+//!                                        # close after its first: Lua's `--[==[ ... ]==]`
 //! ends = ["?>"]                          # what else ends a line comment
 //!
 //! [[string]]
@@ -144,6 +150,15 @@
 //!                                        # no text, read past: F#'s byte string, `"GATTACA"B`
 //! holds = '"'                            # the strings it holds are read past whole for its close:
 //!                                        # `[<Obsolete("Use [<Separator>] instead")>]`
+//! [[string]]
+//! open = 'CACHE STRING "'
+//! spaced = true                          # a space in `open` is any run of spaces and line
+//!                                        # breaks: a cache variable's doc on the line below
+//! [[string]]
+//! open = '"'
+//! inside = ["message"]                   # only in the brackets right after one of these words,
+//!                                        # CMake's `message(STATUS "Found it")`; elsewhere the
+//!                                        # next rule of its `open` is, written after it
 //!
 //! [[heredoc]]
 //! open = "<<<"                           # `<<<END` ... `END`
@@ -280,6 +295,8 @@
 //!                                        # `enum Kind KINDS[2] = {`, which holds no constants
 //! depth = 2                              # the names one bracket further in: the fields of
 //!                                        # `Shape { Rect { width: u32 } }` (1 unless given)
+//! unnamed = ["CMAKE_", "_"]              # a name beginning with one of these is not declared:
+//!                                        # CMake's own variables, `set(CMAKE_CXX_STANDARD 17)`
 //! [[declare.list]]
 //! after = "const"                        # up to the next `;`, after this word or this mark:
 //!                                        # Haskell's lambda, `\x y -> ...`
@@ -378,6 +395,9 @@ pub struct Rules {
     /// Each string's openers with its prefixes, `b"` and `br#"`, longest first: the opener, the
     /// rule, and the prefix's length.
     pub(crate) openers: Vec<(Box<str>, usize, usize)>,
+    /// Every word of a string's `inside`: the scanner holds, for each bracket open, which of
+    /// them came right before it.
+    pub(crate) callers: Vec<Box<str>>,
     /// What each word the rules name is to them, looked up once a word.
     pub(crate) words: FxHashMap<Box<str>, Word>,
 }
@@ -543,6 +563,38 @@ pub(crate) struct CommentRule {
     pub(crate) joined: bool,
     pub(crate) not: Vec<Box<str>>,
     pub(crate) ends: Vec<Box<str>>,
+    /// What may be repeated inside its open's last two characters and its close's first two: see
+    /// `level`.
+    pub(crate) level: Option<char>,
+}
+
+impl CommentRule {
+    /// How long its open is at the start of `rest`, and the close that ends it there, if it opens
+    /// there: with a `level`, `--[==[` is closed by `]==]`.
+    pub(crate) fn opens(&self, rest: &str) -> Option<(usize, Option<std::borrow::Cow<'_, str>>)> {
+        let Some(level) = self.level else {
+            return rest
+                .starts_with(&*self.open)
+                .then(|| (self.open.len(), self.close.as_deref().map(Into::into)));
+        };
+        let last = self.open.chars().next_back()?;
+        let head = &self.open[..self.open.len() - last.len_utf8()];
+        let after = rest.strip_prefix(head)?;
+        let repeats = after.chars().take_while(|c| *c == level).count();
+        if !after[repeats * level.len_utf8()..].starts_with(last) {
+            return None;
+        }
+        let close = self.close.as_deref()?;
+        let first = close.chars().next()?;
+        let mut levelled = String::with_capacity(close.len() + repeats * level.len_utf8());
+        levelled.push(first);
+        levelled.extend(std::iter::repeat_n(level, repeats));
+        levelled.push_str(&close[first.len_utf8()..]);
+        Some((
+            head.len() + repeats * level.len_utf8() + last.len_utf8(),
+            Some(levelled.into()),
+        ))
+    }
 }
 
 #[derive(Debug)]
@@ -576,6 +628,10 @@ pub(crate) struct StringRule {
     /// In an interpolation, what follows this at its depth is a format's spec, and no code:
     /// `{count:>8}`.
     pub(crate) spec: Option<char>,
+    /// The words whose brackets it opens only in: see `inside`.
+    pub(crate) inside: Vec<Box<str>>,
+    /// A space in its open is any run of spaces and line breaks: see `spaced`.
+    pub(crate) spaced: bool,
     /// The bytes its content is searched for: what starts its close, its escape and its
     /// interpolations.
     pub(crate) stops: Vec<u8>,
@@ -771,6 +827,9 @@ pub(crate) struct Scope {
     pub(crate) strings: bool,
     /// Its bracket is the next thing after the word, or it is none: `var (`.
     pub(crate) next: bool,
+    /// What a name it marks begins with that makes it no declaration: CMake's own variables,
+    /// `set(CMAKE_CXX_STANDARD 17)`, a use of somebody else's.
+    pub(crate) unnamed: Vec<Box<str>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

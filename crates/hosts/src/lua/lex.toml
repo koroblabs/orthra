@@ -7,22 +7,14 @@ reserved = [
 ]
 
 # `---` starts a LuaLS doc comment, a row of dashes included; every other `--` and `--[[ ]]` is a
-# comment. A long bracket may have `=`s inside, `--[==[ ]==]`, up to a level of three here.
+# comment. A long bracket may have `=`s inside, as many as the writer likes: `--[==[ ]==]`.
 [[comment]]
 open = "---"
 doc = true
 [[comment]]
-open = "--[===["
-close = "]===]"
-[[comment]]
-open = "--[==["
-close = "]==]"
-[[comment]]
-open = "--[=["
-close = "]=]"
-[[comment]]
 open = "--[["
 close = "]]"
+level = "="
 [[comment]]
 open = "--"
 

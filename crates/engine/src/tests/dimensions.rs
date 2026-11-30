@@ -1628,22 +1628,38 @@ fn cmake_through_every_dimension() {
         r#"
         //- /CMakeLists.txt
         # Seperates teh greeting.
+        #[==[ A bracket comment ]=] that goes on, untill ]==]
         function(recieve person)
           message(STATUS "Hello world, occured")
           recieve(${person})
         endfunction()
+        option(USE_GREETING "Greet the wrold" ON)
+        set(GREETING_TEXT hello CACHE STRING
+            "The greetting to print")
+        MESSAGE (SEND_ERROR
+          "${person}::target is mispelled")
         "#,
-        &[("teh", "the")],
+        &[("teh", "the"), ("STRING\n", "STRING \n")],
         expect![[r#"
             > # Seperates teh greeting.
                 ^^^^^^^^^ known-typo -> Separates
                           ^^^ known-typo -> the
+            > #[==[ A bracket comment ]=] that goes on, untill ]==]
+                                                        ^^^^^^ known-typo -> until
             > function(recieve person)
                        ^^^^^^^ known-typo -> receive
             >   message(STATUS "Hello world, occured")
                                              ^^^^^^^ known-typo -> occurred
             >   recieve(${person})
             > endfunction()
+            > option(USE_GREETING "Greet the wrold" ON)
+                                             ^^^^^ known-typo -> world
+            > set(GREETING_TEXT hello CACHE STRING
+            >     "The greetting to print")
+                       ^^^^^^^^^ unknown-word
+            > MESSAGE (SEND_ERROR
+            >   "${person}::target is mispelled")
+                                      ^^^^^^^^^ known-typo -> misspelled
         "#]],
     );
 }
