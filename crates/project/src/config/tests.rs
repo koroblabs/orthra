@@ -285,3 +285,23 @@ fn what_a_project_taught_cspell_is_among_its_words() {
         "#]],
     );
 }
+
+#[test]
+fn a_words_file_written_after_the_settings_were_read_is_a_change() {
+    let root = std::env::temp_dir().join(format!("orthra-config-stamps-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let (project, user) = (root.join("project"), root.join("user"));
+    fs::create_dir_all(&project).unwrap();
+    fs::create_dir_all(&user).unwrap();
+    fs::write(user.join("words.txt"), "qzxv\n").unwrap();
+    let config = Config::load(&project, Some(&user));
+    let unchanged = config.changed_on_disk();
+    fs::create_dir_all(project.join(".orthra")).unwrap();
+    fs::write(project.join(".orthra/words.txt"), "frobnicate\n").unwrap();
+    let created = config.changed_on_disk();
+    let config = Config::load(&project, Some(&user));
+    fs::write(user.join("words.txt"), "qzxv\nzzyzx\n").unwrap();
+    let grown = config.changed_on_disk();
+    let _ = fs::remove_dir_all(&root);
+    assert_eq!((unchanged, created, grown), (false, true, true));
+}

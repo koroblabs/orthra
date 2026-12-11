@@ -17,6 +17,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 use lspkit_walk::{Override, OverrideBuilder};
@@ -73,6 +74,17 @@ pub struct Config {
     /// when it is enabled and missing: `auto-install = false` keeps a machine off the network.
     auto_install: bool,
     problems: Vec<String>,
+    /// Each settings and words file as it was on disk when it was read ([`Config::changed_on_disk`]).
+    stamps: Vec<(PathBuf, Stamp)>,
+}
+
+/// A file as it was on disk: when it was last changed and how long it was, `None` where there was
+/// no such file.
+type Stamp = Option<(SystemTime, u64)>;
+
+fn stamp(file: &Path) -> Stamp {
+    let metadata = fs::metadata(file).ok()?;
+    Some((metadata.modified().ok()?, metadata.len()))
 }
 
 /// The severities a finding can be shown with.
@@ -92,6 +104,7 @@ impl Config {
             severity: None,
             auto_install: true,
             problems: Vec::new(),
+            stamps: Vec::new(),
         };
         config.set_ignore(&[]);
         config
@@ -101,6 +114,16 @@ impl Config {
     /// and the project's.
     pub fn load(root: &Path, user: Option<&Path>) -> Config {
         let mut config = Config::builtin(root);
+        // Taken before the files are read: a change between the two is seen as a change, never
+        // read and then missed.
+        config.stamps = config
+            .watched(user)
+            .into_iter()
+            .map(|file| {
+                let stamp = stamp(&file);
+                (file, stamp)
+            })
+            .collect();
         let mut patterns = Vec::new();
         if let Some(user) = user {
             config.read_settings(&user.join("config.toml"), &mut patterns);
@@ -154,6 +177,14 @@ impl Config {
             files.push(Config::user_words(user));
         }
         files
+    }
+
+    /// Whether a settings or words file changed since these settings were read. A client's watcher
+    /// can drop events: Zed's on macOS dropped the change to `~/.config/orthra/words.txt` while a
+    /// build wrote thousands of files (2026-12-11), and a server told nothing kept reporting the
+    /// words just added. A dozen `stat` calls, tens of microseconds.
+    pub fn changed_on_disk(&self) -> bool {
+        self.stamps.iter().any(|(file, then)| stamp(file) != *then)
     }
 
     /// The user's directory: `$XDG_CONFIG_HOME/orthra`, or `~/.config/orthra`.

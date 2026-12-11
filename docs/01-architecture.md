@@ -758,7 +758,11 @@ containment, and names neither: both come through lspkit (`lspkit_runtime::proto
   `orthra: ignore` directive, in the file's comment syntax, so the file says it).
 - **Watching:** the client is asked to watch `orthra.toml`, `.orthra/words.txt` and the user's
   files. A change is a new pass: the settings read again, the engine rebuilt, the project learned
-  and checked, and files that are clean now cleared.
+  and checked, and files that are clean now cleared. A watcher can drop events (Zed's on macOS did,
+  while a build wrote thousands of files), so the settings also remember each file's modification
+  time and length when they read it, and a file opened or saved compares them: a dozen `stat` calls,
+  14 µs at the median and 18 at the 95th percentile on whalet (2026-12-11). A difference is the same
+  new pass.
 - **Languages** come from `initializationOptions.languages` until the configuration layers exist.
 
 ### Configuration layers

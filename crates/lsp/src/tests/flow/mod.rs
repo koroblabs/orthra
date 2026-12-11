@@ -8,6 +8,7 @@ mod a_project_says_what_it_checks;
 mod a_pushed_client_hears_once_the_project_is_learned;
 mod a_sentence_is_rewritten_when_asked;
 mod a_spelling_unlike_the_rest_of_the_file_is_said;
+mod a_words_file_changed_unannounced_is_read_on_open;
 mod adding_a_word_checks_the_project_again;
 mod every_problem_in_the_project_is_published;
 mod positions_are_in_the_encoding_negotiated;

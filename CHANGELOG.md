@@ -10,6 +10,9 @@ names the tag's version.
 - knows more words of systems software: Linux's and the BSDs' (`dentry`, `futex`, `vsock`,
   `virtqueue`, `readahead`, `tmpfs`), C's that are also known typos where C, C++, Rust and Go
   declare them (`O_WRONLY`, `msg_controllen`, `numer`), and Android's `Leanback`;
+- reads the settings and words files again when a file opens or is saved and one of them changed
+  with nobody told: Zed's watcher drops events on macOS while a build writes many files, and a word
+  added from another window stayed reported until a restart;
 - reads a cspell configuration once on a file system that ignores case, as macOS's does, where
   `cspell.json` was also read as `cSpell.json` and its problems said twice.
 

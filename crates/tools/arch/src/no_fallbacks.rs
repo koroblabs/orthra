@@ -51,7 +51,7 @@ const ALLOWED: &[Allowed] = &[
     },
     Allowed {
         file: "crates/project/src/config.rs",
-        why: "reads the user's and the project's settings and words files when a project is set up, and again when one changes; writes a words file when somebody adds a word to it",
+        why: "reads the user's and the project's settings and words files when a project is set up, and again when one changes; stats them when a file opens or is saved, to see a change the client's watcher missed; writes a words file when somebody adds a word to it",
     },
     Allowed {
         file: "crates/project/src/cspell.rs",

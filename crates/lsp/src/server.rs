@@ -176,6 +176,24 @@ impl Backend {
         );
     }
 
+    /// The project read again if a settings or words file changed and the client did not say so: a
+    /// watcher can drop events, and the findings would stay what the old words made them until a
+    /// restart (`Config::changed_on_disk`). Asked when a file opens or is saved, never on a
+    /// keystroke. A project still being learned is read with what is on disk already.
+    async fn reload_if_changed(&self) {
+        let changed = {
+            let state = self.state.lock().await;
+            state.learned
+                && state
+                    .config
+                    .as_ref()
+                    .is_some_and(|config| config.changed_on_disk())
+        };
+        if changed {
+            self.spawn_pass(true);
+        }
+    }
+
     /// Asks the client to say when a settings or words file changes, since each changes the
     /// findings. Asked on a task of its own and given up on after a few seconds: messages are
     /// handled in order, and a client that never answers would otherwise hold every one after it.
@@ -368,6 +386,7 @@ impl LanguageServer for Backend {
             state.closed.forget(&document.uri);
         }
         self.publish(&document.uri).await;
+        self.reload_if_changed().await;
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
@@ -400,6 +419,7 @@ impl LanguageServer for Backend {
     }
 
     async fn did_save(&self, params: DidSaveTextDocumentParams) {
+        self.reload_if_changed().await;
         // What the saved file declares becomes the project's, as it would on the next start.
         let mut state = self.state.lock().await;
         let State {
