@@ -3,7 +3,7 @@
 A release's section is its notes on GitHub: the release workflow publishes the section whose heading
 names the tag's version.
 
-## Unreleased
+## 0.3.1
 
 - accepts an acronym inflected after an apostrophe, as one used as a verb is: `GSO'd`, `NAT'ed`,
   `JIT'ing`;
@@ -15,6 +15,8 @@ names the tag's version.
   added from another window stayed reported until a restart;
 - reads a cspell configuration once on a file system that ignores case, as macOS's does, where
   `cspell.json` was also read as `cSpell.json` and its problems said twice.
+- takes serde_json 1.0.157, past RUSTSEC-2026-0649, 0650 and 0659, and the serde and
+  pin-project-lite releases that replace yanked ones.
 
 ## 0.3.0
 
