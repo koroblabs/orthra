@@ -12,7 +12,8 @@
 //!   `getURLsForIDs` is `get`, `URLs`, `For`, `IDs`.
 //! - **`'s` is dropped**, so `laravel's` is judged as `laravel` and an unknown name is reported once,
 //!   not twice (13 % of codebook's findings on phrost).
-//! - **Acronyms of up to five capitals and words of fewer than three letters are not checked.**
+//! - **Acronyms of up to five capitals and words of fewer than three letters are not checked**, nor
+//!   an acronym inflected after an apostrophe: `GSO'd`, `NAT'ed`.
 
 use orthra_text::{TextRange, TextSize, script::Script};
 
@@ -452,7 +453,8 @@ impl Splitter<'_, '_, '_, '_> {
             || matches!(shape, Shape::Mixed)
                 && word.ends_with('s')
                 && word[..word.len() - 1].chars().all(char::is_uppercase)
-                && letters <= 6;
+                && letters <= 6
+            || acronym_inflected(word);
         if letters < 3 || acronym {
             return;
         }
@@ -499,6 +501,19 @@ fn without_possessive(word: &str) -> &str {
         .iter()
         .find_map(|possessive| word.strip_suffix(possessive))
         .unwrap_or(word)
+}
+
+/// Whether `word` is an acronym inflected after an apostrophe, as an acronym is when it is used as
+/// a verb: `GSO'd`, `NAT'ed`, `JIT'ing`. The acronym is of two to five capitals, as one alone is,
+/// and the ending of at most three small letters, so `I'ts` and `O'Neil` are still words.
+fn acronym_inflected(word: &str) -> bool {
+    let Some((stem, ending)) = word.split_once(['\'', '’']) else {
+        return false;
+    };
+    (2..=5).contains(&stem.chars().count())
+        && stem.chars().all(char::is_uppercase)
+        && (1..=3).contains(&ending.chars().count())
+        && ending.chars().all(char::is_lowercase)
 }
 
 /// Where a camelCase or PascalCase run is cut, as byte offsets from 0 to its length; the parts are

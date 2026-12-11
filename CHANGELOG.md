@@ -3,6 +3,16 @@
 A release's section is its notes on GitHub: the release workflow publishes the section whose heading
 names the tag's version.
 
+## Unreleased
+
+- accepts an acronym inflected after an apostrophe, as one used as a verb is: `GSO'd`, `NAT'ed`,
+  `JIT'ing`;
+- knows more words of systems software: Linux's and the BSDs' (`dentry`, `futex`, `vsock`,
+  `virtqueue`, `readahead`, `tmpfs`), C's that are also known typos where C, C++, Rust and Go
+  declare them (`O_WRONLY`, `msg_controllen`, `numer`), and Android's `Leanback`;
+- reads a cspell configuration once on a file system that ignores case, as macOS's does, where
+  `cspell.json` was also read as `cSpell.json` and its problems said twice.
+
 ## 0.3.0
 
 - reads every language with its own lexer, each language's rules data in its `lex.toml`, in place of

@@ -4,6 +4,7 @@
 addressof
 clzll
 codecvts
+controllen
 cpy
 declval
 denormal
@@ -21,6 +22,7 @@ libstdc
 memmove
 metafunctions
 npos
+numer
 ostream
 setfill
 setw
@@ -37,4 +39,5 @@ strtoll
 strtoull
 subnormals
 valarray
+wronly
 xsputn

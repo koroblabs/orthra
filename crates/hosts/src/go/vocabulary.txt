@@ -4,6 +4,7 @@
 chan
 cmd
 cobra
+controllen
 ctx
 errorf
 fmt
@@ -28,3 +29,4 @@ structs
 uint
 uintptr
 viper
+wronly

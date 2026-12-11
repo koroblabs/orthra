@@ -1,6 +1,7 @@
 # Words of C and its ecosystem that are words in a C file, whatever a dictionary says: keywords,
 # the standard library, and the toolchain. A dictionary word needs no line here. One word per line,
 # sorted, so two additions merge without a conflict.
+controllen
 cpy
 declspec
 destructors
@@ -12,6 +13,7 @@ fcvt
 fdopen
 fegetround
 fesetround
+filp
 fsync
 getprogname
 inttypes
@@ -19,6 +21,7 @@ longjmp
 madvise
 memmove
 mincore
+numer
 snprintf
 strtoll
 strtoul
@@ -26,3 +29,4 @@ strtoull
 timegm
 tzset
 vsnprintf
+wronly

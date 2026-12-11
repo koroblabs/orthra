@@ -513,3 +513,22 @@ fn variables_settings_and_format_verbs_are_not_words() {
         "#]],
     );
 }
+
+#[test]
+fn an_acronym_inflected_after_an_apostrophe_is_an_acronym() {
+    check(
+        "GSO'd, NAT’ed, JIT'ing; but O'Neil, Dont'ed, ABC'defg and A'bcd are words.\n",
+        false,
+        expect![[r#"
+            > GSO'd, NAT’ed, JIT'ing; but O'Neil, Dont'ed, ABC'defg and A'bcd are words.
+                                      ^^^ lower
+                                          ^^^^^^ mixed
+                                                  ^^^^^^^ title
+                                                           ^^^^^^^^ mixed
+                                                                    ^^^ lower
+                                                                        ^^^^^ title
+                                                                              ^^^ lower
+                                                                                  ^^^^^ lower
+        "#]],
+    );
+}
