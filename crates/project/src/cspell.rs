@@ -41,7 +41,18 @@ impl Taught {
     /// What the project at `root` taught cspell.
     pub(crate) fn read(root: &Path) -> Taught {
         let mut taught = Taught::default();
-        for name in FILES {
+        // The names as the root lists them, so that a file is read under its own name only: on a
+        // file system that ignores case, as macOS's does, `cSpell.json` opens `cspell.json`, and
+        // asking for both read the one file twice.
+        let listed: Vec<String> = fs::read_dir(root)
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .collect();
+        for name in FILES
+            .iter()
+            .filter(|name| listed.iter().any(|it| it == *name))
+        {
             let file = root.join(name);
             let Some(json) = taught.json(&file) else {
                 continue;
