@@ -1,4 +1,4 @@
-//! The editor's settings turn the context tier on: the model is installed when it is not, as a
+//! The editor's settings, or the user's, turn the context tier on: the model is installed when it is not, as a
 //! language's pack is, then loaded, and from then on a code action somebody asks for reorders an
 //! unknown word's corrections. Off in the settings, or with auto-install off and no model, nothing
 //! is installed or loaded, and the second is said.
@@ -71,8 +71,21 @@ async fn offered(server: &mut Fixture) -> String {
 }
 
 async fn started(files: &[(&str, &str)], options: Value) -> (Fixture, Arc<Pretend>) {
+    started_for(files, None, options).await
+}
+
+/// [`started`], for a user whose `~/.config/orthra/config.toml` is `user`.
+async fn started_for(
+    files: &[(&str, &str)],
+    user: Option<&str>,
+    options: Value,
+) -> (Fixture, Arc<Pretend>) {
     let models = Arc::new(Pretend::default());
     let mut server = Fixture::modeling(files, Arc::clone(&models) as Arc<dyn Models>);
+    if let Some(settings) = user {
+        std::fs::create_dir_all(&server.user).expect("the user's directory");
+        std::fs::write(server.user.join("config.toml"), settings).expect("the user's settings");
+    }
     let mut phase = server.flow.server().context_phase();
     server.initialize_with(zed_client(), options).await;
     server.initialized().await;
@@ -130,6 +143,58 @@ async fn off_or_with_auto_install_off_nothing_is_installed_and_the_order_is_lexi
         manual_order,
         said(&manual)
     ));
+}
+
+#[tokio::test]
+async fn the_users_settings_turn_it_on_the_editors_turn_it_off_and_the_projects_cannot() {
+    const USER: &str = "[context.rank]\nmodel = \"small\"\n";
+    let (mut user, user_models) = started_for(&[NOTES], Some(USER), json!({})).await;
+    let (mut editor, editor_models) = started_for(
+        &[NOTES],
+        Some(USER),
+        json!({ "context": { "rank": false } }),
+    )
+    .await;
+    let (mut project, project_models) = started_for(
+        &[NOTES, ("orthra.toml", "[context]\nrank = true\n")],
+        None,
+        json!({}),
+    )
+    .await;
+    let asked = |models: &Pretend| models.asked.lock().unwrap().join(", ");
+    let shown = |server: &Fixture| {
+        server
+            .flow
+            .params("window/showMessage")
+            .iter()
+            .filter_map(|params| params["message"].as_str())
+            .map(|message| message.replace(&*server.root.to_string_lossy(), "<root>"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let log = [
+        format!(
+            "user's on: [{}] {}",
+            asked(&user_models),
+            offered(&mut user).await
+        ),
+        format!(
+            "editor's off: [{}] {}",
+            asked(&editor_models),
+            offered(&mut editor).await
+        ),
+        format!(
+            "project's: [{}] {}",
+            asked(&project_models),
+            offered(&mut project).await
+        ),
+        shown(&project),
+    ];
+    expect![[r#"
+        user's on: [installed? small, install small, load small] `meter` `deter` `liter` `letter` `later`
+        editor's off: [] `later` `letter` `liter` `deter` `meter`
+        project's: [] `later` `letter` `liter` `deter` `meter`
+        orthra: <root>/orthra.toml: context is the user's setting, in ~/.config/orthra/config.toml or the editor's: whether to spend a machine's memory on a model is not the project's to say"#]].assert_eq(&log.join("\n"));
 }
 
 /// The corrections offered for `leter`, asked for, on the paused clock: the open document is

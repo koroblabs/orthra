@@ -1,12 +1,14 @@
-//! The context tier in the server: whether the editor's settings turn it on, and its model
-//! installed and loaded in the background, after which code actions the user asks for reorder an
-//! unknown word's corrections through it (`actions::Plan::rerank`).
+//! The context tier in the server: whether the settings turn it on, and its model installed and
+//! loaded in the background, after which code actions the user asks for reorder an unknown word's
+//! corrections through it (`actions::Plan::rerank`).
 //!
 //! Turned on by the editor's initialization options, `"context": {"rank": true}` or `{"rank":
-//! {"model": "small"}}`: whether to spend a machine's memory on a model is that machine's question. A model
-//! not installed is installed then, as a language's pack is, unless `auto-install` is off: turning
-//! the tier on is the consent to fetch it (`docs/04-context.md` rule 7). Nothing waits for any of
-//! this, and a model that fails is said once and the tier stays off.
+//! {"model": "small"}}`, or by the user's `~/.config/orthra/config.toml`, `[context] rank = true`,
+//! read when the server starts. Whether to spend a machine's memory on a model is that machine's
+//! question, so a project's `orthra.toml` cannot say it. A model not installed is installed then,
+//! as a language's pack is, unless `auto-install` is off: turning the tier on is the consent to
+//! fetch it (`docs/04-context.md` rule 7). Nothing waits for any of this, and a model that fails is
+//! said once and the tier stays off.
 //!
 //! A model left unasked for `idleUnload` seconds (ten minutes unless set) is unloaded, its threads
 //! with it, and the memory given back; the next code action asked for loads it again in the
@@ -29,7 +31,7 @@ use lspkit_runtime::{
     protocol::{Client, ls_types::MessageType},
 };
 use orthra_engine::context::{ApiKey, Endpoint, Prompts, Rewrite, Runtime, Scorer};
-use orthra_project::Config;
+use orthra_project::{Config, config::Rank};
 use serde_json::Value;
 use tokio::{
     sync::{Mutex, watch},
@@ -51,25 +53,26 @@ pub(crate) struct Wanted {
     pub(crate) idle_unload: Duration,
 }
 
-/// What the initialization options say about the built-in model: `{"context": {"rank": true}}`, or
-/// `{"rank": {"model": "small", "idleUnload": 600}}`. `None` unless they turn it on.
-pub(crate) fn wanted(options: Option<&Value>) -> Option<Wanted> {
-    let rank = options?.get("context")?.get("rank")?;
-    let rank = match rank {
-        Value::Bool(true) => &Value::Null,
-        Value::Object(_) => rank,
-        _ => return None,
+/// What the settings say about the built-in model. The editor's initialization options decide when
+/// they say anything, `{"context": {"rank": true}}`, `{"rank": {"model": "small", "idleUnload":
+/// 600}}` or `{"rank": false}`; otherwise the user's `[context] rank` does (`user`). `None` unless
+/// one of them turns it on.
+pub(crate) fn wanted(options: Option<&Value>, user: Option<&Rank>) -> Option<Wanted> {
+    let editor = options
+        .and_then(|options| options.get("context"))
+        .and_then(|context| context.get("rank"));
+    let rank = match editor {
+        Some(Value::Bool(true)) => Rank::default(),
+        Some(Value::Object(rank)) => Rank {
+            model: rank.get("model").and_then(Value::as_str).map(str::to_owned),
+            idle_unload: rank.get("idleUnload").and_then(Value::as_u64),
+        },
+        Some(_) => return None,
+        None => user?.clone(),
     };
     Some(Wanted {
-        model: rank
-            .get("model")
-            .and_then(Value::as_str)
-            .unwrap_or(DEFAULT_MODEL)
-            .to_owned(),
-        idle_unload: rank
-            .get("idleUnload")
-            .and_then(Value::as_u64)
-            .map_or(DEFAULT_IDLE, Duration::from_secs),
+        model: rank.model.unwrap_or_else(|| DEFAULT_MODEL.to_owned()),
+        idle_unload: rank.idle_unload.map_or(DEFAULT_IDLE, Duration::from_secs),
     })
 }
 

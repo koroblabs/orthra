@@ -259,7 +259,6 @@ fn path_of(uri: &Uri) -> String {
 impl LanguageServer for Backend {
     async fn initialize(&self, params: InitializeParams) -> jsonrpc::Result<InitializeResult> {
         let (languages, severity) = options(params.initialization_options.as_ref());
-        let wanted = context::wanted(params.initialization_options.as_ref());
         // Connected now, so that an endpoint that cannot be had is said once, at the start. Nothing
         // is sent until somebody chooses the action.
         let rewriter = match rewrite::connect(
@@ -298,12 +297,13 @@ impl LanguageServer for Backend {
             state.roots = client::roots(&params);
             state.editor_languages = languages;
             state.editor_severity = severity;
-            state.context = wanted;
             state.rewriting = rewriter.map(|(rewriting, _)| rewriting);
             state.encoding = encoding;
             state.progress.negotiate(&params.capabilities);
             state.watch = watch;
-            state.read_config()
+            let config = state.read_config();
+            state.context = context::wanted(params.initialization_options.as_ref(), config.rank());
+            config
         };
         for problem in config.problems() {
             self.client

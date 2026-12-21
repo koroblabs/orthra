@@ -372,8 +372,10 @@ This phase is fully specified in `04-context.md`. The order is by value per unit
 **Settings** (agreed with the user, 2026-11-06):
 
 - The model is a user-level switch, in `~/.config/orthra` or the editor's settings, and off by
-  default: `[context] enabled = true, model = "..."`. Whether to spend a machine's memory on a model
-  is that machine's question, not the project's.
+  default. Whether to spend a machine's memory on a model is that machine's question, not the
+  project's. Built: the editor's `"context": {"rank": ...}` (2026-11-08), and the user's
+  `config.toml`, `[context] rank = true` or `[context.rank]` (2026-12-21); `orthra.toml` may not
+  name it.
 - Its findings only ever add, under `source = "orthra/context"`, so a project's CI never depends on
   it.
 - A model is installed only by an explicit `orthra model install`, checked by SHA-256, and unloaded

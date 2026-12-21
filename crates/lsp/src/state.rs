@@ -29,7 +29,7 @@ pub(crate) struct State {
     pub(crate) user: Option<PathBuf>,
     /// Where installed packs are, `~/.local/share/orthra/packs`.
     pub(crate) packs: Option<PathBuf>,
-    /// The context tier, if the editor's settings turn it on.
+    /// The context tier, if the editor's settings or the user's turn it on.
     pub(crate) context: Option<crate::context::Wanted>,
     /// What rewrites a sentence when somebody asks, if the editor's settings name an endpoint.
     pub(crate) rewriting: Option<crate::rewrite::Rewriting>,

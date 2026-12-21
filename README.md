@@ -132,7 +132,9 @@ Everything is optional.
 - **Every exact fix at once:** a known typo's only correction, and a word in one script, applied
   across the file from the menu, or each time Zed saves with
   `"code_actions_on_format": { "source.fixAll.orthra": true }`.
-- **Your machine:** `~/.config/orthra/config.toml` takes the same keys as `orthra.toml`.
+- **Your machine:** `~/.config/orthra/config.toml` takes the same keys as `orthra.toml`, and
+  `[context] rank = true` for the optional model below, which only your machine's settings can turn
+  on.
 - **The editor:** in Zed's settings,
 
   ```jsonc
@@ -149,8 +151,10 @@ orthra can reorder a word's corrections by the sentence it is in: "Please reciev
 offers `letter` first, where the dictionary order puts `leer` first.
 
 - **The model.** It is ELECTRA-small, quantized to 15 MB, and runs in process on the CPU.
-- **Off by default.** With `"context": {"rank": true}` the server downloads it once from a pinned
-  revision, checks its SHA-256, and loads it. `orthra model install small` does the same by hand.
+- **Off by default.** With `"context": {"rank": true}` in the editor's settings, or
+  `[context] rank = true` in `~/.config/orthra/config.toml`, the server downloads it once from a
+  pinned revision, checks its SHA-256, and loads it. `orthra model install small` does the same by
+  hand.
 - **Only when you ask.** It runs when you open the code-action menu, never as you type. It takes
   about 13 ms, and the dictionary's order stands if it is slower or fails.
 - **Memory.** It costs about 20 to 40 MB while it is used. It is unloaded after ten minutes unasked,

@@ -807,7 +807,11 @@ ignore = ["crates/hosts/src/*/vocabulary.txt"]  # gitignore patterns: files that
   whole files and in every language. Captured output in a `.txt` has no strings to leave out, it is
   all data. On the projects beside orthra, such directories held 1 330 of the 3 876 words reported
   (2026-11-08); ripgrep's `tests/data/`, 93 of its 230 on the zero corpus (2026-11-09).
-- **The editor's layer** is `initialization_options`: `languages` and `severity`.
+- **The editor's layer** is `initialization_options`: `languages`, `severity` and `context`
+  (`04-context.md` §6).
+- **The context tier is the machine's, never the project's:** `[context] rank` is read from the
+  user's `config.toml` and the editor's settings, and an `orthra.toml` that names `[context]` is a
+  problem said out loud. `context.rewrite`, which chooses where text is sent, is the editor's alone.
 
 ---
 

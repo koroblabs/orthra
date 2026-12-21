@@ -73,6 +73,8 @@ pub struct Config {
     /// Whether a language whose pack is installed rather than built in is fetched and installed
     /// when it is enabled and missing: `auto-install = false` keeps a machine off the network.
     auto_install: bool,
+    /// The context tier's model, if the user's settings turn it on: never the project's.
+    rank: Option<Rank>,
     problems: Vec<String>,
     /// Each settings and words file as it was on disk when it was read ([`Config::changed_on_disk`]).
     stamps: Vec<(PathBuf, Stamp)>,
@@ -85,6 +87,23 @@ type Stamp = Option<(SystemTime, u64)>;
 fn stamp(file: &Path) -> Stamp {
     let metadata = fs::metadata(file).ok()?;
     Some((metadata.modified().ok()?, metadata.len()))
+}
+
+/// The context tier's model as the user's settings turn it on: `[context] rank = true`, or
+/// `[context.rank]` with `model` and `idle-unload` (seconds). What either leaves out is the server's
+/// default. Only the user's layer and the editor's say it: whether to spend a machine's memory on a
+/// model is that machine's question, not the project's (`docs/04-context.md` §6).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Rank {
+    pub model: Option<String>,
+    pub idle_unload: Option<u64>,
+}
+
+/// Which layer a settings file is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Layer {
+    User,
+    Project,
 }
 
 /// The severities a finding can be shown with.
@@ -103,6 +122,7 @@ impl Config {
             ignore: Override::empty(),
             severity: None,
             auto_install: true,
+            rank: None,
             problems: Vec::new(),
             stamps: Vec::new(),
         };
@@ -126,10 +146,10 @@ impl Config {
             .collect();
         let mut patterns = Vec::new();
         if let Some(user) = user {
-            config.read_settings(&user.join("config.toml"), &mut patterns);
+            config.read_settings(&user.join("config.toml"), Layer::User, &mut patterns);
             config.read_words(&user.join("words.txt"));
         }
-        config.read_settings(&root.join(PROJECT_FILE), &mut patterns);
+        config.read_settings(&root.join(PROJECT_FILE), Layer::Project, &mut patterns);
         config.read_words(&root.join(PROJECT_WORDS));
         // What the project taught cspell, or VS Code's Code Spell Checker, is its words too.
         let taught = Taught::read(root);
@@ -216,6 +236,11 @@ impl Config {
     /// says otherwise.
     pub fn auto_install(&self) -> bool {
         self.auto_install
+    }
+
+    /// The context tier's model, if the user's settings turn it on.
+    pub fn rank(&self) -> Option<&Rank> {
+        self.rank.as_ref()
     }
 
     /// Looks for installed packs in `packs` instead: a test's own directory, never the person's.
@@ -305,8 +330,9 @@ impl Config {
         Ok(engine)
     }
 
-    /// `languages = [...]` and `ignore = [...]` from a settings file, if there is one.
-    fn read_settings(&mut self, file: &Path, patterns: &mut Vec<String>) {
+    /// A settings file's keys, if there is one: `languages`, `ignore`, `severity` and
+    /// `auto-install` in either layer, and `[context]` in the user's.
+    fn read_settings(&mut self, file: &Path, layer: Layer, patterns: &mut Vec<String>) {
         let Ok(text) = fs::read_to_string(file) else {
             return;
         };
@@ -339,6 +365,17 @@ impl Config {
                 }
                 continue;
             }
+            if key == "context" {
+                match layer {
+                    Layer::User => self.read_context(&shown.to_string(), value),
+                    Layer::Project => self.problems.push(format!(
+                        "{shown}: context is the user's setting, in ~/.config/orthra/config.toml or \
+                         the editor's: whether to spend a machine's memory on a model is not the \
+                         project's to say"
+                    )),
+                }
+                continue;
+            }
             let Some(list) = value.as_array().and_then(|list| {
                 list.iter()
                     .map(|item| item.as_str().map(str::to_owned))
@@ -354,6 +391,50 @@ impl Config {
                 _ => self
                     .problems
                     .push(format!("{shown}: {key} is not a setting")),
+            }
+        }
+    }
+
+    /// The user's `[context]`: `rank = true` or `false`, or a `[context.rank]` table.
+    fn read_context(&mut self, shown: &str, value: &toml::Value) {
+        let Some(table) = value.as_table() else {
+            self.problems.push(format!("{shown}: context is a table"));
+            return;
+        };
+        for (key, value) in table {
+            if key != "rank" {
+                self.problems
+                    .push(format!("{shown}: context.{key} is not a setting"));
+                continue;
+            }
+            match value {
+                toml::Value::Boolean(on) => self.rank = on.then(Rank::default),
+                toml::Value::Table(rank) => {
+                    let mut wanted = Rank::default();
+                    for (key, value) in rank {
+                        match (key.as_str(), value) {
+                            ("model", toml::Value::String(model)) => {
+                                wanted.model = Some(model.clone());
+                            }
+                            ("idle-unload", toml::Value::Integer(seconds)) if *seconds > 0 => {
+                                wanted.idle_unload = u64::try_from(*seconds).ok();
+                            }
+                            ("model", _) => self
+                                .problems
+                                .push(format!("{shown}: context.rank.model is a model's name")),
+                            ("idle-unload", _) => self.problems.push(format!(
+                                "{shown}: context.rank.idle-unload is a number of seconds"
+                            )),
+                            _ => self
+                                .problems
+                                .push(format!("{shown}: context.rank.{key} is not a setting")),
+                        }
+                    }
+                    self.rank = Some(wanted);
+                }
+                _ => self
+                    .problems
+                    .push(format!("{shown}: context.rank is true, false or a table")),
             }
         }
     }

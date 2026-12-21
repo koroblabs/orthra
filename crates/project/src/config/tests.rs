@@ -305,3 +305,58 @@ fn a_words_file_written_after_the_settings_were_read_is_a_change() {
     let _ = fs::remove_dir_all(&root);
     assert_eq!((unchanged, created, grown), (false, true, true));
 }
+
+/// The context tier's model and the problems, read from a project and a user directory of `files`.
+fn rank(files: &[(&str, &str)]) -> String {
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+    let root = std::env::temp_dir().join(format!(
+        "orthra-config-rank-{}-{}",
+        std::process::id(),
+        CALLS.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = fs::remove_dir_all(&root);
+    for (path, text) in files {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let project = root.join("project");
+    fs::create_dir_all(&project).unwrap();
+    let config = Config::load(&project, Some(&root.join("user")));
+    let problems: Vec<String> = config
+        .problems()
+        .iter()
+        .map(|problem| problem.replace(&*root.to_string_lossy(), "<root>"))
+        .collect();
+    let _ = fs::remove_dir_all(&root);
+    format!("rank {:?}\nproblems {problems:?}", config.rank())
+}
+
+#[test]
+fn the_users_settings_turn_the_model_on_and_the_projects_cannot() {
+    let rendered = [
+        rank(&[("user/config.toml", "[context]\nrank = true\n")]),
+        rank(&[(
+            "user/config.toml",
+            "[context.rank]\nmodel = \"small\"\nidle-unload = 60\n",
+        )]),
+        rank(&[("user/config.toml", "[context]\nrank = false\n")]),
+        rank(&[("project/orthra.toml", "[context]\nrank = true\n")]),
+        rank(&[(
+            "user/config.toml",
+            "[context]\nrewrite = {}\n[context.rank]\nidle-unload = \"soon\"\n",
+        )]),
+    ]
+    .join("\n");
+    expect![[r#"
+        rank Some(Rank { model: None, idle_unload: None })
+        problems []
+        rank Some(Rank { model: Some("small"), idle_unload: Some(60) })
+        problems []
+        rank None
+        problems []
+        rank None
+        problems ["<root>/project/orthra.toml: context is the user's setting, in ~/.config/orthra/config.toml or the editor's: whether to spend a machine's memory on a model is not the project's to say"]
+        rank Some(Rank { model: None, idle_unload: None })
+        problems ["<root>/user/config.toml: context.rank.idle-unload is a number of seconds", "<root>/user/config.toml: context.rewrite is not a setting"]"#]].assert_eq(&rendered);
+}

@@ -300,13 +300,26 @@ questions at different speeds, and each has its own key: either, both or neither
 } } }
 ```
 
+- **The built-in model is the machine's choice too** (2026-12-21): the user's
+  `~/.config/orthra/config.toml` turns it on as the editor's `rank` does, with `idle-unload` for
+  `idleUnload`. The editor's `rank`, `false` included, decides when it is given. Both are read when
+  the server starts. A project's `orthra.toml` that names `[context]` is a problem said out loud,
+  never a model loaded: whether to spend a machine's memory on one is not the project's to say.
+
+  ```toml
+  [context.rank]          # or `[context]` with `rank = true`
+  model = "small"
+  idle-unload = 600
+  ```
+
 - **0.1.0's keys** (`enabled`, `model`, `idleUnload`, `http`) are not read.
 - **The rewrite actions** need only `rewrite`. Rephrasing is offered for a selection only, since a
   rephrasing nobody selected would be one more entry in every menu.
 - **An API key** is never written to a log: an endpoint prints it as `<api key>`.
   - The endpoint is checked at `initialize`. One that cannot be had is said once: no model named,
     not on this machine, or a binary without `ml-http`.
-  - It is read from the editor's settings only, never from a project's `orthra.toml`.
+  - It is read from the editor's settings only, never from a project's `orthra.toml` or the user's
+    `config.toml`.
 - **The HTTP client** comes from the binary's `ml-http` feature, on by default. It adds no
   dependency the binary does not have already: ureq is there for installing packs. It costs nothing
   at runtime without an endpoint in the settings. It never sends anything until somebody chooses the
