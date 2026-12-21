@@ -79,12 +79,12 @@ rustc-hash = "2"
 memchr = "2"
 # The SHA-256 an installed pack's archive is checked against, and the archive itself: only the
 # deflate reader, in pure Rust, and none of the formats no pack uses.
-sha2 = "0.11.1"
-zip = { version = "9.4.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+sha2 = "0.11.3"
+zip = { version = "9.10.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # How an installed pack's archive is fetched, and how a sentence reaches a model the user runs: TLS in
 # Rust, checked against the system's certificates (so a company's own certificate authority works as
 # it does in a browser), and only by orthra-install and orthra-ml-http.
-ureq = { version = "3.5.1", default-features = false, features = ["rustls", "platform-verifier"] }
+ureq = { version = "3.6.0", default-features = false, features = ["rustls", "platform-verifier"] }
 serde_json = "1"
 # Pinned with `=`: spellbook calls itself a work in progress, and its API may move in a patch release.
 spellbook = "=0.4.2"
@@ -95,7 +95,7 @@ candle-nn = { version = "=0.11.1", default-features = false }
 # The model's own threads, the pool candle computes on (`orthra-ml-local`).
 rayon = "1.12"
 # BERT's tokenizer strips accents through NFD (`orthra-ml-local`'s WordPiece).
-unicode-normalization = "0.1.25"
+unicode-normalization = "0.1.26"
 # A compiled dictionary's forms (`orthra-dict`). Without its `levenshtein` feature, which builds a
 # DFA per query and gives up on long words: orthra walks it with its own bit-parallel automaton.
 fst = { version = "=0.4.7", default-features = false }
