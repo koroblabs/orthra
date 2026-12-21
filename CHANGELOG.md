@@ -3,6 +3,17 @@
 A release's section is its notes on GitHub: the release workflow publishes the section whose heading
 names the tag's version.
 
+## 0.3.2
+
+- turns the optional model on from your own `~/.config/orthra/config.toml`, `[context] rank = true`
+  or `[context.rank]` with `model` and `idle-unload`, as well as from the editor's settings, whose
+  `rank` decides when it is given; a project's `orthra.toml` that names `[context]` is a problem
+  said out loud, since whether a machine spends its memory on a model is not the project's to say;
+- takes lspkit 0.1.2, where a thread that exits purges the memory it freed and mimalloc stays off
+  transparent huge pages, and every dependency at its latest compatible release (tokio 1.55, ureq
+  3.6, zip 9.10, unicode-segmentation 1.14): the zero corpus's counts are unchanged, and every
+  budget is met where 0.3.1's was.
+
 ## 0.3.1
 
 - accepts an acronym inflected after an apostrophe, as one used as a verb is: `GSO'd`, `NAT'ed`,
