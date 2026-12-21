@@ -73,6 +73,10 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
                 Some(tag) => languages.push(tag.clone()),
                 None => return usage("--lang needs a tag, such as en-US"),
             }
+        } else if arg.starts_with('-') {
+            // Never a path: `--rachet` would be a file that is not there, and the ratchet off. A
+            // file of such a name is `./--rachet`.
+            return usage(&format!("unknown option {arg}"));
         } else {
             paths.push(arg.clone());
         }
@@ -81,6 +85,9 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
         return usage("nothing to check");
     }
     let roots: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    if !crate::all_exist(&roots) {
+        return ExitCode::from(2);
+    }
     let mut config = crate::config(&roots[0], isolated);
     config.add_languages(languages);
     if !config.problems().is_empty() {
@@ -312,9 +319,9 @@ fn compare(file: &Path, found: &Counts, ratchet: Ratchet) -> ExitCode {
     }
 }
 
+pub(crate) const USAGE: &str = "orthra check [--lang <tag>]... [--suggest <n> [--context]] [--ratchet] [--baseline <file>] [--update-baseline] [--files] <path>...";
+
 fn usage(why: &str) -> ExitCode {
-    eprintln!(
-        "orthra check: {why}\nusage: orthra check [--lang <tag>]... [--suggest <n> [--context]] [--ratchet] [--baseline <file>] [--update-baseline] [--files] <path>..."
-    );
+    eprintln!("orthra check: {why}\nusage: {USAGE}");
     ExitCode::from(2)
 }

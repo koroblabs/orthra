@@ -26,6 +26,10 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         eprintln!("usage: orthra perf <path>...");
         return ExitCode::from(2);
     }
+    let roots: Vec<PathBuf> = args.iter().map(PathBuf::from).collect();
+    if !crate::all_exist(&roots) {
+        return ExitCode::from(2);
+    }
     let started = Instant::now();
     // Built in only, like every instrument: the budgets are orthra's, not anyone's settings.
     let config = Config::builtin(Path::new("."));
@@ -43,7 +47,6 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     let rss_packs = rss::current().map(rss::megabytes);
     let heap_packs = heap_megabytes();
 
-    let roots: Vec<PathBuf> = args.iter().map(PathBuf::from).collect();
     // Paths only: a server holds the documents that are open, not the project, so neither does
     // this. Each file is read, checked and dropped, and only the check is timed.
     let documents: Vec<(String, &str)> = Project::discover(&roots, &engine, &config)

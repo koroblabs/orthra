@@ -13,7 +13,11 @@
 //! - `orthra serve` — the language server, on stdin and stdout. It rewrites a sentence through an
 //!   endpoint the user runs when the settings name one (feature `ml-http`).
 
-use std::{path::Path, process::ExitCode, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    process::ExitCode,
+    sync::Arc,
+};
 
 use orthra_engine::context::{Connector, Runtime};
 
@@ -35,6 +39,12 @@ mod spans;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Asked of any command, before it reads the rest: `check --help` checked a file of that name and
+    // found it clean, and `serve --help` started a server.
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        out::say!("{}", usage());
+        return ExitCode::SUCCESS;
+    }
     match args.first().map(String::as_str) {
         Some("--version" | "-V") => {
             out::say!("orthra {}", env!("CARGO_PKG_VERSION"));
@@ -54,12 +64,28 @@ fn main() -> ExitCode {
             }
         },
         _ => {
-            eprintln!(
-                "usage: orthra check [--lang <tag>]... [--suggest <n>] [--ratchet] <path>...\n       orthra explain [--lang <tag>]... <file>:<line>:<column>\n       orthra pack list | install <tag> [--from <file>]...\n       orthra model list | install <name> [--from <file>]...\n       orthra perf <path>...\n       orthra serve"
-            );
+            eprintln!("{}", usage());
             ExitCode::from(2)
         }
     }
+}
+
+fn usage() -> String {
+    format!(
+        "usage: {}\n       orthra explain [--lang <tag>]... <file>:<line>:<column>\n       orthra pack list | install <tag> [--from <file>]...\n       orthra model list | install <name> [--from <file>]...\n       orthra perf <path>...\n       orthra serve",
+        check::USAGE
+    )
+}
+
+/// Whether every path in `paths` is there, naming on stderr each that is not. A path mistyped in a
+/// CI job is no file, and a check of no files finds nothing: the job would pass for good.
+fn all_exist(paths: &[PathBuf]) -> bool {
+    let mut all = true;
+    for path in paths.iter().filter(|path| !path.exists()) {
+        eprintln!("orthra: {}: no such file or directory", path.display());
+        all = false;
+    }
+    all
 }
 
 /// The context tier's model runtime this binary was built with: candle's, in process, unless the
