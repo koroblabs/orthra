@@ -45,10 +45,10 @@ The plan is these documents. They are authoritative until code contradicts them:
 rules. Read its `CLAUDE.md` §8.1 once. Those bug shapes come from index-shaped software, and a spell
 checker is index-shaped software.
 
-`../lspkit` is what the two share: whatever a language server needs that is not about its language,
-moved out of phrost as code that was proven there. orthra depends on it by git, from the public
-`github.com/koroblabs/lspkit`, **pinned to a `rev`**: lspkit is released by tag, and orthra moves to
-a new one in a commit of its own. In use today:
+`../../libs/lspkit` is what the two share: whatever a language server needs that is not about its
+language, moved out of phrost as code that was proven there. orthra depends on it by git, from the
+public `github.com/koroblabs/lspkit`, **pinned to a `rev`**: lspkit is released by tag, and orthra
+moves to a new one in a commit of its own. In use today:
 
 - `lspkit-arch`, the engine behind §1.1 and §1.2;
 - `lspkit-runtime`, phrost's panic containment and buffered transport, under `orthra serve`, and the
@@ -168,7 +168,7 @@ The process every server in this family is worked on by -- delegating to agents 
 sets, the hazards that leak through worktrees, the gate, measuring, code quality -- is lspkit's,
 shared with phrost and imported here whole:
 
-@../lspkit/docs/working.md
+@../../libs/lspkit/docs/working.md
 
 What is orthra's own is below: where its write sets split, which work goes to which model here, and
 the recipes that fit it. **Disjoint write sets** here are a crate, a host directory, a pack
