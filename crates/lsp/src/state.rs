@@ -132,16 +132,35 @@ impl State {
         convert::severity(self.config.as_ref().map_or("warning", Config::severity))
     }
 
-    /// The findings for `uri`, as the client shows them.
+    /// The findings for `uri`, as the client shows them, to be published: what is shown from now on.
     pub(crate) fn diagnostics(&mut self, uri: &Uri) -> Option<(Vec<Diagnostic>, i32)> {
-        let encoding = self.encoding;
-        let severity = self.severity();
+        let (encoding, severity) = (self.encoding, self.severity());
         let (findings, text, version) = self.findings(uri)?;
+        let found = Self::converted(&findings, text, encoding, severity);
+        if let Some(shown) = self.documents.shown(uri) {
+            shown.publish(findings);
+        }
+        Some((found, version))
+    }
+
+    /// What is left of the findings shown for `uri`, when an edit changed the word of one: to be
+    /// published at once, where a new finding waits for the buffer to be quiet (`shown.rs`).
+    pub(crate) fn left(&mut self, uri: &Uri) -> Option<(Vec<Diagnostic>, i32)> {
+        let (encoding, severity) = (self.encoding, self.severity());
+        let (text, version, left) = self.documents.left(uri)?;
+        Some((Self::converted(left, text, encoding, severity), version))
+    }
+
+    fn converted(
+        findings: &[Finding],
+        text: &str,
+        encoding: Encoding,
+        severity: DiagnosticSeverity,
+    ) -> Vec<Diagnostic> {
         let index = LineIndex::new(text);
-        let found = findings
+        findings
             .iter()
             .filter_map(|finding| convert::diagnostic(&index, text, finding, encoding, severity))
-            .collect();
-        Some((found, version))
+            .collect()
     }
 }

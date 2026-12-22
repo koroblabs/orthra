@@ -27,6 +27,7 @@ use crate::{
     install::{self, Installer},
     passes::Passes,
     rewrite,
+    shown::Shown,
     state::State,
 };
 
@@ -378,6 +379,7 @@ impl LanguageServer for Backend {
                     text: document.text,
                     version: document.version,
                     diverged: false,
+                    shown: Shown::default(),
                 },
             );
             // Its findings as a closed file are replaced by the ones published now, which are
@@ -391,15 +393,24 @@ impl LanguageServer for Backend {
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
         let (uri, version) = (params.text_document.uri, params.text_document.version);
-        let refused = {
+        let changed = {
             let mut state = self.state.lock().await;
             let encoding = state.encoding;
             state
                 .documents
                 .change(&uri, version, params.content_changes, encoding)
+                .map(|()| state.left(&uri))
         };
-        match refused {
-            Ok(()) => self.publish_when_quiet(uri, version),
+        match changed {
+            Ok(left) => {
+                // A word just changed loses its finding now. What the new text says waits.
+                if let Some((left, version)) = left {
+                    self.client
+                        .publish_diagnostics(uri.clone(), left, Some(version))
+                        .await;
+                }
+                self.publish_when_quiet(uri, version);
+            }
             // Said once, when it diverged.
             Err(Refused::NotOpen | Refused::Diverged) => {}
             Err(why) => {

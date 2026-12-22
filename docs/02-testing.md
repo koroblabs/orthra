@@ -208,12 +208,13 @@ On the zero corpus that added four findings, all deliberate typos quoted in phro
 
 `crates/lsp/src/tests/flow/` drives the server through the protocol, in process, against a project
 written to a directory of its own. **Built so far:** a pushed client hears nothing until the project
-is learned and then everything open; a change is published once the buffer is quiet; a client that
-could pull is pushed to, and opening and closing a file never clears its findings; positions are in
-the encoding negotiated; an incremental change lands where the client said, after multi-byte text; a
-project's settings are read; every problem in the project is published, open files and closed; a
-finding offers its fixes, the words files and a directive; adding a word writes the words file and
-checks the project again; a changed settings file is a new pass. The flows are:
+is learned and then everything open; a change is published once the buffer is quiet, and a finding
+whose word it changed goes at once; a client that could pull is pushed to, and opening and closing a
+file never clears its findings; positions are in the encoding negotiated; an incremental change
+lands where the client said, after multi-byte text; a project's settings are read; every problem in
+the project is published, open files and closed; a finding offers its fixes, the words files and a
+directive; adding a word writes the words file and checks the project again; a changed settings file
+is a new pass. The flows are:
 
 - the document lifecycle;
 - diagnostics pushed, whatever the client could pull;

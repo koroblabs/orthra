@@ -6,8 +6,10 @@ use std::collections::HashMap;
 
 use lspkit_runtime::protocol::ls_types::{TextDocumentContentChangeEvent, Uri};
 use lspkit_text::lsp::Edit;
-use orthra_engine::Parsed;
+use orthra_engine::{Finding, Parsed};
 use orthra_text::line_index::Encoding;
+
+use crate::shown::Shown;
 
 #[derive(Debug)]
 pub(crate) struct Document {
@@ -20,6 +22,8 @@ pub(crate) struct Document {
     /// about it and no fix is offered, since a range in it would land elsewhere in the client's,
     /// until the client sends the text whole.
     pub(crate) diverged: bool,
+    /// What the client shows of it, told of every edit.
+    pub(crate) shown: Shown,
 }
 
 #[derive(Debug, Default)]
@@ -79,12 +83,26 @@ impl Documents {
         }
     }
 
+    /// What the client shows of the document at `uri`, to be told of what is published for it.
+    pub(crate) fn shown(&mut self, uri: &Uri) -> Option<&mut Shown> {
+        self.open.get_mut(uri).map(|document| &mut document.shown)
+    }
+
+    /// The document at `uri` and what is left to show of it, when an edit took a finding since this
+    /// was last asked ([`Shown::left`]).
+    pub(crate) fn left(&mut self, uri: &Uri) -> Option<(&str, i32, &[Finding])> {
+        let document = self.open.get_mut(uri)?;
+        let left = document.shown.left()?;
+        Some((&document.text, document.version, left))
+    }
+
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&Uri, &Document)> {
         self.open.iter()
     }
 
     /// Applies the client's changes, in order: a whole new text, or a range replaced. The
-    /// document's parse, if it is kept, is told of each one before it lands.
+    /// document's parse, if it is kept, and what is shown of it are told of each one before it
+    /// lands.
     pub(crate) fn change(
         &mut self,
         uri: &Uri,
@@ -113,7 +131,16 @@ impl Documents {
             Some((kept, parsed)) if kept == uri => Some(parsed),
             _ => None,
         };
+        let shown = &mut document.shown;
         lspkit_text::lsp::apply_each(&mut document.text, changes, encoding, |edit| {
+            match edit {
+                Edit::Range {
+                    before,
+                    range,
+                    inserted,
+                } => shown.edit(before, range, inserted),
+                Edit::Whole => shown.forget(),
+            }
             let Some(parsed) = parsed.as_deref_mut() else {
                 return;
             };

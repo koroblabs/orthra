@@ -7,6 +7,8 @@ names the tag's version.
 
 - tells a word written twice in a row, `repeated-word`: `the the`, in prose and comments, across a
   line's end too, for the words English never writes twice; the fix takes one out;
+- takes a word's underline off as soon as the word is changed, where a fix waited 300 ms to be seen;
+  a new finding still waits until the typing stops;
 - ignores every finding on the line after `orthra: ignore-next-line`, whichever check made it: a
   `mixed-script` word was still told there;
 - fails `orthra check` and `orthra perf` with exit status 2 when a path is not there or an option is

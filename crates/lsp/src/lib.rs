@@ -13,6 +13,7 @@ mod install;
 mod passes;
 mod rewrite;
 mod server;
+mod shown;
 mod state;
 
 #[cfg(test)]

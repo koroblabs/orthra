@@ -737,6 +737,13 @@ containment, and names neither: both come through lspkit (`lspkit_runtime::proto
 `serve_stdio`), so replacing tower is one change in lspkit for every server.
 
 - **Document store:** text, version, `HostDoc`, the last findings. A buffer is never stored twice.
+- **A new finding waits for quiet, and a corrected one goes at once** (2026-12-22,
+  `crates/lsp/src/shown.rs`): a change's findings are published after 300 ms without another, and a
+  finding whose word the change edited is taken off before that, from what was last published, with
+  no check run. One that is gone for another reason waits too, since a quote just opened makes a
+  string of the rest of the file. In phrost's 43 000-word `08-types.md` a fix took 310 ms to lose
+  its underline and takes 0.9, over the binary's own pipes. What is published once the buffer is
+  quiet is a function of its text alone.
 - **Diagnostics are pushed, to every client,** open files and closed ones alike, each publication
   replacing the last. Pull was tried and dropped (2026-11-05). Zed keeps pulled and pushed
   diagnostics apart, so a file that was both had to be cleared on one channel when it opened. Zed's

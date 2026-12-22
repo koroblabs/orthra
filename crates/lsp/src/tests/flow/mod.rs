@@ -1,6 +1,7 @@
 mod a_change_is_applied_where_the_client_says;
 mod a_changed_settings_file_is_a_new_pass;
 mod a_client_that_can_pull_is_pushed_to;
+mod a_corrected_word_loses_its_underline_at_once;
 mod a_finding_offers_what_can_be_done;
 mod a_keystroke_is_read_as_the_whole_text_would_be;
 mod a_language_not_installed_is_said;
