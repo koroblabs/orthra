@@ -461,7 +461,7 @@ to say so in its commit and report a measured delta.
 | `known-typo`            | a pack's `typos.tsv` lists the word                  | high; the fix is exact and preferred | warning          |
 | `unknown-word`          | no enabled pack for the word's script accepts it     | medium                               | information      |
 | `mixed-script`          | the word mixes letters from two scripts              | high                                 | warning          |
-| `repeated-word`         | "the the", in prose spans only                       | high                                 | information      |
+| `repeated-word`         | `the the`, in prose and comments                     | high; the fix takes one out          | warning          |
 | `inconsistent-spelling` | a file writes a word the way it clearly writes fewer | high; the fix is the file's way      | warning          |
 | `confusable`            | the context tier only (`04-context.md`)              | an opinion; separate `source`        | hint             |
 
@@ -473,6 +473,15 @@ other's has not are counted each way, and when one way has three or more and thr
 other's, the other's are told, with the first way as their fix. A word a list names, a capital, code
 and a word joined by a hyphen (`rust-analyzer`) are not counted. A file is enough: what one file
 writes says how it was meant, and its findings stay a function of its own text (§1.2).
+
+**`repeated-word` reads the spans, not the words** (built 2026-12-22,
+`crates/checks/src/repeated_word.rs`): segmentation makes no word of `of` or `to`. The words told
+are a pack's `repeats`, those no sentence of its language writes twice. Any other repeat is quiet,
+since it is often meant: `long long`, `what it is is`, `checked in in the first place`. It reads
+across a line's end and a comment's marker, where a reader misses it, and not across code, an empty
+line or backticks. Its fix is offered and not applied with every exact fix on save. On 101 000 files
+of crates' sources English's list told 383 different repeats, and of 130 read one by one about three
+were meant.
 
 **One finding per site.** When two checks claim the same range, the first one in the registry's
 order wins. `known-typo` comes before `unknown-word`, so a known typo is never reported twice. That

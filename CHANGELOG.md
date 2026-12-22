@@ -3,6 +3,15 @@
 A release's section is its notes on GitHub: the release workflow publishes the section whose heading
 names the tag's version.
 
+## Unreleased
+
+- tells a word written twice in a row, `repeated-word`: `the the`, in prose and comments, across a
+  line's end too, for the words English never writes twice; the fix takes one out;
+- ignores every finding on the line after `orthra: ignore-next-line`, whichever check made it: a
+  `mixed-script` word was still told there;
+- fails `orthra check` and `orthra perf` with exit status 2 when a path is not there or an option is
+  unknown, where a mistyped path passed as a project with no findings, and answers `--help`.
+
 ## 0.3.2
 
 - turns the optional model on from your own `~/.config/orthra/config.toml`, `[context] rank = true`

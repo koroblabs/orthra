@@ -295,6 +295,10 @@ which is not. A planted rise fails it; a planted slack is lowered and written ba
 in docs written British throughout (`artifact`, `analyzer`), and `modelled` in a Rust file written
 American. Each is a real inconsistency of phrost v0.1.0, not a word orthra misread.
 
+`repeated-word` came in as 11 (2026-12-22), each a word written twice by mistake: Helix 8, starter
+workflows 2 and ripgrep 1, three of them across a line's end. The typo sample's recall and top-1 are
+what they were.
+
 ---
 
 ## Level 9. Labeled corpora — quietness and recall, as numbers

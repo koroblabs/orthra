@@ -40,6 +40,9 @@ findings at all.
   fix is the file's way. A file written both ways about as often says nothing, since there is no
   telling which was meant, and neither does a word your words file lists.
 
+- **`repeated-word`**: `the the`, in prose and comments, and across a line's end, where the eye
+  skips the second. Only words no sentence writes twice, so `that that` and `long long` say nothing.
+
 Things that are never words are never checked:
 
 - URLs, paths and emails;

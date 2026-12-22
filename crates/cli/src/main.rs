@@ -114,6 +114,11 @@ fn rewrites() -> Option<Arc<dyn Connector>> {
     }
 }
 
+/// `text` on one line, as a finding across a line's end is printed: `the /// the`.
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// `line:column`, one-based, the column in characters, as compilers print it.
 fn position(index: &LineIndex, text: &str, at: orthra_text::TextSize) -> String {
     match index.line_col_in(text, at, Encoding::Utf32) {

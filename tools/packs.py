@@ -253,6 +253,10 @@ name-labels = ["author", "authors", "contributor", "contributors", "credits", "m
 # A comment line that starts with one of these, colon or not, names people too: `Copyright (c)
 # 2009 Salvatore Sanfilippo`, and Xcode's `Created by Olivier Poitrey on 9/21/09.`
 name-lines = ["copyright", "created by"]
+# Words no sentence writes twice in a row, told when one does (`repeated-word`): `the the`, most often
+# across a line's end. Left out are those a sentence may: `what it is is`, `that that`, `had had`,
+# `checked in in the first place`, `goes on on`, `get by by`, `so so`.
+repeats = ["a", "an", "and", "are", "as", "at", "be", "but", "can", "for", "from", "has", "if", "it", "its", "not", "of", "or", "our", "the", "their", "then", "these", "they", "this", "to", "was", "we", "were", "when", "where", "which", "will", "with", "you", "your"]
 # Words en-GB writes one way and en-US another, neither writing the other's: `colour` for `color`,
 # `centre` for `center`. A file with both packs on that writes words both ways is told which of
 # its words are the fewer (`inconsistent-spelling`).
@@ -318,6 +322,10 @@ name-labels = ["author", "authors", "contributor", "contributors", "credits", "m
 # A comment line that starts with one of these, colon or not, names people too: `Copyright (c)
 # 2009 Salvatore Sanfilippo`, and Xcode's `Created by Olivier Poitrey on 9/21/09.`
 name-lines = ["copyright", "created by"]
+# Words no sentence writes twice in a row, told when one does (`repeated-word`): `the the`, most often
+# across a line's end. Left out are those a sentence may: `what it is is`, `that that`, `had had`,
+# `checked in in the first place`, `goes on on`, `get by by`, `so so`.
+repeats = ["a", "an", "and", "are", "as", "at", "be", "but", "can", "for", "from", "has", "if", "it", "its", "not", "of", "or", "our", "the", "their", "then", "these", "they", "this", "to", "was", "we", "were", "when", "where", "which", "will", "with", "you", "your"]
 """
 
 SOURCES = """\

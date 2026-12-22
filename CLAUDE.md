@@ -403,6 +403,13 @@ for all 55 languages' rules, and pays 0.2 to 1.6 for its own now; RSS after `jus
 point, so a keystroke resumes in the code. On Laravel a keystroke's p95 went from 0.39 to 0.12 ms
 and the slowest from 8.9 to 2.5; on composer the p95 from 0.56 to 0.17.
 
+**`repeated-word`** (2026-12-22, the Mac, three runs of each build in turn, load average 6 to 8)
+reads every byte of prose on every check. A keystroke's p95 went from 0.08 to 0.11 ms on phrost,
+0.14 to 0.18 on ripgrep, 0.06 to 0.09 on helix and 0.08 to 0.09 on composer; the slowest, in
+`08-types.md`'s 43 000 words, from 0.79 to 1.50; cold by 0.04 to 0.15 ms per 2 000 lines; the
+footprint did not move. Asking the whole text first whether it could hold a repeat, by `memchr` or
+by blocks, cost more than reading the prose: the text is mostly code.
+
 **The hosts added on 2026-11-09** cost, with tree-sitter, about what Rust did or up to three times
 it cold, and some went over a budget: tree-sitter-fsharp and tree-sitter-haskell parsed at 19 to 27
 ms a keystroke p95, 60 at worst; CMake's `#[=[ ]=]` docs were one node each, 17 ms p95; Julia's,

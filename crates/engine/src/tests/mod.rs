@@ -9,6 +9,7 @@ mod incumbent;
 mod kept;
 mod lazy_packs;
 mod rare_words;
+mod repeated_word;
 mod subject;
 mod suggestions;
 mod translations;

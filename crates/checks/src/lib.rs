@@ -9,7 +9,7 @@
 
 use std::fmt;
 
-use orthra_hosts::SpanKind;
+use orthra_hosts::{Span, SpanKind};
 use orthra_lexicon::Verdict;
 use orthra_packs::Packs;
 use orthra_segment::Word;
@@ -18,6 +18,7 @@ use orthra_text::TextRange;
 pub mod inconsistent_spelling;
 pub mod known_typo;
 pub mod mixed_script;
+pub mod repeated_word;
 pub mod unknown_word;
 pub mod wrong_layout;
 
@@ -40,6 +41,8 @@ pub struct Finding {
 #[derive(Debug, Clone, Copy)]
 pub struct DocFacts<'a> {
     pub text: &'a str,
+    /// Every span the host found, in order: for a check of what segmentation makes no word of.
+    pub spans: &'a [Span],
     pub words: &'a [Word],
     /// One per word, in the same order.
     pub verdicts: &'a [Verdict],
@@ -115,5 +118,6 @@ pub fn builtin() -> Vec<Box<dyn Check>> {
         Box::new(wrong_layout::WrongLayout),
         Box::new(unknown_word::UnknownWord),
         Box::new(inconsistent_spelling::InconsistentSpelling),
+        Box::new(repeated_word::RepeatedWord),
     ]
 }

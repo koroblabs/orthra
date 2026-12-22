@@ -80,6 +80,8 @@ pub struct Pack {
     name_labels: Vec<Box<str>>,
     /// Lower-cased words that start a comment line naming people, colon or not: `copyright`.
     name_lines: Vec<Box<str>>,
+    /// Words, in lower case, no sentence writes twice in a row: `the`. See [`Pack::repeats_wrongly`].
+    repeats: Vec<Box<str>>,
     /// The words this pack writes its own way and another pack another: en-GB's `colour`.
     variants: Option<Variants>,
 }
@@ -428,6 +430,7 @@ impl Pack {
         };
         let name_labels = lowered_list("name-labels");
         let name_lines = lowered_list("name-lines");
+        let repeats = lowered_list("repeats");
         let variants = match table.get("variants") {
             None => None,
             Some(value) => {
@@ -461,6 +464,7 @@ impl Pack {
             normalize,
             name_labels,
             name_lines,
+            repeats,
             variants,
         })
     }
@@ -490,6 +494,16 @@ impl Pack {
     /// Words that start a comment line naming people, colon or not: `Copyright`.
     pub fn name_lines(&self) -> &[Box<str>] {
         &self.name_lines
+    }
+
+    pub fn repeats(&self) -> &[Box<str>] {
+        &self.repeats
+    }
+
+    /// Whether `word`, in lower case, written twice in a row is a slip and never meant: `the the`,
+    /// and not `that that`.
+    pub fn repeats_wrongly(&self, word: &str) -> bool {
+        self.repeats.iter().any(|repeated| **repeated == *word)
     }
 
     /// Whether the dictionary or the vocabulary accepts `word`, after normalization (`’` checked as

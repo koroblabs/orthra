@@ -6,4 +6,5 @@
 
 [counts]
 "known-typo" = 22
+"repeated-word" = 2
 "unknown-word" = 114

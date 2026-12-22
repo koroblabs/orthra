@@ -43,6 +43,7 @@ fn found(text: &str, tags: &[&str], listed: &[&str]) -> String {
         .collect();
     let facts = DocFacts {
         text,
+        spans: &[],
         words: &words,
         verdicts: &verdicts,
         places: &places,

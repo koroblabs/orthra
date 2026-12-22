@@ -215,3 +215,32 @@ async fn a_part_of_a_word_is_listed_as_the_whole() {
         Ignore this line -> 0:0 "<!-- orthra: ignore-next-line -->\n"
     "#]].assert_eq(&render(&actions));
 }
+
+/// A word written twice offers to take one out, here across a comment's lines, and not to list a
+/// word that is one already. Saving does not take it out.
+#[tokio::test(start_paused = true)]
+async fn a_word_written_twice_offers_to_lose_one() {
+    let mut server = Fixture::new(&[(
+        "lib.rs",
+        "/// The first of the\n/// the two.\nfn first() {}\n",
+    )]);
+    server.initialize(zed_client()).await;
+    server.initialized().await;
+    server.open("lib.rs").await;
+    let here =
+        json!({ "start": { "line": 1, "character": 5 }, "end": { "line": 1, "character": 5 } });
+    let offered = server.actions("lib.rs", here.clone()).await;
+    let saved = server
+        .actions_in(
+            "lib.rs",
+            here,
+            json!({ "diagnostics": [], "only": ["source.fixAll"] }),
+        )
+        .await;
+    expect![[r#"
+        Remove the repeated word -> 0:17 "the\n///"
+        Ignore this line -> 0:0 "// orthra: ignore-next-line\n"
+        --
+    "#]]
+    .assert_eq(&format!("{}--\n{}", render(&offered), render(&saved)));
+}

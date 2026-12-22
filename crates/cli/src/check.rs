@@ -205,13 +205,13 @@ pub(crate) fn run(args: &[String], runtime: Option<Arc<dyn Runtime>>) -> ExitCod
             let fixes = if fixes.is_empty() {
                 String::new()
             } else {
-                format!(" -> {}", fixes.join(", "))
+                format!(" -> {}", crate::one_line(&fixes.join(", ")))
             };
             say!(
                 "{name}:{}: {}: {}{fixes}",
                 finding.position,
                 finding.code,
-                finding.word
+                crate::one_line(&finding.word)
             );
         }
     }

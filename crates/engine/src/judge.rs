@@ -299,6 +299,13 @@ impl Directives {
         self.words.is_empty() && self.lines.is_empty()
     }
 
+    /// Whether what starts at `at` is in a directive, or on a line one ignores: no check reports it.
+    pub(crate) fn silences(&self, at: TextSize) -> bool {
+        self.lines
+            .iter()
+            .any(|(start, end)| *start <= at && at < *end)
+    }
+
     /// Whether `range` is inside a directive, or the line after an `ignore-next-line`.
     fn covers(&self, range: TextRange) -> bool {
         self.lines

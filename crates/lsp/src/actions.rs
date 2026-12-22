@@ -64,11 +64,12 @@ struct Planned {
     diagnostic: Diagnostic,
     word: String,
     /// What a words file or a directive lists to accept the finding: the run its word was cut
-    /// from. Adding the first part of `TruStage` would accept a typo of `true` everywhere.
-    listed: String,
+    /// from. Adding the first part of `TruStage` would accept a typo of `true` everywhere. `None`
+    /// for a word written twice: it is a word already, and listing it would accept nothing.
+    listed: Option<String>,
     fixes: Vec<String>,
-    /// The first fix is the fix, and the client may apply it on its own: a known typo's, and a mixed
-    /// word's in one script.
+    /// The first fix is the fix, and the client may apply it on its own: a known typo's, a mixed
+    /// word's in one script, and one of a word written twice.
     preferred: bool,
     /// Where an unknown word is, for the context tier to score its corrections in.
     window: Option<Window>,
@@ -117,10 +118,11 @@ pub(crate) fn plan(state: &mut State, uri: &Uri, range: Range) -> Option<Plan> {
             continue;
         }
         let word = &text[finding.range];
-        let listed = &text[finding.run];
+        let repeated = finding.code.0 == "repeated-word";
+        let listed = (!repeated).then(|| &text[finding.run]);
         let everywhere: Vec<Range> = findings
             .iter()
-            .filter(|other| other.code == finding.code && text[other.range] == *word)
+            .filter(|other| !repeated && other.code == finding.code && text[other.range] == *word)
             .filter_map(|other| convert::diagnostic(&index, &text, other, encoding, severity))
             .map(|other| other.range)
             .collect();
@@ -132,13 +134,15 @@ pub(crate) fn plan(state: &mut State, uri: &Uri, range: Range) -> Option<Plan> {
         };
         planned.push(Planned {
             window: (unknown && fixes.len() > 1).then(|| Window::around(&text, finding.range)),
-            // A known typo's fix, a mixed word in one script, and the file's own way of spelling a
-            // word are the fix: nothing to choose.
+            // A known typo's fix, a mixed word in one script, the file's own way of spelling a word
+            // and one of a word written twice are the fix: nothing to choose. The last is not
+            // applied with every exact fix on save, since a sentence may have meant both (`waited
+            // for for good`), and what a save takes out nobody sees go.
             preferred: matches!(
                 finding.code.0,
-                "known-typo" | "mixed-script" | "inconsistent-spelling"
+                "known-typo" | "mixed-script" | "inconsistent-spelling" | "repeated-word"
             ),
-            ignore: comment.and_then(|(open, close)| {
+            ignore: comment.zip(listed).and_then(|((open, close), listed)| {
                 ignore_edit(&text, &index, encoding, listed, open, close)
             }),
             ignore_line: comment.and_then(|(open, close)| {
@@ -150,7 +154,7 @@ pub(crate) fn plan(state: &mut State, uri: &Uri, range: Range) -> Option<Plan> {
                 Vec::new()
             },
             word: word.to_owned(),
-            listed: listed.to_owned(),
+            listed: listed.map(str::to_owned),
             fixes,
             diagnostic,
         });
@@ -213,8 +217,12 @@ impl Plan {
             let diagnostic = &planned.diagnostic;
             for (i, fix) in planned.fixes.iter().enumerate() {
                 let edit = TextEdit::new(diagnostic.range, fix.clone());
+                let title = match planned.listed {
+                    Some(_) => format!("Change to `{fix}`"),
+                    None => "Remove the repeated word".to_owned(),
+                };
                 actions.push(quick_fix(
-                    format!("Change to `{fix}`"),
+                    title,
                     diagnostic,
                     edit_of(uri, vec![edit]),
                     i == 0 && planned.preferred,
@@ -236,7 +244,9 @@ impl Plan {
                     false,
                 ));
             }
-            if self.has_project {
+            if self.has_project
+                && let Some(listed) = listed
+            {
                 actions.push(add_word(
                     listed,
                     "project",
@@ -244,10 +254,12 @@ impl Plan {
                     diagnostic,
                 ));
             }
-            if self.has_user {
+            if self.has_user
+                && let Some(listed) = listed
+            {
                 actions.push(add_word(listed, "user", "your words", diagnostic));
             }
-            if let Some(edit) = planned.ignore {
+            if let (Some(edit), Some(listed)) = (planned.ignore, listed) {
                 actions.push(quick_fix(
                     format!("Ignore `{listed}` in this file"),
                     diagnostic,

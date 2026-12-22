@@ -296,20 +296,20 @@ impl Engine {
         if tool_output::says_generated(text) {
             return Vec::new();
         }
-        let (host, words, places, kept) = match parsed {
+        let (host, spans, words, places, kept) = match parsed {
             Some(parsed) => {
-                let Some((host, words, places, origins)) =
+                let Some((host, spans, words, places, origins)) =
                     self.words_kept(language_id, text, parsed)
                 else {
                     return Vec::new();
                 };
-                (host, words, places, Some((parsed, origins)))
+                (host, spans, words, places, Some((parsed, origins)))
             }
             None => {
-                let Some((host, words, places)) = self.words(language_id, text) else {
+                let Some((host, spans, words, places)) = self.words(language_id, text) else {
                     return Vec::new();
                 };
-                (host, words, places, None)
+                (host, spans, words, places, None)
             }
         };
         let local = judge::local_declarations(text, &words, &places);
@@ -320,6 +320,7 @@ impl Engine {
 
         let facts = DocFacts {
             text,
+            spans: &spans,
             words: &words,
             verdicts: &verdicts,
             places: &places,
@@ -331,6 +332,8 @@ impl Engine {
         for check in self.checks.iter() {
             check.run(&facts, &mut findings);
         }
+        // A line a directive ignores is ignored by every check, whatever it reads.
+        findings.retain(|finding| !directives.silences(finding.range.start()));
         // One finding per site: a stable sort keeps registry order within a range, and the first
         // finding at a range is the one the earliest check made.
         findings.sort_by_key(|finding| (finding.range.start(), finding.range.end()));
@@ -352,7 +355,7 @@ impl Engine {
     /// shared engine, so that a project's files can be read on several threads at once and what
     /// each declares handed to [`Engine::declare`] after.
     pub fn declarations(&self, language_id: &str, text: &str, into: &mut Declared) {
-        let Some((_, words, places)) = self.words(language_id, text) else {
+        let Some((_, _, words, places)) = self.words(language_id, text) else {
             return;
         };
         for (word, place) in words.iter().zip(&places) {
@@ -395,12 +398,8 @@ impl Engine {
         }
     }
 
-    /// The words of `text` and the kind of span each was found in.
-    fn words(
-        &self,
-        language_id: &str,
-        text: &str,
-    ) -> Option<(&'static str, Vec<Word>, Vec<SpanKind>)> {
+    /// The spans of `text`, its words and the kind of span each was found in.
+    fn words(&self, language_id: &str, text: &str) -> Option<Read> {
         let host = self.hosts.for_language(language_id)?;
         if tool_output::written_by_a_tool(text) {
             return None;
@@ -430,17 +429,12 @@ impl Engine {
         }
         self.name_labels
             .drop_named_lines(text, &mut words, &mut places);
-        Some((host.id(), words, places))
+        Some((host.id(), spans, words, places))
     }
 
     /// [`Engine::words`] of an open document, through what its last check kept: its parse and its
     /// words, told of every edit since. With each word, where it came from (`verdicts.rs`).
-    fn words_kept(
-        &self,
-        language_id: &str,
-        text: &str,
-        parsed: &mut Parsed,
-    ) -> Option<(&'static str, Vec<Word>, Vec<SpanKind>, verdicts::Origins)> {
+    fn words_kept(&self, language_id: &str, text: &str, parsed: &mut Parsed) -> Option<ReadKept> {
         let host = self.hosts.for_language(language_id)?;
         if tool_output::written_by_a_tool(text) {
             return None;
@@ -467,6 +461,7 @@ impl Engine {
         named_lines::drop_flagged(&dropped, &mut new);
         Some((
             host.id(),
+            spans,
             words,
             places,
             verdicts::Origins { old, new, kept },
@@ -535,12 +530,20 @@ impl Engine {
             host: host.id(),
             span,
             word: None,
+            repeated: None,
         };
         if span.is_none() {
             return Some(explanation);
         }
+        let findings = self.check_as(language_id, text, strings, None);
+        explanation.repeated = findings
+            .iter()
+            .find(|finding| {
+                finding.code.0 == "repeated-word" && finding.range.contains_inclusive(at)
+            })
+            .cloned();
         // The words as a check reads them, so that the verdict below is the check's.
-        let (_, words, places) = self.words(language_id, text)?;
+        let (_, _, words, places) = self.words(language_id, text)?;
         let Some(i) = words
             .iter()
             .position(|word| word.range.contains_inclusive(at))
@@ -568,7 +571,7 @@ impl Engine {
             packs: &self.packs,
             words_files: &self.words,
             directives: &directives,
-            host_words: self.host_words.get(host.id()),
+            host_words: self.host_words.get(explanation.host),
             local: &local,
             declared: &self.declared,
         }
@@ -582,8 +585,7 @@ impl Engine {
             }
             Verdict::KnownTypo | Verdict::Correct | Verdict::NotChecked => None,
         };
-        let finding = self
-            .check_as(language_id, text, strings, None)
+        let finding = findings
             .into_iter()
             .find(|finding| finding.range == word.range);
         let suggestions = if matches!(verdict, Verdict::Unknown | Verdict::KnownTypo) {
@@ -664,6 +666,19 @@ impl Engine {
     }
 }
 
+/// A document as its host and the segmenter read it: the host's id, the spans, the words, and the
+/// kind of span each word is in.
+type Read = (&'static str, Vec<Span>, Vec<Word>, Vec<SpanKind>);
+
+/// The same of an open document, with where each word came from.
+type ReadKept = (
+    &'static str,
+    Vec<Span>,
+    Vec<Word>,
+    Vec<SpanKind>,
+    verdicts::Origins,
+);
+
 /// Names a project's files declare, lower-cased, as [`Engine::declarations`] reads them.
 #[derive(Debug, Default)]
 pub struct Declared(FxHashSet<Box<str>>);
@@ -676,6 +691,9 @@ pub struct Explanation {
     pub span: Option<Span>,
     /// The word at the position, if segmentation made one there.
     pub word: Option<WordExplained>,
+    /// The position's word written twice in a row, whether or not segmentation made one of it: `of`
+    /// is too short to be.
+    pub repeated: Option<Finding>,
 }
 
 #[derive(Debug)]

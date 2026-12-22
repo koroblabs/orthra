@@ -43,6 +43,10 @@ pub(crate) fn diagnostic(
             }
             None => format!("`{word}` is spelled unlike most of this file"),
         },
+        "repeated-word" => {
+            let word = word.split_whitespace().last().unwrap_or(word);
+            format!("`{word}` is written twice")
+        }
         _ => format!("`{word}` is not a known word"),
     };
     Some(Diagnostic {

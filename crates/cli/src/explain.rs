@@ -91,6 +91,14 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         span.kind,
         range(&index, &text, span.range.start(), span.range.end())
     );
+    if let Some(repeated) = &explanation.repeated {
+        say!(
+            "  repeated   {}: {} -> {}",
+            repeated.code.0,
+            crate::one_line(&text[repeated.range]),
+            crate::one_line(&repeated.fixes[0])
+        );
+    }
     let Some(word) = explanation.word else {
         say!(
             "  word       none: segmentation made no word here (a URL, a path, a token with digits,"
