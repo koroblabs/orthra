@@ -328,7 +328,8 @@ fn unescaped(written: &str) -> Cow<'_, str> {
 }
 
 /// What the packs for `script` say about `word`. A dictionary's acceptance outranks the typo list:
-/// a word the dictionary knows is a word, and reporting it would be noise. A rare word, from the
+/// a word the dictionary knows is a word, and reporting it would be noise, unless the typo list has
+/// it and the frequencies do not (`withing`), which [`orthra_packs::Pack::accepts`] answers. A rare word, from the
 /// larger dictionary, is the other way round: SCOWL's own notes warn that its uncommon words are
 /// often misspellings of common ones, so the typo list outranks it. On the typo sample, accepting
 /// rare words as dictionary words lost 0.2 and 0.6 points of recall; 137 known typos were among them.

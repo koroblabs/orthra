@@ -553,8 +553,9 @@ alone, because every budget held without the second implementation:
 affixes: the 34 304 lines SCOWL's `en_US-large` (size 70) has and size 60 does not. A rare word is
 accepted only where no pack lists it as a known typo. SCOWL's README warns that its larger sizes
 hold uncommon words that are common misspellings (`ort`, `calender`), and 137 of crate-ci/typos'
-known typos were among them (`incudes`, `algin`, `diaster`). Measured against size 60 alone, and
-against size 70 used as the main dictionary:
+known typos were among them (`incudes`, `algin`, `diaster`). A form of the main dictionary that the
+frequencies do not have is judged the same way since 2026-12-22: `withing`, of `withe`. Measured
+against size 60 alone, and against size 70 used as the main dictionary:
 
 |                                  |       size 60 |       size 70 |     60 + rare |
 | -------------------------------- | ------------: | ------------: | ------------: |

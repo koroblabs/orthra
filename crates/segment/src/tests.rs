@@ -113,9 +113,28 @@ fn camel_case_keeps_an_acronym_plural_whole() {
 }
 
 #[test]
-fn urls_paths_hashes_flags_and_versions_are_never_words() {
+fn a_path_is_code_in_its_words_of_six_letters_or_more() {
     check(
-        "See https://docs.rs/x/y.html and mail jane@example.com; fixed in a3f9c2e, cached at\n~/.cache/orthra/v2/idx.bin, request 550e8400-e29b-41d4-a716-446655440000, color #ff00aa,\nflag --no-verify, version v1.2.3-rc.1, path C:\\Users\\jane.\n",
+        "Setup inlcude/exclude, a Ser/de pair and `src/recieve_all/mod2`, not github.com/recieve/x,\nsrc/**/recieve or @recieve/client.\n",
+        false,
+        expect![[r#"
+            > Setup inlcude/exclude, a Ser/de pair and `src/recieve_all/mod2`, not github.com/recieve/x,
+              ^^^^^ title
+                    ^^^^^^^ lower code
+                            ^^^^^^^ lower code
+                                              ^^^^ lower
+                                                   ^^^ lower
+                                                            ^^^^^^^ lower code
+                                                                               ^^^ lower
+            > src/**/recieve or @recieve/client.
+        "#]],
+    );
+}
+
+#[test]
+fn urls_hashes_flags_and_versions_are_never_words() {
+    check(
+        "See https://docs.rs/x/y.html and mail jane@example.com; fixed in a3f9c2e, cached at\n~/.cache/zed/v2/idx.bin, request 550e8400-e29b-41d4-a716-446655440000, color #ff00aa,\nflag --no-verify, version v1.2.3-rc.1, path C:\\Users\\jane.\n",
         false,
         expect![[r#"
             > See https://docs.rs/x/y.html and mail jane@example.com; fixed in a3f9c2e, cached at
@@ -124,9 +143,9 @@ fn urls_paths_hashes_flags_and_versions_are_never_words() {
                                                ^^^^ lower
                                                                       ^^^^^ lower
                                                                                         ^^^^^^ lower
-            > ~/.cache/orthra/v2/idx.bin, request 550e8400-e29b-41d4-a716-446655440000, color #ff00aa,
-                                          ^^^^^^^ lower
-                                                                                        ^^^^^ lower
+            > ~/.cache/zed/v2/idx.bin, request 550e8400-e29b-41d4-a716-446655440000, color #ff00aa,
+                                       ^^^^^^^ lower
+                                                                                     ^^^^^ lower
             > flag --no-verify, version v1.2.3-rc.1, path C:\Users\jane.
               ^^^^ lower
                                 ^^^^^^^ lower

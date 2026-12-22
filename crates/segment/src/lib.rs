@@ -17,6 +17,7 @@
 
 use orthra_text::{TextRange, TextSize, script::Script};
 
+mod path;
 #[cfg(test)]
 mod tests;
 
@@ -174,7 +175,13 @@ impl Scratch {
                     // `.gitattributes`, `(.rgignore)`, `` `.gir` ``. An ellipsis is not one.
                     let dotted =
                         slice[s..s + lead].ends_with('.') && !slice[s..s + lead].ends_with("..");
-                    if core.is_empty() || dotted || class_glob(&slice[s..i]) || never_a_word(core) {
+                    if core.is_empty() || dotted || class_glob(&slice[s..i]) {
+                        continue;
+                    }
+                    if never_a_word(core) {
+                        if core.contains('/') {
+                            self.path(core, base + s + lead, rules, out);
+                        }
                         continue;
                     }
                     Splitter {
@@ -232,10 +239,8 @@ fn never_a_word(chunk: &str) -> bool {
                 .rsplit('@')
                 .next()
                 .is_some_and(|host| host.contains('.')))
-        // A path, and also words a slash joins: reading `Inflate/Deflate` as two words was
-        // measured (2026-11-06) and found 5 to 8 of the typo sample's 1 614 non-word typos for 31
-        // more findings on the zero corpus, almost all `owner/repo` names (`nikic/php-parser`,
-        // `sigstore/fulcio`), which prose writes the same way.
+        // A path, and also words a slash joins: as prose, `owner/repo` names (`nikic/php-parser`,
+        // `sigstore/fulcio`) would be unknown words. [`Scratch::path`] reads what is left of it.
         || chunk.contains('/')
         || qualified(chunk)
         || chunk.contains(":\\")

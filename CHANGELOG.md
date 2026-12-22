@@ -7,6 +7,9 @@ names the tag's version.
 
 - tells a word written twice in a row, `repeated-word`: `the the`, in prose and comments, across a
   line's end too, for the words English never writes twice; the fix takes one out;
+- tells a known typo in a path and beside a slash, `inlcude/exclude`, where nothing was read, and
+  `withing`, which the dictionary makes of `withe`: 11 more of a sample of 1 614 typos people fixed
+  on GitHub;
 - takes a word's underline off as soon as the word is changed, where a fix waited 300 ms to be seen;
   a new finding still waits until the typing stops;
 - ignores every finding on the line after `orthra: ignore-next-line`, whichever check made it: a

@@ -45,7 +45,7 @@ findings at all.
 
 Things that are never words are never checked:
 
-- URLs, paths and emails;
+- URLs, paths and emails, though a known typo is told in a path and in `inlcude/exclude`;
 - hashes, UUIDs and versions;
 - CLI flags and language tags (`uk-UA`);
 - inline code, and names qualified by their module (`os.path.join`, `Vec::new`);

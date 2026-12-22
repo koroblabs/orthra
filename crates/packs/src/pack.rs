@@ -510,7 +510,22 @@ impl Pack {
     /// `'`). The vocabulary ignores case: `Kubectl` at the start of a sentence is still `kubectl`.
     pub fn accepts(&self, word: &str) -> bool {
         let word = self.normalized(word);
-        self.vocabulary.accepts(&word) || self.dictionaries.get().main.check(&word)
+        self.vocabulary.accepts(&word)
+            || self.dictionaries.get().main.check(&word) && !self.only_a_typo(&word)
+    }
+
+    /// Whether `word`, which the dictionary accepts, is a known typo that the pack's frequencies do
+    /// not have: a form the dictionary makes and nobody writes, as `withing` is of `withe`. English
+    /// has four, `withing`, `dateset`, `deffer` and `difficultly`; `withing` was 4 of the typo
+    /// sample's 1 614 (2026-12-22). One the frequencies have, `planed` or `peaces`, is a word, and one
+    /// the dictionary has only with a capital is a name: `Santa Claus`, `Ned`.
+    fn only_a_typo(&self, word: &str) -> bool {
+        self.frequency.as_ref().is_some_and(|frequency| {
+            self.typos.get(word).is_some() && {
+                let lower = word.to_lowercase();
+                frequency.get().rank(&lower).is_none() && self.dictionaries.get().main.check(&lower)
+            }
+        })
     }
 
     /// Whether the pack's own dictionary accepts `word`, after normalization, leaving out the

@@ -8,6 +8,7 @@ mod inconsistent_spelling;
 mod incumbent;
 mod kept;
 mod lazy_packs;
+mod paths;
 mod rare_words;
 mod repeated_word;
 mod subject;

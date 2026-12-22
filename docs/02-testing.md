@@ -417,6 +417,24 @@ what they were.
   | the acronym rule              |   17 | `GPS → GPU`: a real word in another field                                                                  |
   | glued to a digit              |    5 | `aouth`, `pcks`                                                                                            |
 
+  **Read again on 2026-12-22,** when 297 were missed and codebook flagged 128 of them: 117 are the
+  dictionary's words, 53 are code, 78 are in a chunk nothing reads or an acronym. Two rules came of
+  it. Recall went from 82.4 to 83.1 % in code and from 80.4 to 81.1 % in prose, for one finding on
+  the zero corpus, Helix's `Intialize/updates`; a check's time did not move.
+  - **A path's words, and those a slash joins, are held to known typos** from six letters:
+    `inlcude/exclude`, `OS/Browers` (`crates/segment/src/path.rs`). On 101 000 files of crates'
+    sources it told 25 different words, about three of them meant. At any length it told 54, and the
+    short ones were names: `Ser/de`, `proj/grad/lod/offset`.
+  - **A dictionary's form that its frequencies do not have is the typo it is listed as:** `withing`,
+    made of `withe`. The first version told `Santa Claus` and `Ned`, which the zero corpus has none
+    of and the crates' sources had 86 times; a word only a capital makes is a name.
+
+  Two more were measured there and refused:
+  - **Capitals of four letters or more read as words** found 3 of the sample's typos and made 6 789
+    findings, `CIPH`, `GOST` and `HELO` among them, and took `TODO(name)` for prose.
+  - **An unknown word in code one swap or one missing letter from a common word** found 9 and made 4
+    133: `rname`, `ucred`, `lettre`, `garde`.
+
   **After the code policy and declared vocabulary** (2026-11-05):
   - **Code is held to known typos only.** That covers backtick code, identifier parts in prose, and
     declarations.
